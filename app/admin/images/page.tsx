@@ -42,7 +42,11 @@ interface ImageFile {
   size: number
   type: string
   uploadedAt: string
+  isUsed: boolean
+  usedIn: string[]
 }
+
+type UsageFilter = 'all' | 'used' | 'unused'
 
 interface UploadItem {
   id: string
@@ -113,6 +117,7 @@ export default function ImagesPage() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounced(search)
+  const [usageFilter, setUsageFilter] = useState<UsageFilter>('all')
   const [preview, setPreview] = useState<ImageFile | null>(null)
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -151,9 +156,16 @@ export default function ImagesPage() {
   /* ----- derived ----- */
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
-    if (!q) return images
-    return images.filter((img) => img.filename.toLowerCase().includes(q) || img.originalName.toLowerCase().includes(q))
-  }, [images, debouncedSearch])
+    return images.filter((img) => {
+      if (usageFilter === 'used' && !img.isUsed) return false
+      if (usageFilter === 'unused' && img.isUsed) return false
+      if (!q) return true
+      return img.filename.toLowerCase().includes(q) || img.originalName.toLowerCase().includes(q)
+    })
+  }, [images, debouncedSearch, usageFilter])
+
+  const usedCount = useMemo(() => images.filter((i) => i.isUsed).length, [images])
+  const unusedCount = images.length - usedCount
 
   const totalSize = useMemo(() => images.reduce((sum, img) => sum + img.size, 0), [images])
 
@@ -328,16 +340,11 @@ export default function ImagesPage() {
       />
 
       {/* Stats */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Images" value={images.length} icon={ImageIcon} color="slate" />
+      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard label="Total images" value={images.length} icon={ImageIcon} color="slate" />
         <StatCard label="Total size" value={formatBytes(totalSize)} icon={FileImage} color="sky" />
-        <StatCard
-          label="Last upload"
-          value={images[0] ? formatDate(images[0].uploadedAt) : '—'}
-          hint={images[0] ? images[0].originalName : 'No uploads yet'}
-          icon={Upload}
-          color="emerald"
-        />
+        <StatCard label="In use" value={usedCount} icon={Check} color="emerald" />
+        <StatCard label="Unused" value={unusedCount} icon={Trash2} color="amber" />
       </div>
 
       {/* Upload area */}
@@ -397,29 +404,51 @@ export default function ImagesPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            aria-label="Search images by filename"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by filename…"
-            className={cn(inputClassName, 'pl-9')}
-          />
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              aria-label="Search images by filename"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by filename…"
+              className={cn(inputClassName, 'pl-9')}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-slate-500">
+              {filtered.length === images.length
+                ? `${images.length} image${images.length === 1 ? '' : 's'}`
+                : `${filtered.length} of ${images.length} images`}
+            </span>
+            {search.trim() && (
+              <Button variant="ghost" size="sm" icon={X} onClick={() => setSearch('')}>
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-slate-500">
-            {filtered.length === images.length
-              ? `${images.length} image${images.length === 1 ? '' : 's'}`
-              : `${filtered.length} of ${images.length} images`}
-          </span>
-          {search.trim() && (
-            <Button variant="ghost" size="sm" icon={X} onClick={() => setSearch('')}>
-              Clear
-            </Button>
-          )}
+        {/* Usage filter pills */}
+        <div className="flex items-center gap-1 w-fit bg-slate-100 rounded-xl p-1">
+          {([
+            { key: 'all', label: `All (${images.length})` },
+            { key: 'used', label: `In use (${usedCount})` },
+            { key: 'unused', label: `Unused (${unusedCount})` },
+          ] as { key: UsageFilter; label: string }[]).map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setUsageFilter(key)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                usageFilter === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700',
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -471,6 +500,18 @@ export default function ImagesPage() {
                   <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 transition-colors group-hover:bg-slate-900/30">
                     <Eye className="h-6 w-6 text-white opacity-0 transition-opacity group-hover:opacity-100" />
                   </div>
+                  {img.isUsed ? (
+                    <span
+                      className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-600 text-white"
+                      title={img.usedIn.length > 0 ? `Used in: ${img.usedIn.join(', ')}` : 'In use'}
+                    >
+                      In use
+                    </span>
+                  ) : (
+                    <span className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-slate-500/80 text-white">
+                      Unused
+                    </span>
+                  )}
                 </button>
                 <div className="flex flex-1 flex-col gap-1 p-3">
                   <p className="truncate text-sm font-medium text-slate-900" title={img.filename}>
@@ -514,7 +555,11 @@ export default function ImagesPage() {
         open={preview !== null}
         onClose={() => setPreview(null)}
         title={preview?.originalName}
-        description={preview ? `${preview.filename} · ${formatBytes(preview.size)} · ${preview.type} · ${formatDateTime(preview.uploadedAt)}` : undefined}
+        description={
+          preview
+            ? `${preview.filename} · ${formatBytes(preview.size)} · ${preview.type} · ${formatDateTime(preview.uploadedAt)}${preview.isUsed && preview.usedIn.length > 0 ? ` · Used in: ${preview.usedIn.join(', ')}` : preview.isUsed ? ' · In use' : ' · Unused'}`
+            : undefined
+        }
         size="xl"
         footer={
           preview ? (

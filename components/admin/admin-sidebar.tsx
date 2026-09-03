@@ -24,6 +24,9 @@ import {
   Star,
   ExternalLink,
   Loader2,
+  Megaphone,
+  Stamp,
+  Minimize2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { AdminUser } from '@/app/admin/layout'
@@ -53,6 +56,7 @@ export const sidebarSections: NavSection[] = [
       { name: 'Products', href: '/admin/products', icon: Package },
       { name: 'Categories', href: '/admin/categories', icon: FolderTree },
       { name: 'Colors & Sizes', href: '/admin/variants', icon: Palette },
+      { name: 'Logos', href: '/admin/logos', icon: Stamp },
       { name: 'Reviews', href: '/admin/reviews', icon: Star },
     ],
   },
@@ -70,8 +74,10 @@ export const sidebarSections: NavSection[] = [
     title: 'Website',
     items: [
       { name: 'Homepage', href: '/admin/welcome-page', icon: Home },
+      { name: 'Community Page', href: '/admin/community', icon: Megaphone },
       { name: 'Content Pages', href: '/admin/content', icon: FileText },
       { name: 'Media Library', href: '/admin/images', icon: ImageIcon },
+      { name: 'Image Compressor', href: '/admin/compress', icon: Minimize2 },
       { name: 'SEO', href: '/admin/seo', icon: Globe },
     ],
   },
