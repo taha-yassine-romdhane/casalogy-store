@@ -1,22 +1,38 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
-  Image as ImageIcon,
-  Upload,
-  Search,
-  Grid3X3,
-  List,
-  Trash2,
-  Eye,
-  Download,
-  FileImage,
-  Tag,
-  X,
-  Loader2,
+  Check,
   Copy,
-  Check
+  Eye,
+  FileImage,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  Search,
+  Trash2,
+  Upload,
+  X,
 } from 'lucide-react'
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Modal,
+  PageContainer,
+  PageHeader,
+  StatCard,
+  inputClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
+import { cn } from '@/lib/utils'
+
+/* ---------------------------------------------------------------------------
+ * Types (mirrors GET /api/admin/images)
+ * ------------------------------------------------------------------------- */
 
 interface ImageFile {
   id: string
@@ -28,521 +44,501 @@ interface ImageFile {
   uploadedAt: string
 }
 
+interface UploadItem {
+  id: string
+  name: string
+  size: number
+  status: 'pending' | 'uploading' | 'done' | 'error'
+  error?: string
+}
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
+const MAX_SIZE = 5 * 1024 * 1024
+
+/* ---------------------------------------------------------------------------
+ * Helpers
+ * ------------------------------------------------------------------------- */
+
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function formatDateTime(value: string) {
+  const d = new Date(value)
+  return `${formatDate(value)}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+function useDebounced<T>(value: T, delay = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(t)
+  }, [value, delay])
+  return debounced
+}
+
+async function copyText(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  document.execCommand('copy')
+  document.body.removeChild(ta)
+}
+
+/* ---------------------------------------------------------------------------
+ * Page
+ * ------------------------------------------------------------------------- */
+
 export default function ImagesPage() {
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedImages, setSelectedImages] = useState<string[]>([])
-  const [showUploadModal, setShowUploadModal] = useState(false)
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
-  const [previewImage, setPreviewImage] = useState<ImageFile | null>(null)
+  const toast = useToast()
+  const confirm = useConfirm()
+
   const [images, setImages] = useState<ImageFile[]>([])
   const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounced(search)
+  const [preview, setPreview] = useState<ImageFile | null>(null)
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  // Upload state
+  const [dragOver, setDragOver] = useState(false)
+  const [queue, setQueue] = useState<UploadItem[]>([])
+  const uploading = queue.some((q) => q.status === 'uploading' || q.status === 'pending')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const dragDepth = useRef(0)
+
+  const fetchImages = useCallback(async (silent = false) => {
+    try {
+      if (silent) setRefreshing(true)
+      else setLoading(true)
+      setError(null)
+      const res = await fetch('/api/admin/images', { cache: 'no-store' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error || `Failed to load images (${res.status})`)
+      }
+      const data = (await res.json()) as ImageFile[]
+      setImages(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load images')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
 
   useEffect(() => {
     fetchImages()
-  }, [])
+  }, [fetchImages])
 
-  const fetchImages = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch('/api/admin/images')
-      if (response.ok) {
-        const data = await response.json()
-        setImages(data)
-      }
-    } catch (error) {
-      console.error('Error fetching images:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+  /* ----- derived ----- */
+  const filtered = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase()
+    if (!q) return images
+    return images.filter((img) => img.filename.toLowerCase().includes(q) || img.originalName.toLowerCase().includes(q))
+  }, [images, debouncedSearch])
 
-  const filteredImages = images.filter(image => {
-    const matchesSearch = image.originalName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         image.filename.toLowerCase().includes(searchTerm.toLowerCase())
-    return matchesSearch
-  })
+  const totalSize = useMemo(() => images.reduce((sum, img) => sum + img.size, 0), [images])
 
-  const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return '0 Bytes'
-    const k = 1024
-    const sizes = ['Bytes', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
-  }
+  /* ----- uploads (API accepts one file per request, so we loop) ----- */
+  const uploadFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const files = Array.from(fileList)
+      if (files.length === 0) return
 
-  const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
-  const handleImageSelect = (imageId: string) => {
-    setSelectedImages(prev =>
-      prev.includes(imageId)
-        ? prev.filter(id => id !== imageId)
-        : [...prev, imageId]
-    )
-  }
-
-  const handleBulkDelete = async () => {
-    if (selectedImages.length > 0) {
-      for (const filename of selectedImages) {
-        await fetch(`/api/admin/images?filename=${encodeURIComponent(filename)}`, {
-          method: 'DELETE'
-        })
-      }
-      setSelectedImages([])
-      fetchImages()
-    }
-  }
-
-  const handleDelete = async (filename: string) => {
-    try {
-      const response = await fetch(`/api/admin/images?filename=${encodeURIComponent(filename)}`, {
-        method: 'DELETE'
+      const items: UploadItem[] = files.map((f, i) => {
+        let err: string | undefined
+        if (!ALLOWED_TYPES.includes(f.type)) err = 'Unsupported type (JPEG, PNG, GIF, WebP only)'
+        else if (f.size > MAX_SIZE) err = `Too large (${formatBytes(f.size)}, max 5 MB)`
+        return {
+          id: `${Date.now()}-${i}-${f.name}`,
+          name: f.name,
+          size: f.size,
+          status: err ? 'error' : 'pending',
+          error: err,
+        }
       })
-      if (response.ok) {
-        fetchImages()
+      setQueue((prev) => [...prev.filter((p) => p.status === 'uploading' || p.status === 'pending'), ...items])
+
+      let okCount = 0
+      let failCount = items.filter((i) => i.status === 'error').length
+
+      for (let i = 0; i < files.length; i++) {
+        const item = items[i]
+        if (item.status === 'error') continue
+        setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading' } : q)))
+        try {
+          const formData = new FormData()
+          formData.append('file', files[i])
+          const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+          const body = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(body.error || `Upload failed (${res.status})`)
+          okCount++
+          setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: 'done' } : q)))
+        } catch (err) {
+          failCount++
+          setQueue((prev) =>
+            prev.map((q) => (q.id === item.id ? { ...q, status: 'error', error: err instanceof Error ? err.message : 'Upload failed' } : q)),
+          )
+        }
       }
-    } catch (error) {
-      console.error('Error deleting image:', error)
-    }
-    setDeleteConfirm(null)
-  }
 
-  const handleUpload = async (files: FileList) => {
-    setUploading(true)
-    for (const file of Array.from(files)) {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      try {
-        await fetch('/api/admin/upload', {
-          method: 'POST',
-          body: formData
-        })
-      } catch (error) {
-        console.error('Error uploading file:', error)
+      if (okCount > 0) {
+        toast.success(`Uploaded ${okCount} image${okCount === 1 ? '' : 's'}`, failCount > 0 ? `${failCount} failed` : undefined)
+        await fetchImages(true)
+      } else if (failCount > 0) {
+        toast.error(`Could not upload ${failCount} file${failCount === 1 ? '' : 's'}`, 'Check the file type and size.')
       }
+
+      // Clear finished items after a short delay, keep errors visible until dismissed
+      setTimeout(() => setQueue((prev) => prev.filter((q) => q.status !== 'done')), 2500)
+    },
+    [fetchImages, toast],
+  )
+
+  const onDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    dragDepth.current++
+    setDragOver(true)
+  }
+  const onDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    dragDepth.current--
+    if (dragDepth.current <= 0) {
+      dragDepth.current = 0
+      setDragOver(false)
     }
-    setUploading(false)
-    setShowUploadModal(false)
-    fetchImages()
+  }
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+  }
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragOver(false)
+    if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files)
   }
 
-  const copyToClipboard = (url: string) => {
-    navigator.clipboard.writeText(url)
-    setCopiedUrl(url)
-    setTimeout(() => setCopiedUrl(null), 2000)
+  /* ----- actions ----- */
+  const handleCopy = async (img: ImageFile) => {
+    const absolute = typeof window !== 'undefined' ? `${window.location.origin}${img.url}` : img.url
+    try {
+      await copyText(absolute)
+      setCopiedUrl(img.url)
+      toast.success('URL copied', absolute)
+      setTimeout(() => setCopiedUrl((c) => (c === img.url ? null : c)), 2000)
+    } catch {
+      toast.error('Could not copy to clipboard')
+    }
   }
 
-  const totalStorage = images.reduce((acc, img) => acc + img.size, 0)
+  const handleDelete = async (img: ImageFile) => {
+    const ok = await confirm({
+      title: 'Delete this image?',
+      description: `"${img.originalName}" (${formatBytes(img.size)}) will be permanently removed from the server. Any page or product still using this URL will show a broken image.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      onConfirm: async () => {
+        setDeletingId(img.id)
+        try {
+          const res = await fetch(`/api/admin/images?filename=${encodeURIComponent(img.filename)}`, { method: 'DELETE' })
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}))
+            throw new Error(body.error || `Delete failed (${res.status})`)
+          }
+        } finally {
+          setDeletingId(null)
+        }
+      },
+    })
+    if (ok) {
+      setImages((prev) => prev.filter((i) => i.id !== img.id))
+      if (preview?.id === img.id) setPreview(null)
+      toast.success('Image deleted')
+    }
+  }
+
+  /* ----- render ----- */
+  const header = (
+    <PageHeader
+      title="Media Library"
+      description="Images uploaded to /public/uploads. Copy a URL to use it in products, categories or pages."
+      actions={
+        <>
+          <Button variant="secondary" icon={RefreshCw} loading={refreshing} onClick={() => fetchImages(true)}>
+            Refresh
+          </Button>
+          <Button icon={Upload} onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+            Upload images
+          </Button>
+        </>
+      }
+    />
+  )
 
   if (loading) {
     return (
-      <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
+      <PageContainer>
+        {header}
+        <LoadingState label="Loading media…" />
+      </PageContainer>
+    )
+  }
+
+  if (error && images.length === 0) {
+    return (
+      <PageContainer>
+        {header}
+        <ErrorState message={error} onRetry={() => fetchImages()} />
+      </PageContainer>
     )
   }
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Image Management</h1>
-          <p className="text-gray-600">Manage your uploaded images</p>
-        </div>
-        <div className="flex gap-2">
-          {selectedImages.length > 0 && (
-            <button
-              onClick={handleBulkDelete}
-              className="flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-            >
-              <Trash2 className="w-4 h-4 mr-2" />
-              Delete Selected ({selectedImages.length})
-            </button>
-          )}
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Images
-          </button>
-        </div>
+    <PageContainer>
+      {header}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) uploadFiles(e.target.files)
+          e.target.value = ''
+        }}
+      />
+
+      {/* Stats */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Images" value={images.length} icon={ImageIcon} color="slate" />
+        <StatCard label="Total size" value={formatBytes(totalSize)} icon={FileImage} color="sky" />
+        <StatCard
+          label="Last upload"
+          value={images[0] ? formatDate(images[0].uploadedAt) : '—'}
+          hint={images[0] ? images[0].originalName : 'No uploads yet'}
+          icon={Upload}
+          color="emerald"
+        />
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Images</p>
-              <p className="text-2xl font-bold text-gray-800">{images.length}</p>
-            </div>
-            <ImageIcon className="w-8 h-8 text-blue-600" />
+      {/* Upload area */}
+      <div
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        className={cn(
+          'mb-6 rounded-xl border-2 border-dashed p-6 text-center transition-colors',
+          dragOver ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white hover:border-slate-400',
+          uploading && 'pointer-events-none opacity-70',
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="mx-auto flex w-full max-w-md cursor-pointer flex-col items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+        >
+          <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500')}>
+            {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
           </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Storage</p>
-              <p className="text-2xl font-bold text-gray-800">{formatFileSize(totalStorage)}</p>
-            </div>
-            <FileImage className="w-8 h-8 text-purple-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Selected</p>
-              <p className="text-2xl font-bold text-gray-800">{selectedImages.length}</p>
-            </div>
-            <Tag className="w-8 h-8 text-orange-600" />
-          </div>
-        </div>
-      </div>
-
-      {/* Filters and Controls */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border mb-6">
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <div className="relative">
-              <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search images by name..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-4">
-            <div className="flex border border-gray-300 rounded-lg overflow-hidden">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`px-3 py-2 ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-              >
-                <Grid3X3 className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-3 py-2 ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-              >
-                <List className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Empty State */}
-      {filteredImages.length === 0 && (
-        <div className="bg-white rounded-lg shadow-sm border p-12 text-center">
-          <ImageIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-800 mb-2">No images found</h3>
-          <p className="text-gray-600 mb-4">
-            {searchTerm ? 'No images match your search.' : 'Upload some images to get started.'}
+          <p className="text-sm font-medium text-slate-900">
+            {uploading ? 'Uploading…' : dragOver ? 'Drop to upload' : 'Drag & drop images here, or click to browse'}
           </p>
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Images
-          </button>
+          <p className="mt-1 text-xs text-slate-500">JPEG, PNG, GIF or WebP · up to 5 MB each · multiple files supported</p>
+        </button>
+
+        {queue.length > 0 && (
+          <ul className="mx-auto mt-4 max-w-xl space-y-1.5 text-left">
+            {queue.map((q) => (
+              <li key={q.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                {q.status === 'uploading' && <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-slate-500" />}
+                {q.status === 'pending' && <div className="h-4 w-4 flex-shrink-0 rounded-full border-2 border-slate-300" />}
+                {q.status === 'done' && <Check className="h-4 w-4 flex-shrink-0 text-emerald-600" />}
+                {q.status === 'error' && <X className="h-4 w-4 flex-shrink-0 text-red-600" />}
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{q.name}</span>
+                <span className="flex-shrink-0 text-slate-500">{formatBytes(q.size)}</span>
+                {q.status === 'error' && (
+                  <>
+                    <span className="flex-shrink-0 text-red-600">{q.error}</span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss"
+                      onClick={() => setQueue((prev) => prev.filter((x) => x.id !== q.id))}
+                      className="flex-shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Toolbar */}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            aria-label="Search images by filename"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by filename…"
+            className={cn(inputClassName, 'pl-9')}
+          />
         </div>
-      )}
-
-      {/* Images Display */}
-      {filteredImages.length > 0 && viewMode === 'grid' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {filteredImages.map((image) => (
-            <div key={image.id} className="bg-white rounded-lg shadow-sm border overflow-hidden group">
-              <div className="relative aspect-square bg-gray-100">
-                <img
-                  src={image.url}
-                  alt={image.originalName}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/placeholder.png'
-                  }}
-                />
-
-                {/* Selection Checkbox */}
-                <div className="absolute top-2 left-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedImages.includes(image.filename)}
-                    onChange={() => handleImageSelect(image.filename)}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
-                  />
-                </div>
-
-                {/* Action Buttons */}
-                <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                  <button
-                    onClick={() => setPreviewImage(image)}
-                    className="p-1.5 bg-white/90 rounded text-gray-600 hover:text-blue-600"
-                    title="Preview"
-                  >
-                    <Eye className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => copyToClipboard(image.url)}
-                    className="p-1.5 bg-white/90 rounded text-gray-600 hover:text-green-600"
-                    title="Copy URL"
-                  >
-                    {copiedUrl === image.url ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  </button>
-                  <button
-                    onClick={() => setDeleteConfirm(image.filename)}
-                    className="p-1.5 bg-white/90 rounded text-gray-600 hover:text-red-600"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-3">
-                <h3 className="text-sm font-medium text-gray-800 truncate" title={image.originalName}>
-                  {image.originalName}
-                </h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  {formatFileSize(image.size)}
-                </p>
-              </div>
-            </div>
-          ))}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-slate-500">
+            {filtered.length === images.length
+              ? `${images.length} image${images.length === 1 ? '' : 's'}`
+              : `${filtered.length} of ${images.length} images`}
+          </span>
+          {search.trim() && (
+            <Button variant="ghost" size="sm" icon={X} onClick={() => setSearch('')}>
+              Clear
+            </Button>
+          )}
         </div>
-      )}
+      </div>
 
-      {filteredImages.length > 0 && viewMode === 'list' && (
-        <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-4 py-3 text-left">
-                    <input
-                      type="checkbox"
-                      checked={selectedImages.length === filteredImages.length && filteredImages.length > 0}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedImages(filteredImages.map(img => img.filename))
-                        } else {
-                          setSelectedImages([])
-                        }
-                      }}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase">
-                    Preview
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase">
-                    Name
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase">
-                    Size
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase">
-                    Uploaded
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {filteredImages.map((image) => (
-                  <tr key={image.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedImages.includes(image.filename)}
-                        onChange={() => handleImageSelect(image.filename)}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <img
-                        src={image.url}
-                        alt={image.originalName}
-                        className="w-12 h-12 object-cover rounded-lg"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/placeholder.png'
-                        }}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="text-sm font-medium text-gray-800">{image.originalName}</div>
-                      <div className="text-xs text-gray-500">{image.type}</div>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {formatFileSize(image.size)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {formatDate(image.uploadedAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setPreviewImage(image)}
-                          className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50"
-                          title="Preview"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => copyToClipboard(image.url)}
-                          className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50"
-                          title="Copy URL"
-                        >
-                          {copiedUrl === image.url ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </button>
-                        <a
-                          href={image.url}
-                          download={image.originalName}
-                          className="text-purple-600 hover:text-purple-800 p-1 rounded hover:bg-purple-50"
-                          title="Download"
-                        >
-                          <Download className="w-4 h-4" />
-                        </a>
-                        <button
-                          onClick={() => setDeleteConfirm(image.filename)}
-                          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Upload Modal */}
-      {showUploadModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-lg w-full mx-4">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-medium text-gray-800">Upload Images</h3>
-              <button onClick={() => setShowUploadModal(false)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div
-              className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-500 transition-colors"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault()
-                if (e.dataTransfer.files.length > 0) {
-                  handleUpload(e.dataTransfer.files)
-                }
-              }}
-            >
-              {uploading ? (
-                <div className="flex flex-col items-center">
-                  <Loader2 className="w-10 h-10 text-blue-600 animate-spin mb-3" />
-                  <p className="text-gray-600">Uploading...</p>
-                </div>
+      {/* Grid */}
+      {filtered.length === 0 ? (
+        <Card padded={false}>
+          <EmptyState
+            icon={ImageIcon}
+            title={images.length === 0 ? 'No images yet' : 'No images match your search'}
+            description={
+              images.length === 0
+                ? 'Upload your first image using the area above or the Upload button.'
+                : 'Try a different filename or clear the search.'
+            }
+            action={
+              images.length === 0 ? (
+                <Button icon={Upload} onClick={() => fileInputRef.current?.click()}>
+                  Upload your first image
+                </Button>
               ) : (
-                <>
-                  <Upload className="w-10 h-10 text-gray-400 mx-auto mb-3" />
-                  <p className="text-gray-600 mb-2">Drag and drop images here</p>
-                  <p className="text-sm text-gray-500 mb-4">or</p>
-                  <label className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer">
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files.length > 0) {
-                          handleUpload(e.target.files)
-                        }
-                      }}
-                    />
-                    Browse Files
-                  </label>
-                  <p className="text-xs text-gray-500 mt-4">
-                    Supported: JPEG, PNG, GIF, WebP (max 5MB each)
+                <Button variant="secondary" onClick={() => setSearch('')}>
+                  Clear search
+                </Button>
+              )
+            }
+          />
+        </Card>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          {filtered.map((img) => {
+            const deleting = deletingId === img.id
+            const copied = copiedUrl === img.url
+            return (
+              <div
+                key={img.id}
+                className={cn(
+                  'group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md',
+                  deleting && 'opacity-50',
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPreview(img)}
+                  aria-label={`Preview ${img.originalName}`}
+                  className="relative aspect-square w-full overflow-hidden bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img.url} alt={img.originalName} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 transition-colors group-hover:bg-slate-900/30">
+                    <Eye className="h-6 w-6 text-white opacity-0 transition-opacity group-hover:opacity-100" />
+                  </div>
+                </button>
+                <div className="flex flex-1 flex-col gap-1 p-3">
+                  <p className="truncate text-sm font-medium text-slate-900" title={img.filename}>
+                    {img.originalName}
                   </p>
-                </>
-              )}
-            </div>
-          </div>
+                  <p className="text-xs text-slate-500">
+                    {formatBytes(img.size)} · {formatDate(img.uploadedAt)}
+                  </p>
+                  <div className="mt-2 flex items-center gap-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={copied ? Check : Copy}
+                      onClick={() => handleCopy(img)}
+                      className={cn('flex-1', copied && 'border-emerald-300 text-emerald-700')}
+                    >
+                      {copied ? 'Copied' : 'Copy URL'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${img.originalName}`}
+                      title="Delete"
+                      loading={deleting}
+                      disabled={deletingId !== null}
+                      onClick={() => handleDelete(img)}
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      {!deleting && <Trash2 className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
 
-      {/* Preview Modal */}
-      {previewImage && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50" onClick={() => setPreviewImage(null)}>
-          <div className="max-w-4xl max-h-[90vh] relative" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="absolute -top-10 right-0 text-white hover:text-gray-300"
-            >
-              <X className="w-6 h-6" />
-            </button>
-            <img
-              src={previewImage.url}
-              alt={previewImage.originalName}
-              className="max-w-full max-h-[85vh] object-contain rounded-lg"
-            />
-            <div className="mt-2 text-white text-center">
-              <p className="font-medium">{previewImage.originalName}</p>
-              <p className="text-sm text-gray-300">{formatFileSize(previewImage.size)}</p>
+      {/* Preview modal */}
+      <Modal
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title={preview?.originalName}
+        description={preview ? `${preview.filename} · ${formatBytes(preview.size)} · ${preview.type} · ${formatDateTime(preview.uploadedAt)}` : undefined}
+        size="xl"
+        footer={
+          preview ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700">{preview.url}</code>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" icon={copiedUrl === preview.url ? Check : Copy} onClick={() => handleCopy(preview)}>
+                  {copiedUrl === preview.url ? 'Copied' : 'Copy URL'}
+                </Button>
+                <Button variant="danger" icon={Trash2} onClick={() => handleDelete(preview)} loading={deletingId === preview.id}>
+                  Delete
+                </Button>
+              </div>
             </div>
+          ) : undefined
+        }
+      >
+        {preview && (
+          <div className="flex items-center justify-center rounded-lg bg-slate-100 p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview.url} alt={preview.originalName} className="max-h-[65vh] w-auto max-w-full rounded-md object-contain" />
           </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4">
-            <h3 className="text-lg font-medium text-gray-800 mb-4">Delete Image</h3>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to delete this image? This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-4">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleDelete(deleteConfirm)}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </Modal>
+    </PageContainer>
   )
 }

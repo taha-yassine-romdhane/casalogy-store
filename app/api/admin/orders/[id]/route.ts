@@ -9,6 +9,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
     const { status, paymentStatus } = body
 
+    const validStatuses = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
+    const validPaymentStatuses = ['PENDING', 'PAID', 'FAILED', 'REFUNDED']
+    if (status && !validStatuses.includes(status)) {
+      return NextResponse.json({ error: `Invalid order status: ${status}` }, { status: 400 })
+    }
+    if (paymentStatus && !validPaymentStatuses.includes(paymentStatus)) {
+      return NextResponse.json({ error: `Invalid payment status: ${paymentStatus}` }, { status: 400 })
+    }
+
     // Get current order to check status change
     const currentOrder = await prisma.order.findUnique({
       where: { id },
@@ -147,7 +156,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         },
         items: {
           include: {
-            product: true,
+            product: {
+              include: {
+                images: {
+                  orderBy: [{ isMain: 'desc' }, { sortOrder: 'asc' }],
+                  take: 1
+                }
+              }
+            },
             variant: {
               include: {
                 color: true,

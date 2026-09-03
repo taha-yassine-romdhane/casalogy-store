@@ -5,7 +5,6 @@ import {
   X,
   Upload,
   Check,
-  Plus,
   Trash2,
   Info,
   Package,
@@ -13,33 +12,28 @@ import {
   Ruler,
   Shirt,
   Star,
-  GripVertical,
   Eye,
   ChevronUp,
   ChevronDown,
   Bold,
   Italic,
   List,
-  Link,
-  Image,
+  Link as LinkIcon,
+  Image as ImageIcon,
   Smile,
-  Type,
-  AlignLeft,
-  AlignCenter,
   AlertCircle,
   AlertTriangle,
-  XCircle
+  Loader2,
 } from 'lucide-react'
-import { 
-  FABRIC_TYPES,
-  GENDER_OPTIONS
-} from '@/lib/medical-constants'
+import { FABRIC_TYPES, GENDER_OPTIONS } from '@/lib/medical-constants'
+import { Button, Field, Modal, inputClassName, labelClassName, useToast } from '@/components/admin/ui'
+import { cn } from '@/lib/utils'
 
 // Common emojis for product descriptions
 const PRODUCT_EMOJIS = [
   // Medical/Health
   '🏥', '⚕️', '🩺', '💊', '🧬', '🔬', '🧪', '💉', '🚑', '🏨',
-  // Clothing/Fashion  
+  // Clothing/Fashion
   '👔', '👗', '👕', '🧥', '👖', '🧦', '👟', '👠', '💼', '🎽',
   // Quality/Features
   '✨', '⭐', '🌟', '💎', '🔥', '💯', '✅', '🎯', '🚀', '⚡',
@@ -48,8 +42,10 @@ const PRODUCT_EMOJIS = [
   // Nature/Clean
   '🌿', '🍃', '💧', '🌊', '☀️', '🌙', '❄️', '🔆', '💨', '🌸',
   // Arrows/Symbols
-  '➡️', '⬅️', '⬆️', '⬇️', '↗️', '↘️', '🔄', '💫', '📍', '🎪'
+  '➡️', '⬅️', '⬆️', '⬇️', '↗️', '↘️', '🔄', '💫', '📍', '🎪',
 ]
+
+const FORM_ID = 'medical-product-form'
 
 interface Category {
   id: string
@@ -61,7 +57,7 @@ interface Color {
   id: string
   name: string
   hexCode: string
-  pantoneCode?: string
+  pantoneCode?: string | null
 }
 
 interface Size {
@@ -70,11 +66,44 @@ interface Size {
   category: string
 }
 
+/** Payload sent to POST /api/admin/products and PUT /api/admin/products/[id]. */
+export interface ProductFormPayload {
+  name: string
+  sku: string
+  description: string
+  shortDescription: string
+  price: number
+  comparePrice: number | null
+  categoryId: string
+  fabricType: string | null
+  gender: string
+  pocketCount: number | null
+  isActive: boolean
+  isFeatured: boolean
+  metaTitle: string
+  metaDescription: string
+  colors: Array<{
+    colorName: string
+    colorCode: string
+    pantoneCode: string | null
+    sortOrder: number
+    images: Array<{ url: string; isMain: boolean; order: number }>
+  }>
+  variants: Array<{
+    colorId: string
+    colorName: string
+    sizeId: string
+    sizeName: string
+    quantity: number
+    sku: string
+  }>
+}
+
 interface MedicalProductFormProps {
   categories: Category[]
   availableColors: Color[]
   availableSizes: Size[]
-  onSubmit: (data: any) => void
+  onSubmit: (data: ProductFormPayload) => Promise<void> | void
   onClose: () => void
   isEdit?: boolean
   initialData?: any
@@ -82,7 +111,6 @@ interface MedicalProductFormProps {
 
 interface ColorImage {
   id: string
-  file: File
   url: string
   isMain: boolean
   order: number
@@ -92,7 +120,7 @@ interface SelectedColor {
   id: string
   name: string
   hex: string
-  pantone?: string
+  pantone?: string | null
   images: ColorImage[]
 }
 
@@ -115,6 +143,39 @@ interface ApiError {
   details?: string
 }
 
+const GENDER_TO_SIZE_CATEGORY: Record<string, string> = {
+  unisex: 'UNISEX',
+  women: 'WOMEN',
+  men: 'MEN',
+}
+
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL']
+
+function sizesForCategory(availableSizes: Size[], category: string): Size[] {
+  if (category === 'UNISEX') {
+    return availableSizes.filter((size) => size.category === 'UNISEX')
+  }
+  // For MEN/WOMEN, show gender-specific sizes plus UNISEX, deduplicated by name
+  const sizesMap = new Map<string, Size>()
+  availableSizes.filter((size) => size.category === category).forEach((size) => sizesMap.set(size.name, size))
+  availableSizes
+    .filter((size) => size.category === 'UNISEX')
+    .forEach((size) => {
+      if (!sizesMap.has(size.name)) sizesMap.set(size.name, size)
+    })
+  return Array.from(sizesMap.values()).sort((a, b) => {
+    const ai = SIZE_ORDER.indexOf(a.name)
+    const bi = SIZE_ORDER.indexOf(b.name)
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
+  })
+}
+
+const sectionClassName = 'rounded-xl border border-slate-200 bg-white p-4 sm:p-5'
+const sectionTitleClassName = 'flex items-center gap-2 text-base font-semibold text-slate-900'
+const toolbarButtonClassName = 'rounded-md p-2 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900'
+const smallButtonClassName =
+  'inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40'
+
 export function MedicalProductForm({
   categories,
   availableColors,
@@ -122,131 +183,122 @@ export function MedicalProductForm({
   onSubmit,
   onClose,
   isEdit = false,
-  initialData
+  initialData,
 }: MedicalProductFormProps) {
+  const toast = useToast()
+
   const [selectedColors, setSelectedColors] = useState<SelectedColor[]>([])
-  const [selectedGender, setSelectedGender] = useState<string>('unisex')
+  const [selectedGender, setSelectedGender] = useState<string>(
+    initialData?.gender ? String(initialData.gender).toLowerCase() : 'unisex',
+  )
   const [sizeInventory, setSizeInventory] = useState<Record<string, SizeInventory[]>>({})
   const [dragOverColorId, setDragOverColorId] = useState<string | null>(null)
   const [description, setDescription] = useState<string>(initialData?.description || '')
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
-  const [descriptionImages, setDescriptionImages] = useState<Array<{id: string, url: string, file: File}>>([])
+  const [descriptionImages, setDescriptionImages] = useState<Array<{ id: string; url: string }>>([])
+  const [uploadingDescriptionImage, setUploadingDescriptionImage] = useState(false)
+  /** Number of in-flight uploads per color id. */
+  const [uploadingByColor, setUploadingByColor] = useState<Record<string, number>>({})
 
   // Error handling state
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([])
   const [apiError, setApiError] = useState<ApiError | null>(null)
-  const [showErrorDialog, setShowErrorDialog] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const fileInputRefs = useRef<Record<string, HTMLInputElement>>({})
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const descriptionImageInputRef = useRef<HTMLInputElement>(null)
   const emojiPickerRef = useRef<HTMLDivElement>(null)
+  const errorSummaryRef = useRef<HTMLDivElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   // Track if initial data has been loaded (to prevent useEffect overwriting inventory)
   const [isInitialized, setIsInitialized] = useState(false)
 
+  const isUploading = uploadingDescriptionImage || Object.values(uploadingByColor).some((n) => n > 0)
+
   // Initialize form data when editing
   useEffect(() => {
-    if (isEdit && initialData && !isInitialized) {
-      // Set gender
-      if (initialData.gender) {
-        setSelectedGender(initialData.gender.toLowerCase())
-      }
+    if (!isEdit || !initialData || isInitialized) return
 
-      // Initialize colors and images from database data
-      if (initialData.colors && initialData.colors.length > 0) {
-        const colors: SelectedColor[] = initialData.colors.map((dbColor: any) => {
-          const images: ColorImage[] = dbColor.images ? dbColor.images.map((dbImage: any, index: number) => ({
-            id: dbImage.id,
-            file: null as any, // For existing images, file is not needed
-            url: dbImage.url,
-            isMain: dbImage.isMain,
-            order: dbImage.sortOrder || index
-          })) : []
+    if (initialData.colors && initialData.colors.length > 0) {
+      const colors: SelectedColor[] = initialData.colors.map((dbColor: any) => {
+        const images: ColorImage[] = dbColor.images
+          ? dbColor.images.map((dbImage: any, index: number) => ({
+              id: dbImage.id,
+              url: dbImage.url,
+              isMain: Boolean(dbImage.isMain),
+              order: dbImage.sortOrder ?? index,
+            }))
+          : []
 
-          return {
-            id: dbColor.id,
-            name: dbColor.colorName,
-            hex: dbColor.colorCode,
-            pantone: dbColor.pantoneCode,
-            images: images
-          }
-        })
+        // Prefer the global colour id so the palette shows this colour as selected.
+        const globalMatch =
+          availableColors.find((c) => c.id === dbColor.colorId) ??
+          availableColors.find((c) => c.hexCode.toLowerCase() === String(dbColor.colorCode).toLowerCase())
 
-        setSelectedColors(colors)
+        return {
+          id: globalMatch?.id ?? dbColor.id,
+          name: dbColor.colorName,
+          hex: dbColor.colorCode,
+          pantone: dbColor.pantoneCode,
+          images,
+        }
+      })
 
-        // Initialize size inventory from variants
-        const inventory: Record<string, SizeInventory[]> = {}
-        colors.forEach(color => {
-          const dbColor = initialData.colors.find((c: any) => c.id === color.id)
-          if (dbColor && dbColor.variants && dbColor.variants.length > 0) {
-            inventory[color.id] = dbColor.variants.map((variant: any) => ({
+      setSelectedColors(colors)
+
+      // Initialize size inventory from variants
+      const inventory: Record<string, SizeInventory[]> = {}
+      const category = GENDER_TO_SIZE_CATEGORY[String(initialData.gender || 'unisex').toLowerCase()] || 'UNISEX'
+      colors.forEach((color, index) => {
+        const dbColor = initialData.colors[index]
+        if (dbColor && dbColor.variants && dbColor.variants.length > 0) {
+          inventory[color.id] = dbColor.variants
+            .filter((variant: any) => variant.size)
+            .map((variant: any) => ({
               sizeId: variant.size.id,
               sizeName: variant.size.name,
-              quantity: variant.quantity,
-              sku: variant.sku || ''
+              quantity: variant.quantity ?? 0,
+              sku: variant.sku || '',
             }))
-          } else {
-            // If no variants, initialize with default sizes based on gender
-            const categoryMap: Record<string, string> = {
-              'unisex': 'UNISEX',
-              'women': 'WOMEN',
-              'men': 'MEN'
-            }
-            const category = categoryMap[initialData.gender?.toLowerCase() || 'unisex'] || 'UNISEX'
+        } else {
+          inventory[color.id] = sizesForCategory(availableSizes, category).map((size) => ({
+            sizeId: size.id,
+            sizeName: size.name,
+            quantity: 0,
+            sku: '',
+          }))
+        }
+      })
 
-            let sizes = availableSizes.filter(size => size.category === category)
-            if (category !== 'UNISEX') {
-              // Also include UNISEX sizes for gendered products
-              const sizesMap = new Map<string, typeof availableSizes[0]>()
-              sizes.forEach(size => sizesMap.set(size.name, size))
-              availableSizes
-                .filter(size => size.category === 'UNISEX')
-                .forEach(size => {
-                  if (!sizesMap.has(size.name)) {
-                    sizesMap.set(size.name, size)
-                  }
-                })
-              sizes = Array.from(sizesMap.values())
-            }
-
-            inventory[color.id] = sizes.map(size => ({
-              sizeId: size.id,
-              sizeName: size.name,
-              quantity: 0,
-              sku: ''
-            }))
-          }
-        })
-
-        setSizeInventory(inventory)
-      }
-
-      // Mark as initialized to prevent re-running
-      setIsInitialized(true)
+      setSizeInventory(inventory)
     }
-  }, [isEdit, initialData, availableSizes, isInitialized])
+
+    setIsInitialized(true)
+  }, [isEdit, initialData, availableSizes, availableColors, isInitialized])
 
   // Close emoji picker when clicking outside
   useEffect(() => {
+    if (!showEmojiPicker) return
     const handleClickOutside = (event: MouseEvent) => {
       if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target as Node)) {
         setShowEmojiPicker(false)
       }
     }
-
-    if (showEmojiPicker) {
-      document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
-    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showEmojiPicker])
+
+  // Get appropriate sizes based on gender selection
+  const getSizesForGender = useCallback(() => {
+    const category = GENDER_TO_SIZE_CATEGORY[selectedGender.toLowerCase()] || 'UNISEX'
+    return sizesForCategory(availableSizes, category)
+  }, [availableSizes, selectedGender])
 
   // Update size inventories when gender changes (but NOT during initial load)
   const [previousGender, setPreviousGender] = useState<string | null>(null)
 
   useEffect(() => {
-    // Skip if this is the initial load or if gender hasn't actually changed
     if (!isInitialized && isEdit) return
     if (previousGender === null) {
       setPreviousGender(selectedGender)
@@ -258,157 +310,115 @@ export function MedicalProductForm({
     if (selectedColors.length > 0) {
       const newSizes = getSizesForGender()
       const newInventory: Record<string, SizeInventory[]> = {}
-
-      selectedColors.forEach(color => {
-        newInventory[color.id] = newSizes.map(size => {
-          // Try to preserve existing quantity if the size already existed
-          const existingSize = sizeInventory[color.id]?.find(s => s.sizeId === size.id)
+      selectedColors.forEach((color) => {
+        newInventory[color.id] = newSizes.map((size) => {
+          const existingSize = sizeInventory[color.id]?.find((s) => s.sizeId === size.id)
           return {
             sizeId: size.id,
             sizeName: size.name,
             quantity: existingSize?.quantity ?? 0,
-            sku: existingSize?.sku || ''
+            sku: existingSize?.sku || '',
           }
         })
       })
-
       setSizeInventory(newInventory)
     }
 
     setPreviousGender(selectedGender)
-  }, [selectedGender, isInitialized, isEdit]) // Re-run when gender changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedGender, isInitialized, isEdit])
 
-  // Get appropriate sizes based on gender selection
-  const getSizesForGender = () => {
-    // Filter sizes based on selected gender/category
-    const categoryMap: Record<string, string> = {
-      'unisex': 'UNISEX',
-      'women': 'WOMEN',
-      'men': 'MEN'
-    }
-    const category = categoryMap[selectedGender.toLowerCase()] || 'UNISEX'
-    
-    // If UNISEX is selected, only show UNISEX sizes
-    if (category === 'UNISEX') {
-      return availableSizes.filter(size => size.category === 'UNISEX')
-    }
-    
-    // For MEN/WOMEN, show gender-specific sizes plus UNISEX
-    // But deduplicate by size name to avoid showing duplicates
-    const sizesMap = new Map<string, typeof availableSizes[0]>()
-    
-    // First add gender-specific sizes
-    availableSizes
-      .filter(size => size.category === category)
-      .forEach(size => sizesMap.set(size.name, size))
-    
-    // Then add UNISEX sizes only if that size name doesn't exist
-    availableSizes
-      .filter(size => size.category === 'UNISEX')
-      .forEach(size => {
-        if (!sizesMap.has(size.name)) {
-          sizesMap.set(size.name, size)
-        }
-      })
-    
-    // Return deduplicated sizes sorted by typical size order
-    return Array.from(sizesMap.values()).sort((a, b) => {
-      const sizeOrder = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL']
-      return sizeOrder.indexOf(a.name) - sizeOrder.indexOf(b.name)
+  const isColorSelected = (color: Color) =>
+    selectedColors.some((c) => c.id === color.id || c.hex.toLowerCase() === color.hexCode.toLowerCase())
+
+  const removeColor = (colorId: string) => {
+    setSelectedColors((prev) => prev.filter((c) => c.id !== colorId))
+    setSizeInventory((prev) => {
+      const next = { ...prev }
+      delete next[colorId]
+      return next
     })
+    clearFieldError('colors')
   }
 
-  // Toggle color selection
+  const addColor = (color: Color) => {
+    const newColor: SelectedColor = {
+      id: color.id,
+      name: color.name,
+      hex: color.hexCode,
+      pantone: color.pantoneCode,
+      images: [],
+    }
+    setSelectedColors((prev) => [...prev, newColor])
+    const sizes = getSizesForGender()
+    setSizeInventory((prev) => ({
+      ...prev,
+      [color.id]: sizes.map((size) => ({ sizeId: size.id, sizeName: size.name, quantity: 0, sku: '' })),
+    }))
+    clearFieldError('colors')
+  }
+
+  // Toggle color selection from the palette
   const toggleColor = (color: Color) => {
-    const isSelected = selectedColors.some(c => c.id === color.id)
-    
-    if (isSelected) {
-      // Remove color and its inventory
-      setSelectedColors(prev => prev.filter(c => c.id !== color.id))
-      setSizeInventory(prev => {
-        const newInventory = { ...prev }
-        delete newInventory[color.id]
-        return newInventory
-      })
-    } else {
-      // Add color and initialize inventory
-      const newColor: SelectedColor = {
-        id: color.id,
-        name: color.name,
-        hex: color.hexCode,
-        pantone: color.pantoneCode,
-        images: []
-      }
-      setSelectedColors(prev => [...prev, newColor])
-      
-      // Initialize size inventory for this color
-      const sizes = getSizesForGender()
-      const newInventory: SizeInventory[] = sizes.map(size => ({
-        sizeId: size.id,
-        sizeName: size.name,
-        quantity: 0, // Default quantity set to 0
-        sku: ''
-      }))
-      setSizeInventory(prev => ({
-        ...prev,
-        [color.id]: newInventory
-      }))
-    }
+    const existing = selectedColors.find(
+      (c) => c.id === color.id || c.hex.toLowerCase() === color.hexCode.toLowerCase(),
+    )
+    if (existing) removeColor(existing.id)
+    else addColor(color)
   }
 
-  // Upload image to server
-  const uploadImageToServer = async (file: File): Promise<string | null> => {
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body: formData
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        return data.url
-      }
-      return null
-    } catch (error) {
-      console.error('Failed to upload image:', error)
-      return null
+  // Upload image to server. Throws with a readable message on failure.
+  const uploadImageToServer = async (file: File): Promise<string> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data?.url) {
+      throw new Error(data?.error || `Upload failed (${response.status})`)
     }
+    return data.url as string
   }
 
   // Handle image upload for specific color
   const handleImageUpload = async (colorId: string, files: FileList | null) => {
-    if (!files) return
-    
-    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'))
-    
-    // Show loading state (you could add a loading indicator here)
+    if (!files || files.length === 0) return
+    const all = Array.from(files)
+    const imageFiles = all.filter((file) => file.type.startsWith('image/'))
+    if (imageFiles.length < all.length) {
+      toast.warning('Some files were skipped', 'Only image files can be uploaded.')
+    }
+    if (imageFiles.length === 0) return
+
+    setUploadingByColor((prev) => ({ ...prev, [colorId]: (prev[colorId] || 0) + imageFiles.length }))
+
+    let failed = 0
     for (const file of imageFiles) {
-      // Upload to server
-      const uploadedUrl = await uploadImageToServer(file)
-      
-      if (uploadedUrl) {
-        setSelectedColors(prev => prev.map(color => {
-          if (color.id === colorId) {
-            const currentMaxOrder = Math.max(0, ...color.images.map(img => img.order))
+      try {
+        const uploadedUrl = await uploadImageToServer(file)
+        setSelectedColors((prev) =>
+          prev.map((color) => {
+            if (color.id !== colorId) return color
+            const currentMaxOrder = Math.max(0, ...color.images.map((img) => img.order))
             const newImage: ColorImage = {
               id: `${Date.now()}-${Math.random()}`,
-              file,
-              url: uploadedUrl, // Use the uploaded URL instead of blob URL
-              isMain: color.images.length === 0, // First image is main
-              order: currentMaxOrder + 1
+              url: uploadedUrl,
+              isMain: color.images.length === 0,
+              order: currentMaxOrder + 1,
             }
-            
-            return {
-              ...color,
-              images: [...color.images, newImage]
-            }
-          }
-          return color
-        }))
+            return { ...color, images: [...color.images, newImage] }
+          }),
+        )
+        clearFieldError('colors')
+      } catch (error) {
+        failed += 1
+        toast.error(`Could not upload "${file.name}"`, error instanceof Error ? error.message : undefined)
+      } finally {
+        setUploadingByColor((prev) => ({ ...prev, [colorId]: Math.max(0, (prev[colorId] || 1) - 1) }))
       }
+    }
+
+    if (failed === 0) {
+      toast.success(imageFiles.length === 1 ? 'Image uploaded' : `${imageFiles.length} images uploaded`)
     }
   }
 
@@ -421,123 +431,87 @@ export function MedicalProductForm({
 
   // Remove image
   const removeImage = (colorId: string, imageId: string) => {
-    setSelectedColors(prev => prev.map(color => {
-      if (color.id === colorId) {
-        const updatedImages = color.images.filter(img => img.id !== imageId)
-        // If we removed the main image, make the first remaining image main
-        if (updatedImages.length > 0 && !updatedImages.some(img => img.isMain)) {
+    setSelectedColors((prev) =>
+      prev.map((color) => {
+        if (color.id !== colorId) return color
+        const updatedImages = color.images.filter((img) => img.id !== imageId).map((img) => ({ ...img }))
+        if (updatedImages.length > 0 && !updatedImages.some((img) => img.isMain)) {
           updatedImages[0].isMain = true
         }
         return { ...color, images: updatedImages }
-      }
-      return color
-    }))
+      }),
+    )
   }
 
   // Set main image
   const setMainImage = (colorId: string, imageId: string) => {
-    setSelectedColors(prev => prev.map(color => {
-      if (color.id === colorId) {
-        return {
-          ...color,
-          images: color.images.map(img => ({
-            ...img,
-            isMain: img.id === imageId
-          }))
-        }
-      }
-      return color
-    }))
+    setSelectedColors((prev) =>
+      prev.map((color) =>
+        color.id === colorId
+          ? { ...color, images: color.images.map((img) => ({ ...img, isMain: img.id === imageId })) }
+          : color,
+      ),
+    )
   }
 
-  // Move image up in order
-  const moveImageUp = (colorId: string, imageId: string) => {
-    setSelectedColors(prev => prev.map(color => {
-      if (color.id === colorId) {
-        const images = [...color.images].sort((a, b) => a.order - b.order)
-        const currentIndex = images.findIndex(img => img.id === imageId)
-        
-        if (currentIndex > 0) {
-          const temp = images[currentIndex].order
-          images[currentIndex].order = images[currentIndex - 1].order
-          images[currentIndex - 1].order = temp
-        }
-        
+  // Move image up/down in order
+  const moveImage = (colorId: string, imageId: string, direction: -1 | 1) => {
+    setSelectedColors((prev) =>
+      prev.map((color) => {
+        if (color.id !== colorId) return color
+        const images = [...color.images].sort((a, b) => a.order - b.order).map((img) => ({ ...img }))
+        const currentIndex = images.findIndex((img) => img.id === imageId)
+        const targetIndex = currentIndex + direction
+        if (currentIndex === -1 || targetIndex < 0 || targetIndex >= images.length) return color
+        const temp = images[currentIndex].order
+        images[currentIndex].order = images[targetIndex].order
+        images[targetIndex].order = temp
         return { ...color, images }
-      }
-      return color
-    }))
-  }
-
-  // Move image down in order
-  const moveImageDown = (colorId: string, imageId: string) => {
-    setSelectedColors(prev => prev.map(color => {
-      if (color.id === colorId) {
-        const images = [...color.images].sort((a, b) => a.order - b.order)
-        const currentIndex = images.findIndex(img => img.id === imageId)
-        
-        if (currentIndex < images.length - 1) {
-          const temp = images[currentIndex].order
-          images[currentIndex].order = images[currentIndex + 1].order
-          images[currentIndex + 1].order = temp
-        }
-        
-        return { ...color, images }
-      }
-      return color
-    }))
+      }),
+    )
   }
 
   // Update inventory for a specific color and size
-  const updateInventory = (colorId: string, sizeIndex: number, field: 'quantity' | 'sku', value: string | number) => {
-    setSizeInventory(prev => ({
+  const updateInventory = (colorId: string, sizeIndex: number, quantity: number) => {
+    setSizeInventory((prev) => ({
       ...prev,
-      [colorId]: prev[colorId].map((item, index) => 
-        index === sizeIndex
-          ? { ...item, [field]: value }
-          : item
-      )
+      [colorId]: (prev[colorId] || []).map((item, index) => (index === sizeIndex ? { ...item, quantity } : item)),
     }))
-  }
-
-  // Auto-generate SKU
-  const generateSKU = (baseSKU: string, colorId: string, sizeName: string) => {
-    const colorCode = colorId.substring(0, 3).toUpperCase()
-    return `${baseSKU}-${colorCode}-${sizeName}`
   }
 
   // Description editor functions
   const insertTextAtCursor = useCallback((text: string) => {
     const textarea = descriptionRef.current
-    if (!textarea) return
-    
+    if (!textarea) {
+      setDescription((prev) => prev + text)
+      return
+    }
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
     const currentValue = textarea.value
-    
     const newValue = currentValue.substring(0, start) + text + currentValue.substring(end)
     setDescription(newValue)
-    
-    // Reset cursor position
     setTimeout(() => {
       textarea.focus()
       textarea.setSelectionRange(start + text.length, start + text.length)
     }, 0)
   }, [])
 
-  const insertEmoji = useCallback((emoji: string) => {
-    insertTextAtCursor(emoji + ' ')
-    setShowEmojiPicker(false)
-  }, [insertTextAtCursor])
+  const insertEmoji = useCallback(
+    (emoji: string) => {
+      insertTextAtCursor(emoji + ' ')
+      setShowEmojiPicker(false)
+    },
+    [insertTextAtCursor],
+  )
 
-  const formatText = useCallback((format: string) => {
+  const formatText = useCallback((format: 'bold' | 'italic' | 'list' | 'link') => {
     const textarea = descriptionRef.current
     if (!textarea) return
-    
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
     const selectedText = textarea.value.substring(start, end)
-    
+
     let formattedText = ''
     switch (format) {
       case 'bold':
@@ -547,87 +521,87 @@ export function MedicalProductForm({
         formattedText = `*${selectedText || 'italic text'}*`
         break
       case 'list':
-        formattedText = selectedText ? 
-          selectedText.split('\n').map(line => `• ${line}`).join('\n') :
-          '• List item 1\n• List item 2\n• List item 3'
+        formattedText = selectedText
+          ? selectedText.split('\n').map((line) => `• ${line}`).join('\n')
+          : '• List item 1\n• List item 2\n• List item 3'
         break
       case 'link':
         formattedText = `[${selectedText || 'link text'}](https://example.com)`
         break
     }
-    
+
     const newValue = textarea.value.substring(0, start) + formattedText + textarea.value.substring(end)
     setDescription(newValue)
-    
     setTimeout(() => {
       textarea.focus()
       textarea.setSelectionRange(start + formattedText.length, start + formattedText.length)
     }, 0)
   }, [])
 
-  const handleDescriptionImageUpload = (files: FileList | null) => {
-    if (!files) return
-    
-    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'))
-    
-    imageFiles.forEach(file => {
-      const id = `desc-img-${Date.now()}-${Math.random()}`
-      const url = URL.createObjectURL(file)
-      
-      setDescriptionImages(prev => [...prev, { id, url, file }])
-      
-      // Insert image markdown into description
-      const imageMarkdown = `\n![Product Image](${url})\n`
-      insertTextAtCursor(imageMarkdown)
-    })
+  // Description images are uploaded to the server so the saved description references a permanent URL.
+  const handleDescriptionImageUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'))
+    if (imageFiles.length === 0) {
+      toast.warning('Only image files can be added to the description.')
+      return
+    }
+    setUploadingDescriptionImage(true)
+    try {
+      for (const file of imageFiles) {
+        try {
+          const url = await uploadImageToServer(file)
+          const id = `desc-img-${Date.now()}-${Math.random()}`
+          setDescriptionImages((prev) => [...prev, { id, url }])
+          insertTextAtCursor(`\n![Product Image](${url})\n`)
+        } catch (error) {
+          toast.error(`Could not upload "${file.name}"`, error instanceof Error ? error.message : undefined)
+        }
+      }
+    } finally {
+      setUploadingDescriptionImage(false)
+      if (descriptionImageInputRef.current) descriptionImageInputRef.current.value = ''
+    }
   }
 
   const removeDescriptionImage = (imageId: string) => {
-    const imageToRemove = descriptionImages.find(img => img.id === imageId)
+    const imageToRemove = descriptionImages.find((img) => img.id === imageId)
     if (imageToRemove) {
-      // Remove image reference from description
       const imageMarkdown = `![Product Image](${imageToRemove.url})`
-      setDescription(prev => prev.replace(imageMarkdown, '').replace(/\n\n\n/g, '\n\n'))
+      setDescription((prev) => prev.replace(imageMarkdown, '').replace(/\n\n\n/g, '\n\n'))
     }
-    setDescriptionImages(prev => prev.filter(img => img.id !== imageId))
+    setDescriptionImages((prev) => prev.filter((img) => img.id !== imageId))
   }
 
   // Enhanced preview parser
   const parseDescriptionPreview = (text: string) => {
     if (!text) return null
-    
+
     return text.split('\n').map((line, lineIndex) => {
-      // Handle images
       const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g
       let lastIndex = 0
       const elements: React.ReactNode[] = []
-      let match
-      
+      let match: RegExpExecArray | null
+
       while ((match = imageRegex.exec(line)) !== null) {
-        // Add text before image
         if (match.index > lastIndex) {
-          const textBefore = line.substring(lastIndex, match.index)
-          elements.push(...parseTextFormatting(textBefore, `${lineIndex}-text-${lastIndex}`))
+          elements.push(...parseTextFormatting(line.substring(lastIndex, match.index), `${lineIndex}-text-${lastIndex}`))
         }
-        
-        // Add image
         elements.push(
           <img
             key={`${lineIndex}-img-${match.index}`}
             src={match[2]}
             alt={match[1] || 'Description image'}
-            className="inline-block max-w-full h-auto max-h-20 rounded border border-gray-200 mx-1"
-          />
+            className="mx-1 inline-block h-auto max-h-20 max-w-full rounded border border-slate-200"
+          />,
         )
         lastIndex = imageRegex.lastIndex
       }
-      
-      // Add remaining text
+
       if (lastIndex < line.length) {
-        const remainingText = line.substring(lastIndex)
-        elements.push(...parseTextFormatting(remainingText, `${lineIndex}-text-${lastIndex}`))
+        elements.push(...parseTextFormatting(line.substring(lastIndex), `${lineIndex}-text-${lastIndex}`))
       }
-      
+
       return (
         <div key={lineIndex} className="leading-relaxed">
           {elements.length > 0 ? elements : parseTextFormatting(line, `${lineIndex}-full`)}
@@ -639,38 +613,21 @@ export function MedicalProductForm({
   const parseTextFormatting = (text: string, keyPrefix: string): React.ReactNode[] => {
     const elements: React.ReactNode[] = []
     let currentText = text
-    let partIndex = 0
-    
-    // Handle bold text **text**
-    currentText = currentText.replace(/\*\*(.*?)\*\*/g, (match, content) => {
-      return `<BOLD>${content}</BOLD>`
-    })
-    
-    // Handle italic text *text*
-    currentText = currentText.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, (match, content) => {
-      return `<ITALIC>${content}</ITALIC>`
-    })
-    
-    // Handle links [text](url)
-    currentText = currentText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
-      return `<LINK url="${url}">${linkText}</LINK>`
-    })
-    
-    // Split by custom tags and render
+
+    currentText = currentText.replace(/\*\*(.*?)\*\*/g, (_m, content) => `<BOLD>${content}</BOLD>`)
+    currentText = currentText.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, (_m, content) => `<ITALIC>${content}</ITALIC>`)
+    currentText = currentText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, linkText, url) => `<LINK url="${url}">${linkText}</LINK>`)
+
     const parts = currentText.split(/(<\/?(?:BOLD|ITALIC|LINK)[^>]*>)/g)
     let isInBold = false
     let isInItalic = false
-    
+
     parts.forEach((part, index) => {
-      if (part === '<BOLD>') {
-        isInBold = true
-      } else if (part === '</BOLD>') {
-        isInBold = false
-      } else if (part === '<ITALIC>') {
-        isInItalic = true
-      } else if (part === '</ITALIC>') {
-        isInItalic = false
-      } else if (part.startsWith('<LINK url="')) {
+      if (part === '<BOLD>') isInBold = true
+      else if (part === '</BOLD>') isInBold = false
+      else if (part === '<ITALIC>') isInItalic = true
+      else if (part === '</ITALIC>') isInItalic = false
+      else if (part.startsWith('<LINK url="')) {
         const urlMatch = part.match(/url="([^"]+)">(.+)<\/LINK>/)
         if (urlMatch) {
           elements.push(
@@ -679,27 +636,19 @@ export function MedicalProductForm({
               href={urlMatch[1]}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 underline"
+              className="text-blue-600 underline hover:text-blue-800"
             >
               {urlMatch[2]}
-            </a>
+            </a>,
           )
         }
       } else if (part && !part.startsWith('<')) {
-        let element: React.ReactNode = part
-        
-        if (isInBold) {
-          element = <strong key={`${keyPrefix}-bold-${index}`}>{part}</strong>
-        } else if (isInItalic) {
-          element = <em key={`${keyPrefix}-italic-${index}`}>{part}</em>
-        } else {
-          element = <span key={`${keyPrefix}-text-${index}`}>{part}</span>
-        }
-        
-        elements.push(element)
+        if (isInBold) elements.push(<strong key={`${keyPrefix}-bold-${index}`}>{part}</strong>)
+        else if (isInItalic) elements.push(<em key={`${keyPrefix}-italic-${index}`}>{part}</em>)
+        else elements.push(<span key={`${keyPrefix}-text-${index}`}>{part}</span>)
       }
     })
-    
+
     return elements.length > 0 ? elements : [<span key={keyPrefix}>{text}</span>]
   }
 
@@ -707,27 +656,19 @@ export function MedicalProductForm({
   const validateForm = (formData: FormData): ValidationError[] => {
     const errors: ValidationError[] = []
 
-    // Check product name
-    const name = formData.get('name') as string
-    if (!name || name.trim() === '') {
-      errors.push({ field: 'name', message: 'Product name is required' })
-    }
+    const name = (formData.get('name') as string) || ''
+    if (name.trim() === '') errors.push({ field: 'name', message: 'Product name is required' })
 
-    // Check price
-    const price = formData.get('price') as string
+    const price = (formData.get('price') as string) || ''
     if (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0) {
-      errors.push({ field: 'price', message: 'Valid price is required (must be greater than 0)' })
+      errors.push({ field: 'price', message: 'Enter a price greater than 0' })
     }
 
-    // Check category
-    const categoryId = formData.get('categoryId') as string
-    if (!categoryId || categoryId === '') {
-      errors.push({ field: 'categoryId', message: 'Category is required' })
-    }
+    const categoryId = (formData.get('categoryId') as string) || ''
+    if (!categoryId) errors.push({ field: 'categoryId', message: 'Category is required' })
 
-    // Check compare price if provided
-    const comparePrice = formData.get('comparePrice') as string
-    if (comparePrice && comparePrice.trim() !== '') {
+    const comparePrice = (formData.get('comparePrice') as string) || ''
+    if (comparePrice.trim() !== '') {
       if (isNaN(parseFloat(comparePrice))) {
         errors.push({ field: 'comparePrice', message: 'Compare price must be a valid number' })
       } else if (parseFloat(comparePrice) <= parseFloat(price)) {
@@ -735,427 +676,335 @@ export function MedicalProductForm({
       }
     }
 
-    // Check colors
+    const pocketCount = (formData.get('pocketCount') as string) || ''
+    if (pocketCount.trim() !== '' && (!Number.isInteger(Number(pocketCount)) || Number(pocketCount) < 0)) {
+      errors.push({ field: 'pocketCount', message: 'Pocket count must be a whole number' })
+    }
+
     if (selectedColors.length === 0) {
-      errors.push({ field: 'colors', message: 'At least one color must be selected' })
+      errors.push({ field: 'colors', message: 'Select at least one colour' })
     } else {
-      // Check for colors without images
-      const colorsWithoutImages = selectedColors.filter(c => c.images.length === 0)
+      const colorsWithoutImages = selectedColors.filter((c) => c.images.length === 0)
       if (colorsWithoutImages.length > 0) {
         errors.push({
           field: 'colors',
-          message: `The following colors need at least one image: ${colorsWithoutImages.map(c => c.name).join(', ')}`
+          message: `Add at least one image for: ${colorsWithoutImages.map((c) => c.name).join(', ')}`,
         })
       }
-
-      // Check for duplicate colors
-      const colorCodes = selectedColors.map(c => c.hex.toLowerCase())
-      const uniqueColorCodes = new Set(colorCodes)
-      if (colorCodes.length !== uniqueColorCodes.size) {
-        errors.push({ field: 'colors', message: 'Duplicate colors detected. Each color must be unique.' })
+      const colorCodes = selectedColors.map((c) => c.hex.toLowerCase())
+      if (colorCodes.length !== new Set(colorCodes).size) {
+        errors.push({ field: 'colors', message: 'Duplicate colours detected. Each colour must be unique.' })
       }
     }
 
-    // Check inventory (optional warning)
-    let hasInventory = false
-    Object.values(sizeInventory).forEach(sizes => {
-      sizes.forEach(size => {
-        if (size.quantity > 0) hasInventory = true
-      })
-    })
-    if (!hasInventory && selectedColors.length > 0) {
-      // This is just a warning, not an error - but we can add it for informational purposes
-      // errors.push({ field: 'inventory', message: 'Warning: No inventory quantity set for any variant' })
-    }
+    const negative = Object.values(sizeInventory).some((sizes) => sizes.some((s) => s.quantity < 0))
+    if (negative) errors.push({ field: 'inventory', message: 'Stock quantities cannot be negative' })
 
     return errors
   }
 
-  // Clear error for specific field
   const clearFieldError = (field: string) => {
-    setValidationErrors(prev => prev.filter(e => e.field !== field))
+    setValidationErrors((prev) => (prev.some((e) => e.field === field) ? prev.filter((e) => e.field !== field) : prev))
   }
 
-  // Get error message for specific field
-  const getFieldError = (field: string): string | undefined => {
-    return validationErrors.find(e => e.field === field)?.message
+  const getFieldError = (field: string): string | undefined => validationErrors.find((e) => e.field === field)?.message
+
+  const focusFirstError = (errors: ValidationError[]) => {
+    const first = errors[0]
+    if (!first) return
+    const element = formRef.current?.querySelector<HTMLElement>(`[name="${first.field}"]`)
+    if (element) {
+      element.focus()
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } else {
+      errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   // Handle form submission
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-
-    // Reset errors
-    setValidationErrors([])
-    setApiError(null)
-
-    const formData = new FormData(e.currentTarget as HTMLFormElement)
-
-    // Validate form
-    const errors = validateForm(formData)
-    if (errors.length > 0) {
-      setValidationErrors(errors)
-      setShowErrorDialog(true)
+    if (isSubmitting) return
+    if (isUploading) {
+      toast.warning('Please wait for image uploads to finish.')
       return
     }
 
-    // Prepare colors data
-    const colorsData = selectedColors.map((color, index) => ({
+    setValidationErrors([])
+    setApiError(null)
+
+    const formData = new FormData(e.currentTarget)
+    const errors = validateForm(formData)
+    if (errors.length > 0) {
+      setValidationErrors(errors)
+      toast.error('Please fix the highlighted fields', `${errors.length} issue${errors.length > 1 ? 's' : ''} found`)
+      setTimeout(() => focusFirstError(errors), 0)
+      return
+    }
+
+    const colorsData: ProductFormPayload['colors'] = selectedColors.map((color, index) => ({
       colorName: color.name,
       colorCode: color.hex,
       pantoneCode: color.pantone || null,
       sortOrder: index,
-      images: color.images
+      images: [...color.images]
         .sort((a, b) => a.order - b.order)
-        .map(img => ({
-          url: img.url,
-          isMain: img.isMain,
-          order: img.order
-        }))
+        .map((img, imgIndex) => ({ url: img.url, isMain: img.isMain, order: imgIndex })),
     }))
 
-    // Prepare variants data - create variants for ALL size/color combinations
-    const variantsData: any[] = []
-    Object.entries(sizeInventory).forEach(([colorId, sizes]) => {
-      const color = selectedColors.find(c => c.id === colorId)
-      if (color) {
-        sizes.forEach(sizeData => {
-          variantsData.push({
-            colorId: color.id,
-            colorName: color.name,
-            sizeId: sizeData.sizeId,
-            sizeName: sizeData.sizeName,
-            quantity: sizeData.quantity || 0,
-            sku: sizeData.sku || '' // Backend will generate unique SKU
-          })
+    // Variants for ALL size/colour combinations (the API generates the unique variant SKUs)
+    const variantsData: ProductFormPayload['variants'] = []
+    selectedColors.forEach((color) => {
+      ;(sizeInventory[color.id] || []).forEach((sizeData) => {
+        variantsData.push({
+          colorId: color.id,
+          colorName: color.name,
+          sizeId: sizeData.sizeId,
+          sizeName: sizeData.sizeName,
+          quantity: sizeData.quantity || 0,
+          sku: sizeData.sku || '',
         })
-      }
+      })
     })
 
-    const data = {
-      // Basic info
-      name: formData.get('name'),
-      sku: formData.get('sku'),
-      description: formData.get('description'),
-      shortDescription: formData.get('shortDescription'),
-      price: parseFloat(formData.get('price') as string),
-      comparePrice: formData.get('comparePrice') ? parseFloat(formData.get('comparePrice') as string) : null,
-      categoryId: formData.get('categoryId'),
+    const str = (key: string) => ((formData.get(key) as string) || '').trim()
+    const comparePriceRaw = str('comparePrice')
+    const pocketCountRaw = str('pocketCount')
 
-      // Product-specific attributes
-      fabricType: formData.get('fabricType'),
+    const data: ProductFormPayload = {
+      name: str('name'),
+      sku: str('sku'),
+      description,
+      shortDescription: str('shortDescription'),
+      price: parseFloat(str('price')),
+      comparePrice: comparePriceRaw ? parseFloat(comparePriceRaw) : null,
+      categoryId: str('categoryId'),
+      fabricType: str('fabricType') || null,
       gender: selectedGender,
-      pocketCount: formData.get('pocketCount') ? parseInt(formData.get('pocketCount') as string) : null,
-
-      // Status
+      pocketCount: pocketCountRaw ? parseInt(pocketCountRaw, 10) : null,
       isActive: formData.get('isActive') === 'on',
       isFeatured: formData.get('isFeatured') === 'on',
-
-      // SEO
-      metaTitle: formData.get('metaTitle'),
-      metaDescription: formData.get('metaDescription'),
-
-      // Relations
+      metaTitle: str('metaTitle'),
+      metaDescription: str('metaDescription'),
       colors: colorsData,
       variants: variantsData,
-
-      // Description with images
-      descriptionImages: descriptionImages.map(img => ({
-        file: img.file,
-        url: img.url
-      }))
     }
 
     setIsSubmitting(true)
-
     try {
       await onSubmit(data)
     } catch (error: any) {
       console.error('Form submission error:', error)
-
-      // Handle API error response
       let errorInfo: ApiError = {
         error: 'An unexpected error occurred',
-        details: 'Please try again or contact support if the problem persists.'
+        details: 'Please try again or contact support if the problem persists.',
       }
-
-      if (error.response) {
-        // Error has response data attached
-        const errorData = error.response.error ? error.response : (
-          typeof error.response.json === 'function'
+      if (error?.response) {
+        const errorData = error.response.error
+          ? error.response
+          : typeof error.response.json === 'function'
             ? await error.response.json().catch(() => ({}))
             : error.response
-        )
         errorInfo = {
           error: errorData.error || error.message || 'An error occurred while saving the product',
           field: errorData.field,
           code: errorData.code,
-          details: errorData.details
+          details: errorData.details,
         }
-      } else if (error.message) {
-        errorInfo = {
-          error: error.message,
-          details: 'Please check your connection and try again.'
-        }
+      } else if (error?.message) {
+        errorInfo = { error: error.message, details: 'Please check your connection and try again.' }
       }
-
       setApiError(errorInfo)
-      setShowErrorDialog(true)
+      toast.error(isEdit ? 'Could not update product' : 'Could not create product', errorInfo.error)
+      setTimeout(() => errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  return (
-    <div className="p-8 max-h-[90vh] overflow-y-auto">
-      <div className="flex items-center justify-between mb-8">
-        <h3 className="text-2xl font-bold text-gray-900">
-          {isEdit ? 'Edit Medical Product' : 'Add New Medical Product'}
-        </h3>
-        <button
-          onClick={onClose}
-          className="text-gray-500 hover:text-gray-700 transition-colors"
-        >
-          <X className="w-6 h-6" />
-        </button>
-      </div>
+  const fieldInputClass = (field: string) =>
+    cn(inputClassName, getFieldError(field) && 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-100')
 
-      {/* Error Dialog */}
-      {showErrorDialog && (validationErrors.length > 0 || apiError) && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden">
-            {/* Dialog Header */}
-            <div className="bg-red-50 border-b border-red-100 px-6 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                  <AlertCircle className="w-6 h-6 text-red-600" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-red-800">
-                    {validationErrors.length > 0 ? 'Validation Error' : 'Error Saving Product'}
-                  </h3>
-                  <p className="text-sm text-red-600">
-                    {validationErrors.length > 0
-                      ? `${validationErrors.length} issue${validationErrors.length > 1 ? 's' : ''} found`
-                      : 'Please review the error below'}
-                  </p>
-                </div>
+  const hasErrorSummary = validationErrors.length > 0 || apiError !== null
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="2xl"
+      locked={isSubmitting}
+      title={isEdit ? 'Edit product' : 'Add product'}
+      description={
+        isEdit
+          ? `Update details, colours, images and stock for ${initialData?.name ?? 'this product'}.`
+          : 'Fill in the product details, pick colours, upload images and set stock per size.'
+      }
+      bodyClassName="bg-slate-50"
+      footer={
+        <>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form={FORM_ID} loading={isSubmitting} disabled={isSubmitting || isUploading}>
+            {isSubmitting
+              ? isEdit
+                ? 'Saving…'
+                : 'Creating…'
+              : isUploading
+                ? 'Uploading images…'
+                : isEdit
+                  ? 'Save changes'
+                  : 'Create product'}
+          </Button>
+        </>
+      }
+    >
+      <form id={FORM_ID} ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
+        {/* Error summary */}
+        {hasErrorSummary && (
+          <div ref={errorSummaryRef} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600" />
+              <div className="min-w-0 flex-1">
+                {validationErrors.length > 0 && (
+                  <>
+                    <p className="text-sm font-semibold text-red-800">
+                      Please fix the following {validationErrors.length === 1 ? 'issue' : `${validationErrors.length} issues`}:
+                    </p>
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-red-700">
+                      {validationErrors.map((error, index) => (
+                        <li key={`${error.field}-${index}`}>{error.message}</li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={() => focusFirstError(validationErrors)}
+                      className="mt-2 text-xs font-medium text-red-700 underline hover:text-red-900"
+                    >
+                      Go to first issue
+                    </button>
+                  </>
+                )}
+                {apiError && (
+                  <div className={validationErrors.length > 0 ? 'mt-3' : ''}>
+                    <p className="text-sm font-semibold text-red-800">{apiError.error}</p>
+                    {apiError.field && (
+                      <p className="mt-0.5 text-xs text-red-700">
+                        Field: <span className="font-medium capitalize">{apiError.field}</span>
+                      </p>
+                    )}
+                    {apiError.details && <p className="mt-1 text-xs text-red-700">{apiError.details}</p>}
+                    {apiError.code === 'DUPLICATE' && (
+                      <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 ring-1 ring-amber-200">
+                        Try a different value for the {apiError.field || 'field'}. If this is the SKU, leave it empty to
+                        auto-generate a unique one.
+                      </p>
+                    )}
+                    {apiError.code === 'INVALID_REFERENCE' && (
+                      <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 ring-1 ring-amber-200">
+                        Make sure the selected category exists and all sizes are valid. Refreshing the page reloads the
+                        available options.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => setShowErrorDialog(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
+                onClick={() => {
+                  setValidationErrors([])
+                  setApiError(null)
+                }}
+                className="-m-1 rounded-md p-1 text-red-400 hover:bg-red-100 hover:text-red-700"
+                aria-label="Dismiss errors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" />
               </button>
-            </div>
-
-            {/* Dialog Content */}
-            <div className="px-6 py-4 max-h-[50vh] overflow-y-auto">
-              {/* Validation Errors */}
-              {validationErrors.length > 0 && (
-                <div className="space-y-3">
-                  {validationErrors.map((error, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg"
-                    >
-                      <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-medium text-red-800 capitalize">
-                          {error.field.replace(/([A-Z])/g, ' $1').trim()}
-                        </p>
-                        <p className="text-sm text-red-600">{error.message}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* API Error */}
-              {apiError && (
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
-                    <XCircle className="w-6 h-6 text-red-500 flex-shrink-0 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-semibold text-red-800">{apiError.error}</p>
-                      {apiError.field && (
-                        <p className="text-sm text-red-600 mt-1">
-                          Field: <span className="font-medium capitalize">{apiError.field}</span>
-                        </p>
-                      )}
-                      {apiError.code && (
-                        <p className="text-xs text-red-500 mt-1">
-                          Error Code: {apiError.code}
-                        </p>
-                      )}
-                      {apiError.details && (
-                        <p className="text-sm text-gray-600 mt-2 p-2 bg-white rounded border">
-                          {apiError.details}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Suggestions based on error code */}
-                  {apiError.code === 'DUPLICATE' && (
-                    <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                      <p className="text-sm text-yellow-800">
-                        <strong>Suggestion:</strong> Try using a different value for the {apiError.field || 'field'}.
-                        If this is a SKU, you can leave it empty to auto-generate a unique one.
-                      </p>
-                    </div>
-                  )}
-                  {apiError.code === 'INVALID_REFERENCE' && (
-                    <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                      <p className="text-sm text-yellow-800">
-                        <strong>Suggestion:</strong> Make sure the selected category exists and all sizes are valid.
-                        Try refreshing the page to reload the available options.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Dialog Footer */}
-            <div className="bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowErrorDialog(false)}
-                className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Close
-              </button>
-              {validationErrors.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowErrorDialog(false)
-                    // Focus on first error field
-                    const firstError = validationErrors[0]
-                    const element = document.querySelector(`[name="${firstError.field}"]`) as HTMLElement
-                    element?.focus()
-                    element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                  }}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  Go to First Error
-                </button>
-              )}
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <form onSubmit={handleSubmit} className="space-y-8">
         {/* Basic Information */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <div className="flex items-center mb-4">
-            <Package className="w-5 h-5 mr-2 text-blue-600" />
-            <h4 className="text-lg font-semibold text-gray-900">Basic Information</h4>
-          </div>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Product Name *
-              </label>
+        <section className={sectionClassName}>
+          <h4 className={sectionTitleClassName}>
+            <Package className="h-5 w-5 text-slate-500" />
+            Basic information
+          </h4>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Field label="Product name" htmlFor="product-name" required error={getFieldError('name')}>
               <input
+                id="product-name"
                 type="text"
                 name="name"
                 required
                 defaultValue={initialData?.name}
                 onChange={() => clearFieldError('name')}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  getFieldError('name') ? 'border-red-500 bg-red-50' : 'border-gray-300'
-                }`}
-                placeholder="e.g., Professional Scrub Top"
+                className={fieldInputClass('name')}
+                placeholder="e.g. Professional Scrub Top"
               />
-              {getFieldError('name') && (
-                <p className="text-xs text-red-600 mt-1">{getFieldError('name')}</p>
-              )}
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Base SKU
-              </label>
+            </Field>
+
+            <Field
+              label="Base SKU"
+              htmlFor="product-sku"
+              hint="Leave empty to auto-generate. Variant SKUs are derived from it."
+              error={getFieldError('sku')}
+            >
               <input
+                id="product-sku"
                 type="text"
                 name="sku"
                 defaultValue={initialData?.sku}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Auto-generated if left empty (e.g., PROD-001)"
+                onChange={() => clearFieldError('sku')}
+                className={fieldInputClass('sku')}
+                placeholder="e.g. SCR-001"
               />
-              <p className="text-xs text-gray-500 mt-1">Leave empty to auto-generate. Variant SKUs will be: {'{baseSKU}-{color}-{size}'}</p>
-            </div>
+            </Field>
 
-            <div className="lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Short Description
-              </label>
+            <Field label="Short description" htmlFor="product-short" className="lg:col-span-2">
               <input
+                id="product-short"
                 type="text"
                 name="shortDescription"
                 defaultValue={initialData?.shortDescription}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Brief product description for cards and lists"
+                className={inputClassName}
+                placeholder="Brief description for product cards and lists"
               />
-            </div>
-            
+            </Field>
+
             <div className="lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Full Description
+              <label htmlFor="product-description" className={labelClassName}>
+                Full description
               </label>
-              
-              {/* Rich Text Editor Toolbar */}
-              <div className="border border-gray-300 rounded-t-lg bg-gray-50 p-2">
-                <div className="flex items-center gap-1 flex-wrap">
-                  {/* Text Formatting */}
-                  <button
-                    type="button"
-                    onClick={() => formatText('bold')}
-                    className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                    title="Bold"
-                  >
-                    <Bold className="w-4 h-4" />
+
+              {/* Editor toolbar */}
+              <div className="rounded-t-lg border border-slate-300 bg-slate-50 p-1.5">
+                <div className="flex flex-wrap items-center gap-0.5">
+                  <button type="button" onClick={() => formatText('bold')} className={toolbarButtonClassName} aria-label="Bold" title="Bold">
+                    <Bold className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => formatText('italic')}
-                    className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                    title="Italic"
-                  >
-                    <Italic className="w-4 h-4" />
+                  <button type="button" onClick={() => formatText('italic')} className={toolbarButtonClassName} aria-label="Italic" title="Italic">
+                    <Italic className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => formatText('list')}
-                    className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                    title="Bullet List"
-                  >
-                    <List className="w-4 h-4" />
+                  <button type="button" onClick={() => formatText('list')} className={toolbarButtonClassName} aria-label="Bullet list" title="Bullet list">
+                    <List className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => formatText('link')}
-                    className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                    title="Add Link"
-                  >
-                    <Link className="w-4 h-4" />
+                  <button type="button" onClick={() => formatText('link')} className={toolbarButtonClassName} aria-label="Add link" title="Add link">
+                    <LinkIcon className="h-4 w-4" />
                   </button>
-                  
-                  <div className="w-px h-6 bg-gray-300 mx-1"></div>
-                  
-                  {/* Image Upload */}
+
+                  <div className="mx-1 h-6 w-px bg-slate-300" />
+
                   <button
                     type="button"
                     onClick={() => descriptionImageInputRef.current?.click()}
-                    className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                    title="Add Image"
+                    disabled={uploadingDescriptionImage}
+                    className={cn(toolbarButtonClassName, 'disabled:opacity-50')}
+                    aria-label="Add image"
+                    title="Add image"
                   >
-                    <Image className="w-4 h-4" />
+                    {uploadingDescriptionImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
                   </button>
                   <input
                     ref={descriptionImageInputRef}
@@ -1165,235 +1014,166 @@ export function MedicalProductForm({
                     className="hidden"
                     onChange={(e) => handleDescriptionImageUpload(e.target.files)}
                   />
-                  
-                  {/* Emoji Picker */}
+
                   <div className="relative">
                     <button
                       type="button"
                       onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                      className="p-2 text-gray-600 hover:bg-gray-200 rounded"
-                      title="Add Emoji"
+                      className={toolbarButtonClassName}
+                      aria-label="Add emoji"
+                      title="Add emoji"
                     >
-                      <Smile className="w-4 h-4" />
+                      <Smile className="h-4 w-4" />
                     </button>
-                    
+
                     {showEmojiPicker && (
-                      <div 
+                      <div
                         ref={emojiPickerRef}
-                        className="absolute top-full left-0 mt-1 bg-white border border-gray-300 rounded-lg shadow-xl p-4 z-50 w-96"
-                        style={{ maxWidth: '90vw' }}
+                        className="absolute left-0 top-full z-20 mt-1 w-80 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 shadow-xl"
                       >
-                        <div className="mb-2">
-                          <h6 className="text-xs font-medium text-gray-700 mb-2">Medical & Healthcare Emojis</h6>
-                        </div>
-                        <div className="grid grid-cols-8 gap-3 p-2">
+                        <p className="mb-2 text-xs font-medium text-slate-600">Medical and healthcare emojis</p>
+                        <div className="grid grid-cols-8 gap-1">
                           {PRODUCT_EMOJIS.map((emoji, index) => (
                             <button
                               key={index}
                               type="button"
                               onClick={() => insertEmoji(emoji)}
-                              className="w-10 h-10 flex items-center justify-center hover:bg-blue-100 rounded-lg text-xl transition-all duration-200 hover:scale-110 border border-transparent hover:border-blue-200"
+                              className="flex h-8 w-8 items-center justify-center rounded-md text-lg transition-colors hover:bg-slate-100"
                               title={`Add ${emoji}`}
-                              style={{ 
-                                fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, Twemoji Mozilla, sans-serif',
-                                fontSize: '20px',
-                                lineHeight: '1'
-                              }}
+                              style={{ fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif', lineHeight: 1 }}
                             >
-                              <span className="select-none pointer-events-none block">{emoji}</span>
+                              <span className="pointer-events-none select-none">{emoji}</span>
                             </button>
                           ))}
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-gray-200 flex justify-between items-center">
-                          <span className="text-xs text-gray-500">Click emoji to add</span>
-                          <button
-                            type="button"
-                            onClick={() => setShowEmojiPicker(false)}
-                            className="text-xs text-gray-500 hover:text-gray-700 px-2 py-1 rounded hover:bg-gray-100"
-                          >
-                            ✕ Close
-                          </button>
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-              
-              {/* Text Area */}
+
               <textarea
+                id="product-description"
                 ref={descriptionRef}
                 name="description"
-                rows={8}
+                rows={7}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 border-t-0 rounded-b-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm resize-y"
-                style={{ 
-                  fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji',
-                  lineHeight: '1.5'
-                }}
-                placeholder="Detailed product description with emojis and images...
-
-Examples:
-✨ **Premium Medical Scrubs** ✨
-• Super soft fabric blend 🧵
-• 6 functional pockets 👔  
-• Fade-resistant colors 🌈
-• Machine washable 💧
-
-Perfect for healthcare professionals! 🏥⚕️"
+                className={cn(inputClassName, 'resize-y rounded-t-none border-t-0 font-mono text-[13px] leading-relaxed')}
+                placeholder={
+                  'Detailed product description…\n\nExample:\n✨ **Premium Medical Scrubs** ✨\n• Super soft fabric blend\n• 6 functional pockets\n• Machine washable'
+                }
               />
-              
-              {/* Description Images */}
+
               {descriptionImages.length > 0 && (
                 <div className="mt-3">
-                  <h6 className="text-sm font-medium text-gray-700 mb-2">
-                    Description Images ({descriptionImages.length})
-                  </h6>
+                  <p className="mb-2 text-xs font-medium text-slate-600">Description images ({descriptionImages.length})</p>
                   <div className="flex flex-wrap gap-2">
                     {descriptionImages.map((image) => (
-                      <div key={image.id} className="relative group">
-                        <img
-                          src={image.url}
-                          alt="Description"
-                          className="w-16 h-16 object-cover rounded border border-gray-200"
-                        />
+                      <div key={image.id} className="group relative">
+                        <img src={image.url} alt="Description" className="h-16 w-16 rounded-md border border-slate-200 object-cover" />
                         <button
                           type="button"
                           onClick={() => removeDescriptionImage(image.id)}
-                          className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 p-1 text-white shadow transition-opacity group-hover:opacity-100 sm:opacity-0"
+                          aria-label="Remove description image"
                         >
-                          <X className="w-2 h-2" />
+                          <X className="h-3 w-3" />
                         </button>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-              
-              {/* Description Preview */}
-              <div className="mt-3 p-4 bg-gray-50 rounded-lg border">
-                <div className="flex items-center justify-between mb-3">
-                  <h6 className="text-sm font-medium text-gray-700 flex items-center gap-2">
-                    <Eye className="w-4 h-4" />
-                    Live Preview
-                  </h6>
-                  <span className="text-xs text-gray-500">
-                    {description.length} characters
-                  </span>
+
+              {/* Live preview */}
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                    <Eye className="h-3.5 w-3.5" />
+                    Live preview
+                  </p>
+                  <span className="text-xs text-slate-400">{description.length} characters</span>
                 </div>
-                <div 
-                  className="text-sm text-gray-700 max-h-40 overflow-y-auto bg-white p-3 rounded border"
-                  style={{ 
-                    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji'
-                  }}
-                >
+                <div className="max-h-40 overflow-y-auto rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700">
                   {description ? (
-                    <div className="space-y-2">
-                      {parseDescriptionPreview(description)}
-                    </div>
+                    <div className="space-y-1.5">{parseDescriptionPreview(description)}</div>
                   ) : (
-                    <span className="text-gray-400 italic">
-                      Your description preview will appear here... 
-                      <br />
-                      Try adding some text with emojis! 😊
+                    <span className="italic text-slate-400">
+                      Your description preview will appear here. Use **text** for bold, *text* for italic, and start
+                      lines with • for bullets.
                     </span>
                   )}
                 </div>
-                
-                {/* Quick Tips */}
-                {description.length === 0 && (
-                  <div className="mt-3 p-2 bg-blue-50 rounded-lg border border-blue-200">
-                    <div className="text-xs text-blue-700">
-                      <p className="font-medium mb-1">Quick Tips:</p>
-                      <ul className="space-y-0.5">
-                        <li>• Use **text** for bold, *text* for italic</li>
-                        <li>• Click 😊 to add emojis, 📷 to add images</li>
-                        <li>• Start lines with • for bullet points</li>
-                      </ul>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Price (TND) *
-              </label>
+            <Field label="Price (TND)" htmlFor="product-price" required error={getFieldError('price')}>
               <input
+                id="product-price"
                 type="number"
                 name="price"
                 required
                 step="0.01"
                 min="0"
-                defaultValue={initialData?.price}
+                inputMode="decimal"
+                defaultValue={initialData?.price ?? ''}
                 onChange={() => clearFieldError('price')}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  getFieldError('price') ? 'border-red-500 bg-red-50' : 'border-gray-300'
-                }`}
+                className={fieldInputClass('price')}
                 placeholder="0.00"
               />
-              {getFieldError('price') && (
-                <p className="text-xs text-red-600 mt-1">{getFieldError('price')}</p>
-              )}
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Compare Price (TND)
-              </label>
+            </Field>
+
+            <Field
+              label="Compare-at price (TND)"
+              htmlFor="product-compare"
+              hint="Original price before discount, shown struck through."
+              error={getFieldError('comparePrice')}
+            >
               <input
+                id="product-compare"
                 type="number"
                 name="comparePrice"
                 step="0.01"
                 min="0"
-                defaultValue={initialData?.comparePrice}
+                inputMode="decimal"
+                defaultValue={initialData?.comparePrice ?? ''}
                 onChange={() => clearFieldError('comparePrice')}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  getFieldError('comparePrice') ? 'border-red-500 bg-red-50' : 'border-gray-300'
-                }`}
+                className={fieldInputClass('comparePrice')}
                 placeholder="0.00"
               />
-              <p className="text-xs text-gray-500 mt-1">Original price before discount</p>
-              {getFieldError('comparePrice') && (
-                <p className="text-xs text-red-600 mt-1">{getFieldError('comparePrice')}</p>
-              )}
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Category *
-              </label>
+            <Field label="Category" htmlFor="product-category" required error={getFieldError('categoryId')}>
               <select
+                id="product-category"
                 name="categoryId"
                 required
                 defaultValue={initialData?.categoryId || ''}
                 onChange={() => clearFieldError('categoryId')}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  getFieldError('categoryId') ? 'border-red-500 bg-red-50' : 'border-gray-300'
-                }`}
+                className={fieldInputClass('categoryId')}
               >
-                <option value="">Select category</option>
+                <option value="">Select a category</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
                   </option>
                 ))}
               </select>
-              {getFieldError('categoryId') && (
-                <p className="text-xs text-red-600 mt-1">{getFieldError('categoryId')}</p>
-              )}
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Gender/Fit Type *
-              </label>
+            <Field
+              label="Gender / fit"
+              htmlFor="product-gender"
+              required
+              hint="Determines which sizes are offered for each colour."
+            >
               <select
+                id="product-gender"
+                name="gender"
                 value={selectedGender}
                 onChange={(e) => setSelectedGender(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className={inputClassName}
               >
                 {GENDER_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -1401,27 +1181,19 @@ Perfect for healthcare professionals! 🏥⚕️"
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
-        </div>
+        </section>
 
-        {/* Medical-Specific Attributes */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <div className="flex items-center mb-4">
-            <Shirt className="w-5 h-5 mr-2 text-green-600" />
-            <h4 className="text-lg font-semibold text-gray-900">Product Details</h4>
-          </div>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Fabric Type
-              </label>
-              <select
-                name="fabricType"
-                defaultValue={initialData?.fabricType || ''}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
+        {/* Product details */}
+        <section className={sectionClassName}>
+          <h4 className={sectionTitleClassName}>
+            <Shirt className="h-5 w-5 text-slate-500" />
+            Product details
+          </h4>
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Field label="Fabric type" htmlFor="product-fabric">
+              <select id="product-fabric" name="fabricType" defaultValue={initialData?.fabricType || ''} className={inputClassName}>
                 <option value="">Select fabric</option>
                 {FABRIC_TYPES.map((fabric) => (
                   <option key={fabric.value} value={fabric.value}>
@@ -1429,403 +1201,332 @@ Perfect for healthcare professionals! 🏥⚕️"
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Number of Pockets
-              </label>
+            <Field label="Number of pockets" htmlFor="product-pockets" error={getFieldError('pocketCount')}>
               <input
+                id="product-pockets"
                 type="number"
                 name="pocketCount"
                 min="0"
                 max="20"
-                defaultValue={initialData?.pocketCount || ''}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                step="1"
+                inputMode="numeric"
+                defaultValue={initialData?.pocketCount ?? ''}
+                onChange={() => clearFieldError('pocketCount')}
+                className={fieldInputClass('pocketCount')}
                 placeholder="0"
               />
-            </div>
+            </Field>
           </div>
-        </div>
+        </section>
 
-        {/* Color Selection */}
-        <div className={`bg-white border rounded-lg p-6 ${
-          getFieldError('colors') ? 'border-red-300 bg-red-50/30' : 'border-gray-200'
-        }`}>
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center">
-              <Palette className={`w-5 h-5 mr-2 ${getFieldError('colors') ? 'text-red-500' : 'text-purple-600'}`} />
-              <h4 className="text-lg font-semibold text-gray-900">Available Colors</h4>
-              {getFieldError('colors') && (
-                <span className="ml-2 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded">Required</span>
-              )}
-            </div>
-            <span className="text-sm text-gray-500">
-              {selectedColors.length} color{selectedColors.length !== 1 ? 's' : ''} selected
+        {/* Colour selection */}
+        <section className={cn(sectionClassName, getFieldError('colors') && 'border-red-300')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className={sectionTitleClassName}>
+              <Palette className="h-5 w-5 text-slate-500" />
+              Colours
+              <span className="ml-0.5 text-red-500">*</span>
+            </h4>
+            <span className="text-sm text-slate-500">
+              {selectedColors.length} selected
             </span>
           </div>
           {getFieldError('colors') && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-red-700">{getFieldError('colors')}</p>
-            </div>
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-red-600">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+              {getFieldError('colors')}
+            </p>
           )}
-          
-          <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-10 xl:grid-cols-12 gap-3">
-            {availableColors.map(color => {
-              const isSelected = selectedColors.some(c => c.id === color.id)
-              return (
-                <button
-                  key={color.id}
-                  type="button"
-                  onClick={() => toggleColor(color)}
-                  className={`group relative p-2 rounded-lg border-2 transition-all ${
-                    isSelected 
-                      ? 'border-blue-500 bg-blue-50' 
-                      : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                  title={`${color.name}${color.pantoneCode ? ` - Pantone ${color.pantoneCode}` : ''}`}
-                >
-                  <div className="relative">
-                    <div 
-                      className="w-10 h-10 rounded-full mx-auto shadow-sm border border-gray-200"
-                      style={{ backgroundColor: color.hexCode }}
-                    />
-                    {isSelected && (
-                      <div className="absolute -top-1 -right-1 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                        <Check className="w-3 h-3 text-white" />
-                      </div>
-                    )}
-                  </div>
-                  <span className="text-xs mt-1 block text-center text-gray-600 truncate">
-                    {color.name}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
 
-        {/* Color Variants & Images */}
-        {selectedColors.length > 0 && (
-          <div className="space-y-6">
-            {selectedColors.map((color) => (
-              <div key={color.id} className="bg-white border border-gray-200 rounded-lg p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center">
-                    <div 
-                      className="w-8 h-8 rounded-full mr-3 border border-gray-300"
-                      style={{ backgroundColor: color.hex }}
-                    />
-                    <h5 className="text-lg font-medium text-gray-900">{color.name}</h5>
-                    {color.pantone && (
-                      <span className="ml-2 text-sm text-gray-500">Pantone {color.pantone}</span>
-                    )}
-                  </div>
+          {availableColors.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">
+              No colours available yet. Add colours from the Colours page first.
+            </p>
+          ) : (
+            <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
+              {availableColors.map((color) => {
+                const isSelected = isColorSelected(color)
+                return (
                   <button
+                    key={color.id}
                     type="button"
                     onClick={() => toggleColor(color)}
-                    className="text-red-500 hover:text-red-700"
+                    aria-pressed={isSelected}
+                    className={cn(
+                      'group relative rounded-lg border-2 p-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
+                      isSelected ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+                    )}
+                    title={`${color.name}${color.pantoneCode ? ` - Pantone ${color.pantoneCode}` : ''}`}
                   >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Image Upload */}
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Product Images - {color.name}
-                  </label>
-                  <div
-                    className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
-                      dragOverColorId === color.id
-                        ? 'border-blue-400 bg-blue-50'
-                        : 'border-gray-300 hover:border-gray-400'
-                    }`}
-                    onDrop={(e) => handleImageDrop(e, color.id)}
-                    onDragOver={(e) => {
-                      e.preventDefault()
-                      setDragOverColorId(color.id)
-                    }}
-                    onDragLeave={() => setDragOverColorId(null)}
-                  >
-                    <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                    <p className="text-sm text-gray-600">
-                      Drag and drop images here, or{' '}
-                      <label className="text-blue-600 hover:text-blue-700 cursor-pointer">
-                        browse
-                        <input
-                          ref={el => {
-                            if (el) fileInputRefs.current[color.id] = el
-                          }}
-                          type="file"
-                          multiple
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleImageUpload(color.id, e.target.files)}
-                        />
-                      </label>
-                    </p>
-                  </div>
-
-                  {/* Image Management */}
-                  {color.images.length > 0 && (
-                    <div className="mt-6">
-                      <div className="flex items-center justify-between mb-3">
-                        <h6 className="text-sm font-medium text-gray-700">
-                          Images ({color.images.length})
-                        </h6>
-                        <span className="text-xs text-gray-500">
-                          {color.images.filter(img => img.isMain).length > 0 && '★ = Main Image'}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                        {color.images
-                          .sort((a, b) => a.order - b.order)
-                          .map((image, index) => (
-                          <div key={image.id} className="relative group bg-gray-50 rounded-lg p-2">
-                            {/* Image Preview */}
-                            <div className="relative">
-                              <img
-                                src={image.url}
-                                alt={`${color.name} ${index + 1}`}
-                                className={`w-full h-32 object-cover rounded-md border-2 transition-all ${
-                                  image.isMain 
-                                    ? 'border-yellow-400 shadow-md' 
-                                    : 'border-gray-200'
-                                }`}
-                              />
-                              
-                              {/* Main Image Badge */}
-                              {image.isMain && (
-                                <div className="absolute top-1 left-1">
-                                  <div className="bg-yellow-500 text-white rounded-full p-1">
-                                    <Star className="w-3 h-3" />
-                                  </div>
-                                </div>
-                              )}
-                              
-                              {/* Order Number */}
-                              <div className="absolute top-1 right-1">
-                                <div className="bg-black/70 text-white text-xs rounded px-1.5 py-0.5">
-                                  #{index + 1}
-                                </div>
-                              </div>
-                            </div>
-                            
-                            {/* Image Controls */}
-                            <div className="mt-2 space-y-1">
-                              {/* Main Image Toggle */}
-                              <button
-                                type="button"
-                                onClick={() => setMainImage(color.id, image.id)}
-                                className={`w-full px-2 py-1 text-xs rounded transition-colors ${
-                                  image.isMain
-                                    ? 'bg-yellow-100 text-yellow-800'
-                                    : 'bg-gray-100 text-gray-600 hover:bg-yellow-50'
-                                }`}
-                                title={image.isMain ? 'Main image' : 'Set as main image'}
-                              >
-                                <Star className={`w-3 h-3 inline mr-1 ${image.isMain ? 'fill-current' : ''}`} />
-                                {image.isMain ? 'Main' : 'Set Main'}
-                              </button>
-                              
-                              {/* Reorder Controls */}
-                              <div className="flex gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => moveImageUp(color.id, image.id)}
-                                  disabled={index === 0}
-                                  className="flex-1 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                                  title="Move up"
-                                >
-                                  <ChevronUp className="w-3 h-3 mx-auto" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => moveImageDown(color.id, image.id)}
-                                  disabled={index === color.images.length - 1}
-                                  className="flex-1 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                                  title="Move down"
-                                >
-                                  <ChevronDown className="w-3 h-3 mx-auto" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => removeImage(color.id, image.id)}
-                                  className="flex-1 px-2 py-1 text-xs bg-red-100 text-red-600 rounded hover:bg-red-200"
-                                  title="Delete image"
-                                >
-                                  <Trash2 className="w-3 h-3 mx-auto" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      
-                      {color.images.length > 1 && (
-                        <div className="mt-3 p-3 bg-blue-50 rounded-lg">
-                          <div className="flex items-start gap-2">
-                            <Info className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                            <div className="text-sm text-blue-700">
-                              <p className="font-medium">Image Order Tips:</p>
-                              <ul className="text-xs mt-1 space-y-1">
-                                <li>• Use ↑↓ buttons to reorder images</li>
-                                <li>• First image is shown in product listings</li>
-                                <li>• Main image (★) appears first in galleries</li>
-                              </ul>
-                            </div>
-                          </div>
+                    <div className="relative mx-auto h-9 w-9">
+                      <div className="h-9 w-9 rounded-full border border-slate-200 shadow-sm" style={{ backgroundColor: color.hexCode }} />
+                      {isSelected && (
+                        <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 p-0.5">
+                          <Check className="h-3 w-3 text-white" />
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
+                    <span className="mt-1 block truncate text-center text-[11px] text-slate-600">{color.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
 
-                {/* Size Inventory */}
-                <div>
-                  <div className="flex items-center mb-3">
-                    <Ruler className="w-4 h-4 mr-2 text-gray-600" />
-                    <label className="text-sm font-medium text-gray-700">
-                      Size Inventory - {color.name}
-                    </label>
+        {/* Per-colour images and stock */}
+        {selectedColors.map((color) => {
+          const sortedImages = [...color.images].sort((a, b) => a.order - b.order)
+          const uploading = uploadingByColor[color.id] || 0
+          const inventory = sizeInventory[color.id] || []
+          const colorTotal = inventory.reduce((sum, s) => sum + (s.quantity || 0), 0)
+
+          return (
+            <section key={color.id} className={sectionClassName}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="h-8 w-8 flex-shrink-0 rounded-full border border-slate-300" style={{ backgroundColor: color.hex }} />
+                  <div className="min-w-0">
+                    <h5 className="truncate text-base font-semibold text-slate-900">{color.name}</h5>
+                    <p className="text-xs text-slate-500">
+                      {color.hex}
+                      {color.pantone ? ` · Pantone ${color.pantone}` : ''}
+                    </p>
                   </div>
-                  <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-3">
-                    {sizeInventory[color.id]?.map((sizeData, index) => (
-                      <div key={sizeData.sizeId} className="text-center">
-                        <label className="block text-xs font-medium text-gray-600 mb-1">
-                          {sizeData.sizeName}
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={sizeData.quantity}
-                          onChange={(e) => updateInventory(color.id, index, 'quantity', parseInt(e.target.value) || 0)}
-                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-blue-500"
-                          placeholder="0"
-                        />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={Trash2}
+                  onClick={() => removeColor(color.id)}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  aria-label={`Remove colour ${color.name}`}
+                >
+                  <span className="hidden sm:inline">Remove</span>
+                </Button>
+              </div>
+
+              {/* Image upload */}
+              <div className="mt-4">
+                <p className={labelClassName}>
+                  Images
+                  <span className="ml-1 font-normal text-slate-400">({color.images.length})</span>
+                </p>
+                <label
+                  className={cn(
+                    'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
+                    dragOverColorId === color.id ? 'border-slate-500 bg-slate-100' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50',
+                  )}
+                  onDrop={(e) => handleImageDrop(e, color.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragOverColorId(color.id)
+                  }}
+                  onDragLeave={() => setDragOverColorId(null)}
+                >
+                  {uploading > 0 ? (
+                    <Loader2 className="mb-1.5 h-6 w-6 animate-spin text-slate-500" />
+                  ) : (
+                    <Upload className="mb-1.5 h-6 w-6 text-slate-400" />
+                  )}
+                  <span className="text-sm text-slate-600">
+                    {uploading > 0 ? (
+                      `Uploading ${uploading} image${uploading > 1 ? 's' : ''}…`
+                    ) : (
+                      <>
+                        Drag and drop images here, or <span className="font-medium text-slate-900 underline">browse</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="mt-1 text-xs text-slate-400">JPG, PNG, GIF or WebP, up to 5 MB each</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleImageUpload(color.id, e.target.files)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+
+                {sortedImages.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {sortedImages.map((image, index) => (
+                      <div key={image.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                        <div className="relative">
+                          <img
+                            src={image.url}
+                            alt={`${color.name} ${index + 1}`}
+                            className={cn(
+                              'h-28 w-full rounded-md border-2 object-cover',
+                              image.isMain ? 'border-amber-400' : 'border-slate-200',
+                            )}
+                          />
+                          {image.isMain && (
+                            <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                              <Star className="h-3 w-3 fill-current" />
+                              Main
+                            </span>
+                          )}
+                          <span className="absolute right-1 top-1 rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-white">
+                            #{index + 1}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setMainImage(color.id, image.id)}
+                            disabled={image.isMain}
+                            className={cn(
+                              smallButtonClassName,
+                              'flex-1',
+                              image.isMain ? 'bg-amber-100 text-amber-800' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-amber-50',
+                            )}
+                            title={image.isMain ? 'Main image' : 'Set as main image'}
+                          >
+                            <Star className={cn('mr-1 h-3 w-3', image.isMain && 'fill-current')} />
+                            {image.isMain ? 'Main' : 'Set main'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveImage(color.id, image.id, -1)}
+                            disabled={index === 0}
+                            className={cn(smallButtonClassName, 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100')}
+                            aria-label="Move image up"
+                            title="Move earlier"
+                          >
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveImage(color.id, image.id, 1)}
+                            disabled={index === sortedImages.length - 1}
+                            className={cn(smallButtonClassName, 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100')}
+                            aria-label="Move image down"
+                            title="Move later"
+                          >
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeImage(color.id, image.id)}
+                            className={cn(smallButtonClassName, 'bg-white text-red-600 ring-1 ring-slate-200 hover:bg-red-50')}
+                            aria-label="Delete image"
+                            title="Delete image"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                )}
 
-        {/* SEO & Settings */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <div className="flex items-center mb-4">
-            <Info className="w-5 h-5 mr-2 text-gray-600" />
-            <h4 className="text-lg font-semibold text-gray-900">SEO & Settings</h4>
+                {sortedImages.length > 1 && (
+                  <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+                    <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                    The main image (star) is shown in listings; use the arrows to set the gallery order.
+                  </p>
+                )}
+              </div>
+
+              {/* Size inventory */}
+              <div className="mt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className={cn(labelClassName, 'mb-0 flex items-center gap-1.5')}>
+                    <Ruler className="h-4 w-4 text-slate-500" />
+                    Stock per size
+                  </p>
+                  <span className="text-xs text-slate-500">
+                    Total: <span className="font-medium text-slate-700">{colorTotal}</span> units
+                  </span>
+                </div>
+                {inventory.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-500">
+                    No sizes are defined for this gender/fit. Add sizes from the Sizes page first.
+                  </p>
+                ) : (
+                  <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+                    {inventory.map((sizeData, index) => {
+                      const inputId = `stock-${color.id}-${sizeData.sizeId}`
+                      return (
+                        <div key={sizeData.sizeId} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                          <label htmlFor={inputId} className="mb-1 block text-center text-xs font-semibold text-slate-700">
+                            {sizeData.sizeName}
+                          </label>
+                          <input
+                            id={inputId}
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputMode="numeric"
+                            value={sizeData.quantity}
+                            onChange={(e) => {
+                              const value = parseInt(e.target.value, 10)
+                              updateInventory(color.id, index, Number.isNaN(value) ? 0 : Math.max(0, value))
+                              clearFieldError('inventory')
+                            }}
+                            onFocus={(e) => e.target.select()}
+                            className={cn(
+                              inputClassName,
+                              'px-2 py-1.5 text-center',
+                              sizeData.quantity === 0 && 'text-slate-400',
+                            )}
+                            placeholder="0"
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                {getFieldError('inventory') && <p className="mt-1 text-xs text-red-600">{getFieldError('inventory')}</p>}
+              </div>
+            </section>
+          )
+        })}
+
+        {/* SEO and settings */}
+        <section className={sectionClassName}>
+          <h4 className={sectionTitleClassName}>
+            <Info className="h-5 w-5 text-slate-500" />
+            SEO and visibility
+          </h4>
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Field label="Meta title" htmlFor="product-meta-title">
+              <input id="product-meta-title" type="text" name="metaTitle" defaultValue={initialData?.metaTitle} className={inputClassName} placeholder="SEO page title" />
+            </Field>
+            <Field label="Meta description" htmlFor="product-meta-desc">
+              <input id="product-meta-desc" type="text" name="metaDescription" defaultValue={initialData?.metaDescription} className={inputClassName} placeholder="SEO page description" />
+            </Field>
           </div>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Meta Title
-              </label>
-              <input
-                type="text"
-                name="metaTitle"
-                defaultValue={initialData?.metaTitle}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="SEO page title"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Meta Description
-              </label>
-              <input
-                type="text"
-                name="metaDescription"
-                defaultValue={initialData?.metaDescription}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="SEO page description"
-              />
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-8 mt-6">
-            <label className="flex items-center">
+
+          <div className="mt-4 flex flex-wrap items-center gap-6">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 name="isActive"
                 defaultChecked={initialData?.isActive !== false}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
               />
-              <span className="ml-2 text-sm font-medium text-gray-700">Active Product</span>
+              Active (visible in the store)
             </label>
-            
-            <label className="flex items-center">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 name="isFeatured"
-                defaultChecked={initialData?.isFeatured}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                defaultChecked={Boolean(initialData?.isFeatured)}
+                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
               />
-              <span className="ml-2 text-sm font-medium text-gray-700">Featured Product</span>
+              Featured product
             </label>
           </div>
-        </div>
-
-        {/* Form Actions */}
-        <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="px-6 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {isSubmitting ? (
-              <>
-                <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                {isEdit ? 'Updating...' : 'Creating...'}
-              </>
-            ) : (
-              isEdit ? 'Update Product' : 'Create Product'
-            )}
-          </button>
-        </div>
-
-        {/* Validation Summary (shown inline) */}
-        {validationErrors.length > 0 && !showErrorDialog && (
-          <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <AlertCircle className="w-5 h-5 text-red-500" />
-              <p className="text-sm font-medium text-red-800">Please fix the following issues:</p>
-            </div>
-            <ul className="list-disc list-inside space-y-1">
-              {validationErrors.map((error, index) => (
-                <li key={index} className="text-sm text-red-700">
-                  <span className="font-medium capitalize">{error.field.replace(/([A-Z])/g, ' $1').trim()}:</span> {error.message}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => setShowErrorDialog(true)}
-              className="mt-2 text-sm text-red-600 hover:text-red-800 underline"
-            >
-              View details
-            </button>
-          </div>
-        )}
+        </section>
       </form>
-    </div>
+    </Modal>
   )
 }

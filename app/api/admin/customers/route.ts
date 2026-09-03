@@ -61,10 +61,23 @@ export async function GET(request: NextRequest) {
         orders: {
           select: {
             id: true,
+            orderNumber: true,
             total: true,
             createdAt: true,
             status: true
           }
+        },
+        addresses: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+            address: true,
+            region: true,
+            isDefault: true
+          },
+          orderBy: { isDefault: 'desc' }
         }
       },
       orderBy: {
@@ -77,9 +90,17 @@ export async function GET(request: NextRequest) {
       const orders = customer.orders || []
       const totalOrders = orders.length
       const totalSpent = orders.reduce((sum, order) => sum + Number(order.total), 0)
-      const lastOrder = orders.length > 0 ? orders.sort((a, b) => 
+      const sortedOrders = [...orders].sort((a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )[0] : null
+      )
+      const lastOrder = sortedOrders[0] ?? null
+      const recentOrders = sortedOrders.slice(0, 5).map(order => ({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        total: Number(order.total),
+        status: order.status,
+        createdAt: order.createdAt
+      }))
 
       return {
         id: customer.id,
@@ -97,7 +118,9 @@ export async function GET(request: NextRequest) {
         totalOrders,
         totalSpent,
         lastOrderDate: lastOrder?.createdAt || null,
-        registeredAt: customer.createdAt
+        registeredAt: customer.createdAt,
+        recentOrders,
+        addresses: customer.addresses
       }
     })
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { OrderItem } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { verifyTokenEdge } from '@/lib/auth'
 
 
 // POST /api/orders - Create new order
@@ -220,9 +221,18 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// GET /api/orders - Get all orders (admin)
-export async function GET() {
+// GET /api/orders - Get all orders (admin only)
+export async function GET(request: NextRequest) {
   try {
+    const token = request.cookies.get('auth-token')?.value
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const payload = await verifyTokenEdge(token)
+    if (!payload || payload.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     const orders = await prisma.order.findMany({
       include: {
         user: true,
@@ -237,7 +247,14 @@ export async function GET() {
         },
         items: {
           include: {
-            product: true,
+            product: {
+              include: {
+                images: {
+                  orderBy: [{ isMain: 'desc' }, { sortOrder: 'asc' }],
+                  take: 1
+                }
+              }
+            },
             variant: {
               include: {
                 color: true,

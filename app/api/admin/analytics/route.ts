@@ -1,322 +1,237 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+type RangeKey = '7days' | '30days' | '3months' | '6months' | '1year'
+
+const RANGE_DAYS: Record<RangeKey, number> = {
+  '7days': 7,
+  '30days': 30,
+  '3months': 90,
+  '6months': 180,
+  '1year': 365,
+}
+
+const toNumber = (value: unknown): number => (value == null ? 0 : Number(value))
+const round = (n: number, digits = 2) => Number(n.toFixed(digits))
+const pctChange = (current: number, previous: number) =>
+  previous > 0 ? round(((current - previous) / previous) * 100, 1) : current > 0 ? 100 : 0
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const dateRange = searchParams.get('dateRange') || '30days'
+    const raw = searchParams.get('dateRange') || '30days'
+    const rangeKey: RangeKey = raw in RANGE_DAYS ? (raw as RangeKey) : '30days'
+    const days = RANGE_DAYS[rangeKey]
 
-    // Calculate date ranges
     const now = new Date()
-    const periods = getDatePeriods(dateRange, now)
+    const currentStart = new Date(now.getTime() - days * DAY_MS)
+    const previousStart = new Date(now.getTime() - 2 * days * DAY_MS)
 
-    // Get analytics data in parallel
+    const inCurrent = { gte: currentStart, lte: now }
+    const inPrevious = { gte: previousStart, lt: currentStart }
+
     const [
-      currentRevenue,
-      previousRevenue,
+      currentPaid,
+      previousPaid,
       currentOrders,
       previousOrders,
       currentCustomers,
       previousCustomers,
-      topProducts,
-      customerSegments,
-      categoryStats,
-      regionStats
+      currentItems,
+      previousItems,
+      segmentCounts,
+      paidOrders,
+      regionStats,
+      totalClients,
     ] = await Promise.all([
-      // Current period revenue
-      prisma.order.aggregate({
-        _sum: { total: true },
-        _count: true,
-        where: {
-          paymentStatus: 'PAID',
-          createdAt: {
-            gte: periods.current.start,
-            lte: periods.current.end
-          }
-        }
-      }),
-      
-      // Previous period revenue
-      prisma.order.aggregate({
-        _sum: { total: true },
-        _count: true,
-        where: {
-          paymentStatus: 'PAID',
-          createdAt: {
-            gte: periods.previous.start,
-            lte: periods.previous.end
-          }
-        }
-      }),
-
-      // Current period orders
-      prisma.order.count({
-        where: {
-          createdAt: {
-            gte: periods.current.start,
-            lte: periods.current.end
-          }
-        }
-      }),
-
-      // Previous period orders  
-      prisma.order.count({
-        where: {
-          createdAt: {
-            gte: periods.previous.start,
-            lte: periods.previous.end
-          }
-        }
-      }),
-
-      // Current period new customers
-      prisma.user.count({
-        where: {
-          role: 'CLIENT',
-          createdAt: {
-            gte: periods.current.start,
-            lte: periods.current.end
-          }
-        }
-      }),
-
-      // Previous period new customers
-      prisma.user.count({
-        where: {
-          role: 'CLIENT',
-          createdAt: {
-            gte: periods.previous.start,
-            lte: periods.previous.end
-          }
-        }
-      }),
-
-      // Top products by revenue
-      prisma.orderItem.groupBy({
-        by: ['productId'],
-        _sum: {
+      prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { paymentStatus: 'PAID', createdAt: inCurrent } }),
+      prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { paymentStatus: 'PAID', createdAt: inPrevious } }),
+      prisma.order.count({ where: { createdAt: inCurrent } }),
+      prisma.order.count({ where: { createdAt: inPrevious } }),
+      prisma.user.count({ where: { role: 'CLIENT', createdAt: inCurrent } }),
+      prisma.user.count({ where: { role: 'CLIENT', createdAt: inPrevious } }),
+      // Paid line items in the current period (revenue = price * quantity)
+      prisma.orderItem.findMany({
+        where: { order: { paymentStatus: 'PAID', createdAt: inCurrent } },
+        select: {
+          productId: true,
           quantity: true,
-          price: true
+          price: true,
+          product: { select: { name: true, category: { select: { name: true } } } },
         },
-        _count: true,
-        where: {
-          order: {
-            paymentStatus: 'PAID',
-            createdAt: {
-              gte: periods.current.start,
-              lte: periods.current.end
-            }
-          }
-        },
-        orderBy: {
-          _sum: {
-            price: 'desc'
-          }
-        },
-        take: 5
       }),
-
-      // Customer segments (students vs professionals)
-      prisma.user.groupBy({
-        by: ['isStudent'],
-        _count: true,
-        where: {
-          role: 'CLIENT'
-        }
+      prisma.orderItem.findMany({
+        where: { order: { paymentStatus: 'PAID', createdAt: inPrevious } },
+        select: { productId: true, quantity: true, price: true },
       }),
-
-      // Category performance
-      prisma.orderItem.groupBy({
-        by: ['productId'],
-        _sum: {
-          quantity: true,
-          price: true
-        },
-        where: {
-          order: {
-            paymentStatus: 'PAID',
-            createdAt: {
-              gte: periods.current.start,
-              lte: periods.current.end
-            }
-          }
-        }
+      prisma.user.groupBy({ by: ['isStudent'], _count: true, where: { role: 'CLIENT' } }),
+      prisma.order.findMany({
+        where: { paymentStatus: 'PAID', createdAt: inCurrent },
+        select: { total: true, createdAt: true, user: { select: { isStudent: true } } },
       }),
-
-      // Region stats
       prisma.user.groupBy({
         by: ['region'],
         _count: true,
-        where: {
-          role: 'CLIENT',
-          region: {
-            not: null
-          }
-        },
-        orderBy: {
-          _count: {
-            region: 'desc'
-          }
-        },
-        take: 1
-      })
+        where: { role: 'CLIENT', region: { not: null } },
+        orderBy: { _count: { region: 'desc' } },
+        take: 1,
+      }),
+      prisma.user.count({ where: { role: 'CLIENT' } }),
     ])
 
-    // Get detailed product information for top products
-    const topProductDetails = await Promise.all(
-      topProducts.map(async (item) => {
-        const product = await prisma.product.findUnique({
-          where: { id: item.productId },
-          include: { category: true }
-        })
-        
-        // Calculate trend (simplified - compare with previous period)
-        const previousPeriodSales = await prisma.orderItem.aggregate({
-          _sum: { price: true, quantity: true },
-          where: {
-            productId: item.productId,
-            order: {
-              paymentStatus: 'PAID',
-              createdAt: {
-                gte: periods.previous.start,
-                lte: periods.previous.end
-              }
-            }
-          }
-        })
+    // ---- KPIs ------------------------------------------------------------
+    const currentRevenue = toNumber(currentPaid._sum.total)
+    const previousRevenue = toNumber(previousPaid._sum.total)
+    const currentPaidCount = currentPaid._count
+    const previousPaidCount = previousPaid._count
+    const avgOrderValue = currentPaidCount > 0 ? currentRevenue / currentPaidCount : 0
+    const prevAvgOrderValue = previousPaidCount > 0 ? previousRevenue / previousPaidCount : 0
 
-        const currentRevenue = Number(item._sum.price || 0)
-        const previousRevenue = Number(previousPeriodSales._sum.price || 0)
-        const trend = previousRevenue > 0 
-          ? ((currentRevenue - previousRevenue) / previousRevenue) * 100 
-          : currentRevenue > 0 ? 100 : 0
+    // ---- Revenue series (bucketed by day / week / month) -----------------
+    const bucket: 'day' | 'week' | 'month' = days <= 30 ? 'day' : days <= 180 ? 'week' : 'month'
+    const bucketMs = bucket === 'day' ? DAY_MS : bucket === 'week' ? 7 * DAY_MS : 0
 
-        return {
-          id: product?.id || item.productId,
-          name: product?.name || 'Unknown Product',
-          category: product?.category.name || 'Unknown Category',
-          sales: item._sum.quantity || 0,
-          revenue: currentRevenue,
-          trend: Number(trend.toFixed(1))
-        }
-      })
-    )
-
-    // Calculate metrics
-    const currentPeriodRevenue = Number(currentRevenue._sum.total || 0)
-    const previousPeriodRevenue = Number(previousRevenue._sum.total || 0)
-    const revenueChange = previousPeriodRevenue > 0 
-      ? ((currentPeriodRevenue - previousPeriodRevenue) / previousPeriodRevenue) * 100 
-      : currentPeriodRevenue > 0 ? 100 : 0
-
-    const ordersChange = previousOrders > 0 
-      ? ((currentOrders - previousOrders) / previousOrders) * 100 
-      : currentOrders > 0 ? 100 : 0
-
-    const customersChange = previousCustomers > 0 
-      ? ((currentCustomers - previousCustomers) / previousCustomers) * 100 
-      : currentCustomers > 0 ? 100 : 0
-
-    const avgOrderValue = currentOrders > 0 ? currentPeriodRevenue / currentOrders : 0
-    const prevAvgOrderValue = previousOrders > 0 ? previousPeriodRevenue / previousOrders : 0
-    const avgOrderChange = prevAvgOrderValue > 0 
-      ? ((avgOrderValue - prevAvgOrderValue) / prevAvgOrderValue) * 100 
-      : avgOrderValue > 0 ? 100 : 0
-
-    // Process customer segments
-    const totalUsers = customerSegments.reduce((sum, seg) => sum + seg._count, 0)
-    const processedSegments = customerSegments.map(segment => ({
-      type: segment.isStudent ? 'Medical Students' : 'Medical Professionals',
-      count: segment._count,
-      percentage: totalUsers > 0 ? (segment._count / totalUsers) * 100 : 0,
-      revenue: 0 // Would need additional query to get revenue by segment
-    }))
-
-    // Add institutional customers if we have any
-    if (processedSegments.length < 3) {
-      processedSegments.push({
-        type: 'Healthcare Institutions',
-        count: 0,
-        percentage: 0,
-        revenue: 0
-      })
+    const bucketStart = (d: Date) => {
+      if (bucket === 'month') return new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+      const offset = Math.floor((d.getTime() - currentStart.getTime()) / bucketMs)
+      return currentStart.getTime() + offset * bucketMs
+    }
+    const bucketLabel = (ts: number) => {
+      const d = new Date(ts)
+      if (bucket === 'month') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })
+      return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     }
 
-    const analytics = {
-      revenue: {
-        current: currentPeriodRevenue,
-        previous: previousPeriodRevenue,
-        change: Number(revenueChange.toFixed(1))
-      },
-      orders: {
-        current: currentOrders,
-        previous: previousOrders,
-        change: Number(ordersChange.toFixed(1))
-      },
-      customers: {
-        current: currentCustomers,
-        previous: previousCustomers,
-        change: Number(customersChange.toFixed(1))
-      },
-      avgOrderValue: {
-        current: avgOrderValue,
-        previous: prevAvgOrderValue,
-        change: Number(avgOrderChange.toFixed(1))
-      },
-      topProducts: topProductDetails,
-      customerSegments: processedSegments,
-      insights: {
-        topRegion: regionStats[0] ? regionStats[0].region : 'Tunisia',
-        topRegionPercentage: regionStats[0] && totalUsers > 0 ? (regionStats[0]._count / totalUsers * 100).toFixed(1) : '0',
-        conversionRate: 3.2, // Placeholder - would need visitor tracking
-        bestCategory: 'Medical Scrubs' // Simplified
+    const seriesMap = new Map<number, { revenue: number; orders: number }>()
+    // Pre-fill buckets so the chart has a continuous axis
+    if (bucket === 'month') {
+      const cursor = new Date(currentStart.getFullYear(), currentStart.getMonth(), 1)
+      while (cursor.getTime() <= now.getTime()) {
+        seriesMap.set(cursor.getTime(), { revenue: 0, orders: 0 })
+        cursor.setMonth(cursor.getMonth() + 1)
+      }
+    } else {
+      for (let t = currentStart.getTime(); t <= now.getTime(); t += bucketMs) {
+        seriesMap.set(t, { revenue: 0, orders: 0 })
       }
     }
 
-    return NextResponse.json(analytics)
+    for (const order of paidOrders) {
+      const key = bucketStart(order.createdAt)
+      const entry = seriesMap.get(key) ?? { revenue: 0, orders: 0 }
+      entry.revenue += toNumber(order.total)
+      entry.orders += 1
+      seriesMap.set(key, entry)
+    }
+    const revenueSeries = [...seriesMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([ts, v]) => ({ label: bucketLabel(ts), revenue: round(v.revenue), orders: v.orders }))
+
+    // ---- Top products & categories --------------------------------------
+    const productAgg = new Map<string, { name: string; category: string; units: number; revenue: number }>()
+    const categoryAgg = new Map<string, { units: number; revenue: number }>()
+    for (const item of currentItems) {
+      const lineRevenue = toNumber(item.price) * item.quantity
+      const categoryName = item.product?.category?.name ?? 'Uncategorised'
+      const p = productAgg.get(item.productId) ?? {
+        name: item.product?.name ?? 'Unknown product',
+        category: categoryName,
+        units: 0,
+        revenue: 0,
+      }
+      p.units += item.quantity
+      p.revenue += lineRevenue
+      productAgg.set(item.productId, p)
+
+      const c = categoryAgg.get(categoryName) ?? { units: 0, revenue: 0 }
+      c.units += item.quantity
+      c.revenue += lineRevenue
+      categoryAgg.set(categoryName, c)
+    }
+
+    const previousProductRevenue = new Map<string, number>()
+    for (const item of previousItems) {
+      previousProductRevenue.set(item.productId, (previousProductRevenue.get(item.productId) ?? 0) + toNumber(item.price) * item.quantity)
+    }
+
+    const topProducts = [...productAgg.entries()]
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .slice(0, 5)
+      .map(([id, p]) => ({
+        id,
+        name: p.name,
+        category: p.category,
+        units: p.units,
+        revenue: round(p.revenue),
+        trend: pctChange(p.revenue, previousProductRevenue.get(id) ?? 0),
+      }))
+
+    const categoryTotal = [...categoryAgg.values()].reduce((sum, c) => sum + c.revenue, 0)
+    const categories = [...categoryAgg.entries()]
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .map(([name, c]) => ({
+        name,
+        units: c.units,
+        revenue: round(c.revenue),
+        share: categoryTotal > 0 ? round((c.revenue / categoryTotal) * 100, 1) : 0,
+      }))
+
+    // ---- Customer segments ------------------------------------------------
+    const revenueBySegment = { student: 0, professional: 0 }
+    for (const order of paidOrders) {
+      if (order.user.isStudent) revenueBySegment.student += toNumber(order.total)
+      else revenueBySegment.professional += toNumber(order.total)
+    }
+    const countBySegment = { student: 0, professional: 0 }
+    for (const seg of segmentCounts) {
+      if (seg.isStudent) countBySegment.student = seg._count
+      else countBySegment.professional = seg._count
+    }
+    const customerSegments = [
+      { key: 'professional', type: 'Medical professionals', count: countBySegment.professional, revenue: revenueBySegment.professional },
+      { key: 'student', type: 'Medical students', count: countBySegment.student, revenue: revenueBySegment.student },
+    ].map((s) => ({
+      ...s,
+      revenue: round(s.revenue),
+      percentage: totalClients > 0 ? round((s.count / totalClients) * 100, 1) : 0,
+    }))
+
+    // ---- Insights (only real data) --------------------------------------
+    const topRegion = regionStats[0]
+    const insights = {
+      topRegion: topRegion?.region ?? null,
+      topRegionPercentage: topRegion && totalClients > 0 ? round((topRegion._count / totalClients) * 100, 1) : 0,
+      bestCategory: categories[0]?.name ?? null,
+      bestCategoryShare: categories[0]?.share ?? 0,
+      paidOrderRate: currentOrders > 0 ? round((currentPaidCount / currentOrders) * 100, 1) : 0,
+      unitsSold: currentItems.reduce((sum, i) => sum + i.quantity, 0),
+    }
+
+    return NextResponse.json({
+      range: {
+        key: rangeKey,
+        days,
+        start: currentStart.toISOString(),
+        end: now.toISOString(),
+        previousStart: previousStart.toISOString(),
+        previousEnd: currentStart.toISOString(),
+        bucket,
+      },
+      revenue: { current: round(currentRevenue), previous: round(previousRevenue), change: pctChange(currentRevenue, previousRevenue) },
+      orders: { current: currentOrders, previous: previousOrders, change: pctChange(currentOrders, previousOrders) },
+      paidOrders: { current: currentPaidCount, previous: previousPaidCount, change: pctChange(currentPaidCount, previousPaidCount) },
+      customers: { current: currentCustomers, previous: previousCustomers, change: pctChange(currentCustomers, previousCustomers) },
+      avgOrderValue: { current: round(avgOrderValue), previous: round(prevAvgOrderValue), change: pctChange(avgOrderValue, prevAvgOrderValue) },
+      revenueSeries,
+      topProducts,
+      categories,
+      customerSegments,
+      insights,
+    })
   } catch (error) {
     console.error('Analytics API Error:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch analytics data' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to fetch analytics data' }, { status: 500 })
   }
-}
-
-function getDatePeriods(dateRange: string, now: Date) {
-  const periods = {
-    current: { start: new Date(), end: now },
-    previous: { start: new Date(), end: new Date() }
-  }
-
-  switch (dateRange) {
-    case '7days':
-      periods.current.start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      periods.previous.start = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
-      periods.previous.end = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      break
-    case '30days':
-      periods.current.start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-      periods.previous.start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
-      periods.previous.end = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-      break
-    case '3months':
-      periods.current.start = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
-      periods.previous.start = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-      periods.previous.end = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
-      break
-    case '6months':
-      periods.current.start = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-      periods.previous.start = new Date(now.getTime() - 360 * 24 * 60 * 60 * 1000)
-      periods.previous.end = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-      break
-    case '1year':
-      periods.current.start = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
-      periods.previous.start = new Date(now.getTime() - 730 * 24 * 60 * 60 * 1000)
-      periods.previous.end = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
-      break
-  }
-
-  return periods
 }

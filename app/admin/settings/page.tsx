@@ -1,26 +1,16 @@
 "use client"
 
 import { useState } from 'react'
-import { 
-  Settings as SettingsIcon, 
-  Store, 
-  CreditCard, 
-  Truck, 
-  Bell, 
-  Shield, 
-  Mail, 
-  Globe, 
-  Palette,
-  Database,
-  Users,
-  Save,
-  Eye,
-  EyeOff,
-  Check,
-  X,
-  AlertCircle,
-  Info
-} from 'lucide-react'
+import { Bell, CreditCard, Eye, EyeOff, Info, Save, Store, Truck } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Badge, Button, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName, useToast } from '@/components/admin/ui'
+
+/* ---------------------------------------------------------------------------
+ * NOTE: This section has no backend yet (no Prisma model, no API route).
+ * Everything below is local preview state so the intended UX can be reviewed.
+ * ------------------------------------------------------------------------- */
+
+type TabId = 'store' | 'payment' | 'shipping' | 'notifications'
 
 interface StoreSettings {
   storeName: string
@@ -36,19 +26,23 @@ interface StoreSettings {
 }
 
 interface PaymentSettings {
+  cashOnDelivery: boolean
+  bankTransferEnabled: boolean
+  bankTransferDetails: string
   stripeEnabled: boolean
   stripePublicKey: string
   stripeSecretKey: string
   paypalEnabled: boolean
   paypalClientId: string
-  cashOnDelivery: boolean
+  paypalSecret: string
 }
 
 interface ShippingSettings {
   freeShippingThreshold: number
   standardShipping: number
   expressShipping: number
-  internationalShipping: number
+  standardDeliveryDays: string
+  expressDeliveryDays: string
 }
 
 interface NotificationSettings {
@@ -56,618 +50,512 @@ interface NotificationSettings {
   orderUpdates: boolean
   stockAlerts: boolean
   customerMessages: boolean
-  systemUpdates: boolean
+  studentVerifications: boolean
 }
 
+const INITIAL_STORE: StoreSettings = {
+  storeName: 'Casalogy',
+  storeDescription: 'Professional medical wear for healthcare professionals and students in Tunisia.',
+  storeUrl: 'https://casalogy.tn',
+  contactEmail: 'contact@casalogy.tn',
+  contactPhone: '+216 00 000 000',
+  address: '',
+  city: 'Tunis',
+  country: 'Tunisia',
+  currency: 'TND',
+  timezone: 'Africa/Tunis',
+}
+
+const INITIAL_PAYMENT: PaymentSettings = {
+  cashOnDelivery: true,
+  bankTransferEnabled: false,
+  bankTransferDetails: '',
+  stripeEnabled: false,
+  stripePublicKey: '',
+  stripeSecretKey: '',
+  paypalEnabled: false,
+  paypalClientId: '',
+  paypalSecret: '',
+}
+
+const INITIAL_SHIPPING: ShippingSettings = {
+  freeShippingThreshold: 150,
+  standardShipping: 7,
+  expressShipping: 12,
+  standardDeliveryDays: '2–4',
+  expressDeliveryDays: '1–2',
+}
+
+const INITIAL_NOTIFICATIONS: NotificationSettings = {
+  emailNotifications: true,
+  orderUpdates: true,
+  stockAlerts: true,
+  customerMessages: true,
+  studentVerifications: true,
+}
+
+const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'store', label: 'Store', icon: Store },
+  { id: 'payment', label: 'Payment', icon: CreditCard },
+  { id: 'shipping', label: 'Shipping', icon: Truck },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+]
+
+const NOTIFICATION_ITEMS: { key: keyof NotificationSettings; label: string; description: string }[] = [
+  { key: 'emailNotifications', label: 'Email notifications', description: 'Master switch for all admin email notifications.' },
+  { key: 'orderUpdates', label: 'New orders & status changes', description: 'Get notified when an order is placed, paid, shipped or cancelled.' },
+  { key: 'stockAlerts', label: 'Low stock alerts', description: 'Receive an alert when a variant drops below its low-stock threshold.' },
+  { key: 'customerMessages', label: 'Customer messages', description: 'Get notified when a customer sends a message from the contact form.' },
+  { key: 'studentVerifications', label: 'Student verification requests', description: 'Get notified when a student submits documents for verification.' },
+]
+
+function PreviewNotice() {
+  return (
+    <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900" role="status">
+      <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
+      <div className="text-sm">
+        <p className="font-semibold">Preview only — not connected to the database</p>
+        <p className="mt-0.5 text-amber-800">
+          Store settings have no backend yet. You can explore the forms, but nothing you change here is saved and it will
+          reset when you reload the page.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function Toggle({
+  id,
+  label,
+  description,
+  checked,
+  disabled,
+  onChange,
+  badge,
+}: {
+  id: string
+  label: string
+  description?: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (next: boolean) => void
+  badge?: React.ReactNode
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className={cn(
+        'flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4',
+        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-slate-50',
+      )}
+    >
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-slate-900">{label}</span>
+          {badge}
+        </span>
+        {description && <span className="mt-0.5 block text-xs text-slate-500">{description}</span>}
+      </span>
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+      />
+    </label>
+  )
+}
+
+function SecretInput({
+  id,
+  value,
+  onChange,
+  placeholder,
+  revealed,
+  onToggle,
+}: {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  revealed: boolean
+  onToggle: () => void
+}) {
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        type={revealed ? 'text' : 'password'}
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={`${inputClassName} pr-10 font-mono`}
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={revealed ? 'Hide secret' : 'Show secret'}
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+      >
+        {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  )
+}
+
+const money = (n: number) => `${(Number.isFinite(n) ? n : 0).toFixed(2)} TND`
+
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState('store')
-  const [showSecretKeys, setShowSecretKeys] = useState(false)
-  const [hasChanges, setHasChanges] = useState(false)
+  const toast = useToast()
+  const [activeTab, setActiveTab] = useState<TabId>('store')
+  const [dirty, setDirty] = useState(false)
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
 
-  // Store Settings
-  const [storeSettings, setStoreSettings] = useState<StoreSettings>({
-    storeName: 'Casalogy Healthcare Store',
-    storeDescription: 'Professional medical wear and equipment for healthcare professionals and students',
-    storeUrl: 'https://casalogy.com',
-    contactEmail: 'support@casalogy.com',
-    contactPhone: '+1 (555) 123-4567',
-    address: '123 Medical Plaza, Suite 100',
-    city: 'New York',
-    country: 'United States',
-    currency: 'USD',
-    timezone: 'America/New_York'
-  })
+  const [store, setStore] = useState<StoreSettings>(INITIAL_STORE)
+  const [payment, setPayment] = useState<PaymentSettings>(INITIAL_PAYMENT)
+  const [shipping, setShipping] = useState<ShippingSettings>(INITIAL_SHIPPING)
+  const [notifications, setNotifications] = useState<NotificationSettings>(INITIAL_NOTIFICATIONS)
 
-  // Payment Settings
-  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>({
-    stripeEnabled: true,
-    stripePublicKey: 'pk_test_...',
-    stripeSecretKey: 'sk_test_...',
-    paypalEnabled: false,
-    paypalClientId: '',
-    cashOnDelivery: true
-  })
-
-  // Shipping Settings
-  const [shippingSettings, setShippingSettings] = useState<ShippingSettings>({
-    freeShippingThreshold: 100,
-    standardShipping: 9.99,
-    expressShipping: 19.99,
-    internationalShipping: 29.99
-  })
-
-  // Notification Settings
-  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>({
-    emailNotifications: true,
-    orderUpdates: true,
-    stockAlerts: true,
-    customerMessages: true,
-    systemUpdates: false
-  })
-
-  const handleSave = () => {
-    console.log('Saving settings...')
-    setHasChanges(false)
-    // Show success message
-    alert('Settings saved successfully!')
+  const updateStore = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) => {
+    setStore((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+  const updatePayment = <K extends keyof PaymentSettings>(key: K, value: PaymentSettings[K]) => {
+    setPayment((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+  const updateShipping = <K extends keyof ShippingSettings>(key: K, value: ShippingSettings[K]) => {
+    setShipping((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+  const updateNotifications = (key: keyof NotificationSettings, value: boolean) => {
+    setNotifications((s) => ({ ...s, [key]: value }))
+    setDirty(true)
   }
 
-  const tabs = [
-    { id: 'store', label: 'Store Settings', icon: Store },
-    { id: 'payment', label: 'Payment', icon: CreditCard },
-    { id: 'shipping', label: 'Shipping', icon: Truck },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'security', label: 'Security', icon: Shield }
-  ]
+  const toggleReveal = (key: string) => setRevealed((r) => ({ ...r, [key]: !r[key] }))
 
-  const renderStoreSettings = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Basic Information</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Store Name</label>
-            <input
-              type="text"
-              value={storeSettings.storeName}
-              onChange={(e) => {
-                setStoreSettings({ ...storeSettings, storeName: e.target.value })
-                setHasChanges(true)
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Store URL</label>
-            <input
-              type="url"
-              value={storeSettings.storeUrl}
-              onChange={(e) => {
-                setStoreSettings({ ...storeSettings, storeUrl: e.target.value })
-                setHasChanges(true)
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-        
-        <div className="mt-6">
-          <label className="block text-sm font-medium text-gray-800 mb-2">Store Description</label>
-          <textarea
-            value={storeSettings.storeDescription}
-            onChange={(e) => {
-              setStoreSettings({ ...storeSettings, storeDescription: e.target.value })
-              setHasChanges(true)
-            }}
-            rows={3}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-      </div>
+  const handleSave = () => {
+    // No backend: be honest instead of faking success.
+    toast.warning('Not connected yet', 'This section is not saved to the database yet.')
+  }
 
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Contact Information</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Contact Email</label>
-            <input
-              type="email"
-              value={storeSettings.contactEmail}
-              onChange={(e) => {
-                setStoreSettings({ ...storeSettings, contactEmail: e.target.value })
-                setHasChanges(true)
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Contact Phone</label>
-            <input
-              type="tel"
-              value={storeSettings.contactPhone}
-              onChange={(e) => {
-                setStoreSettings({ ...storeSettings, contactPhone: e.target.value })
-                setHasChanges(true)
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-      </div>
+  const handleReset = () => {
+    setStore(INITIAL_STORE)
+    setPayment(INITIAL_PAYMENT)
+    setShipping(INITIAL_SHIPPING)
+    setNotifications(INITIAL_NOTIFICATIONS)
+    setDirty(false)
+  }
 
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Location</h3>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Address</label>
-            <input
-              type="text"
-              value={storeSettings.address}
-              onChange={(e) => {
-                setStoreSettings({ ...storeSettings, address: e.target.value })
-                setHasChanges(true)
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-800 mb-2">City</label>
-              <input
-                type="text"
-                value={storeSettings.city}
-                onChange={(e) => {
-                  setStoreSettings({ ...storeSettings, city: e.target.value })
-                  setHasChanges(true)
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-800 mb-2">Country</label>
-              <select
-                value={storeSettings.country}
-                onChange={(e) => {
-                  setStoreSettings({ ...storeSettings, country: e.target.value })
-                  setHasChanges(true)
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="United States">United States</option>
-                <option value="Canada">Canada</option>
-                <option value="United Kingdom">United Kingdom</option>
-                <option value="France">France</option>
-                <option value="Germany">Germany</option>
-              </select>
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-800 mb-2">Currency</label>
-              <select
-                value={storeSettings.currency}
-                onChange={(e) => {
-                  setStoreSettings({ ...storeSettings, currency: e.target.value })
-                  setHasChanges(true)
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="USD">USD - US Dollar</option>
-                <option value="EUR">EUR - Euro</option>
-                <option value="GBP">GBP - British Pound</option>
-                <option value="CAD">CAD - Canadian Dollar</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderPaymentSettings = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Payment Methods</h3>
-        
-        {/* Stripe Settings */}
-        <div className="border border-gray-200 rounded-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
-                <CreditCard className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <h4 className="text-lg font-medium text-gray-800">Stripe</h4>
-                <p className="text-sm text-gray-600">Accept credit cards and digital payments</p>
-              </div>
-            </div>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                checked={paymentSettings.stripeEnabled}
-                onChange={(e) => {
-                  setPaymentSettings({ ...paymentSettings, stripeEnabled: e.target.checked })
-                  setHasChanges(true)
-                }}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span className="ml-2 text-sm text-gray-800">Enabled</span>
-            </div>
-          </div>
-          
-          {paymentSettings.stripeEnabled && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-800 mb-2">Public Key</label>
-                <input
-                  type="text"
-                  value={paymentSettings.stripePublicKey}
-                  onChange={(e) => {
-                    setPaymentSettings({ ...paymentSettings, stripePublicKey: e.target.value })
-                    setHasChanges(true)
-                  }}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-800 mb-2">Secret Key</label>
-                <div className="relative">
-                  <input
-                    type={showSecretKeys ? "text" : "password"}
-                    value={paymentSettings.stripeSecretKey}
-                    onChange={(e) => {
-                      setPaymentSettings({ ...paymentSettings, stripeSecretKey: e.target.value })
-                      setHasChanges(true)
-                    }}
-                    className="w-full px-4 py-2 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowSecretKeys(!showSecretKeys)}
-                    className="absolute right-3 top-3 text-gray-400 hover:text-gray-600"
-                  >
-                    {showSecretKeys ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* PayPal Settings */}
-        <div className="border border-gray-200 rounded-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center mr-3">
-                <CreditCard className="w-5 h-5 text-yellow-600" />
-              </div>
-              <div>
-                <h4 className="text-lg font-medium text-gray-800">PayPal</h4>
-                <p className="text-sm text-gray-600">Accept PayPal payments</p>
-              </div>
-            </div>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                checked={paymentSettings.paypalEnabled}
-                onChange={(e) => {
-                  setPaymentSettings({ ...paymentSettings, paypalEnabled: e.target.checked })
-                  setHasChanges(true)
-                }}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span className="ml-2 text-sm text-gray-800">Enabled</span>
-            </div>
-          </div>
-          
-          {paymentSettings.paypalEnabled && (
-            <div>
-              <label className="block text-sm font-medium text-gray-800 mb-2">PayPal Client ID</label>
-              <input
-                type="text"
-                value={paymentSettings.paypalClientId}
-                onChange={(e) => {
-                  setPaymentSettings({ ...paymentSettings, paypalClientId: e.target.value })
-                  setHasChanges(true)
-                }}
-                placeholder="Enter your PayPal Client ID"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Cash on Delivery */}
-        <div className="border border-gray-200 rounded-lg p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                <Truck className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <h4 className="text-lg font-medium text-gray-800">Cash on Delivery</h4>
-                <p className="text-sm text-gray-600">Accept payment upon delivery</p>
-              </div>
-            </div>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                checked={paymentSettings.cashOnDelivery}
-                onChange={(e) => {
-                  setPaymentSettings({ ...paymentSettings, cashOnDelivery: e.target.checked })
-                  setHasChanges(true)
-                }}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span className="ml-2 text-sm text-gray-800">Enabled</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderShippingSettings = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Shipping Options</h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Free Shipping Threshold</label>
-            <div className="relative">
-              <span className="absolute left-3 top-3 text-gray-500">$</span>
-              <input
-                type="number"
-                value={shippingSettings.freeShippingThreshold}
-                onChange={(e) => {
-                  setShippingSettings({ ...shippingSettings, freeShippingThreshold: parseFloat(e.target.value) })
-                  setHasChanges(true)
-                }}
-                className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <p className="text-xs text-gray-600 mt-1">Minimum order amount for free shipping</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Standard Shipping</label>
-            <div className="relative">
-              <span className="absolute left-3 top-3 text-gray-500">$</span>
-              <input
-                type="number"
-                step="0.01"
-                value={shippingSettings.standardShipping}
-                onChange={(e) => {
-                  setShippingSettings({ ...shippingSettings, standardShipping: parseFloat(e.target.value) })
-                  setHasChanges(true)
-                }}
-                className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <p className="text-xs text-gray-600 mt-1">5-7 business days</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">Express Shipping</label>
-            <div className="relative">
-              <span className="absolute left-3 top-3 text-gray-500">$</span>
-              <input
-                type="number"
-                step="0.01"
-                value={shippingSettings.expressShipping}
-                onChange={(e) => {
-                  setShippingSettings({ ...shippingSettings, expressShipping: parseFloat(e.target.value) })
-                  setHasChanges(true)
-                }}
-                className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <p className="text-xs text-gray-600 mt-1">2-3 business days</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-800 mb-2">International Shipping</label>
-            <div className="relative">
-              <span className="absolute left-3 top-3 text-gray-500">$</span>
-              <input
-                type="number"
-                step="0.01"
-                value={shippingSettings.internationalShipping}
-                onChange={(e) => {
-                  setShippingSettings({ ...shippingSettings, internationalShipping: parseFloat(e.target.value) })
-                  setHasChanges(true)
-                }}
-                className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <p className="text-xs text-gray-600 mt-1">7-14 business days</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderNotificationSettings = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Email Notifications</h3>
-        
-        <div className="space-y-4">
-          {[
-            { key: 'emailNotifications', label: 'Enable Email Notifications', description: 'Receive email notifications for important events' },
-            { key: 'orderUpdates', label: 'Order Updates', description: 'Get notified when orders are placed, updated, or completed' },
-            { key: 'stockAlerts', label: 'Stock Alerts', description: 'Receive alerts when product stock is low' },
-            { key: 'customerMessages', label: 'Customer Messages', description: 'Get notified when customers send messages' },
-            { key: 'systemUpdates', label: 'System Updates', description: 'Receive notifications about system maintenance and updates' }
-          ].map((item) => (
-            <div key={item.key} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-              <div className="flex-1">
-                <h4 className="text-sm font-medium text-gray-800">{item.label}</h4>
-                <p className="text-sm text-gray-600">{item.description}</p>
-              </div>
-              <div className="flex items-center ml-4">
-                <input
-                  type="checkbox"
-                  checked={notificationSettings[item.key as keyof NotificationSettings] as boolean}
-                  onChange={(e) => {
-                    setNotificationSettings({
-                      ...notificationSettings,
-                      [item.key]: e.target.checked
-                    })
-                    setHasChanges(true)
-                  }}
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderSecuritySettings = () => (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Security Options</h3>
-        
-        <div className="space-y-4">
-          <div className="p-4 border border-gray-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-800">Two-Factor Authentication</h4>
-                <p className="text-sm text-gray-600">Add an extra layer of security to your account</p>
-              </div>
-              <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm">
-                Enable 2FA
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 border border-gray-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-800">Change Password</h4>
-                <p className="text-sm text-gray-600">Update your account password</p>
-              </div>
-              <button className="px-4 py-2 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-sm">
-                Change Password
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 border border-gray-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-800">Session Management</h4>
-                <p className="text-sm text-gray-600">Manage your active sessions</p>
-              </div>
-              <button className="px-4 py-2 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-sm">
-                View Sessions
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Data & Privacy</h3>
-        
-        <div className="space-y-4">
-          <div className="p-4 border border-gray-200 rounded-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-800">Export Data</h4>
-                <p className="text-sm text-gray-600">Download a copy of your store data</p>
-              </div>
-              <button className="px-4 py-2 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-sm">
-                Export Data
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 border border-red-200 rounded-lg bg-red-50">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-red-800">Delete Account</h4>
-                <p className="text-sm text-red-600">Permanently delete your account and all data</p>
-              </div>
-              <button className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm">
-                Delete Account
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+  const numberValue = (raw: string) => {
+    const n = parseFloat(raw)
+    return Number.isFinite(n) ? n : 0
+  }
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">System Settings</h1>
-          <p className="text-gray-800">Configure your store settings and preferences</p>
-        </div>
-        
-        {hasChanges && (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center text-orange-600">
-              <AlertCircle className="w-4 h-4 mr-1" />
-              <span className="text-sm">Unsaved changes</span>
+    <PageContainer>
+      <PageHeader
+        title="Settings"
+        description="Store details, payment methods, shipping rates and admin notifications."
+        actions={
+          <>
+            <Button variant="secondary" disabled={!dirty} onClick={handleReset}>
+              Discard changes
+            </Button>
+            <Button icon={Save} onClick={handleSave}>
+              Save changes
+            </Button>
+          </>
+        }
+      />
+
+      <PreviewNotice />
+
+      {/* Tabs */}
+      <div className="mb-6 overflow-x-auto border-b border-slate-200">
+        <nav className="-mb-px flex gap-6" aria-label="Settings sections">
+          {TABS.map((tab) => {
+            const Icon = tab.icon
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors',
+                  active ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+
+      {/* Store */}
+      {activeTab === 'store' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Store identity" description="Shown in the storefront header, emails and invoices." />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Store name" htmlFor="st-name" required>
+                <input id="st-name" type="text" value={store.storeName} onChange={(e) => updateStore('storeName', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Store URL" htmlFor="st-url" required>
+                <input id="st-url" type="url" value={store.storeUrl} onChange={(e) => updateStore('storeUrl', e.target.value)} placeholder="https://" className={inputClassName} />
+              </Field>
+              <Field label="Description" htmlFor="st-desc" className="sm:col-span-2">
+                <textarea id="st-desc" rows={3} value={store.storeDescription} onChange={(e) => updateStore('storeDescription', e.target.value)} className={`${inputClassName} resize-y`} />
+              </Field>
             </div>
-            <button
-              onClick={handleSave}
-              className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              <Save className="w-4 h-4 mr-2" />
-              Save Changes
-            </button>
-          </div>
-        )}
-      </div>
+          </Card>
 
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Sidebar */}
-        <div className="lg:w-64 flex-shrink-0">
-          <nav className="space-y-1">
-            {tabs.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center px-4 py-3 text-left rounded-lg transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-blue-50 text-blue-700 border-l-4 border-blue-600'
-                      : 'text-gray-800 hover:bg-gray-50'
-                  }`}
-                >
-                  <Icon className="w-5 h-5 mr-3" />
-                  {tab.label}
-                </button>
-              )
-            })}
-          </nav>
-        </div>
+          <Card>
+            <CardHeader title="Contact" description="Public contact details shown on the storefront." />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Contact email" htmlFor="st-email" required>
+                <input id="st-email" type="email" value={store.contactEmail} onChange={(e) => updateStore('contactEmail', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Contact phone" htmlFor="st-phone">
+                <input id="st-phone" type="tel" value={store.contactPhone} onChange={(e) => updateStore('contactPhone', e.target.value)} className={inputClassName} />
+              </Field>
+            </div>
+          </Card>
 
-        {/* Content */}
-        <div className="flex-1">
-          <div className="bg-white rounded-lg shadow-sm border p-6">
-            {activeTab === 'store' && renderStoreSettings()}
-            {activeTab === 'payment' && renderPaymentSettings()}
-            {activeTab === 'shipping' && renderShippingSettings()}
-            {activeTab === 'notifications' && renderNotificationSettings()}
-            {activeTab === 'security' && renderSecuritySettings()}
-          </div>
+          <Card>
+            <CardHeader title="Location & locale" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Address" htmlFor="st-address" className="sm:col-span-2">
+                <input id="st-address" type="text" value={store.address} onChange={(e) => updateStore('address', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="City" htmlFor="st-city">
+                <input id="st-city" type="text" value={store.city} onChange={(e) => updateStore('city', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Country" htmlFor="st-country">
+                <input id="st-country" type="text" value={store.country} onChange={(e) => updateStore('country', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Currency" htmlFor="st-currency" hint="All prices in the admin are shown in this currency.">
+                <select id="st-currency" value={store.currency} onChange={(e) => updateStore('currency', e.target.value)} className={inputClassName}>
+                  <option value="TND">TND — Tunisian dinar</option>
+                  <option value="EUR">EUR — Euro</option>
+                  <option value="USD">USD — US dollar</option>
+                </select>
+              </Field>
+              <Field label="Timezone" htmlFor="st-tz">
+                <select id="st-tz" value={store.timezone} onChange={(e) => updateStore('timezone', e.target.value)} className={inputClassName}>
+                  <option value="Africa/Tunis">Africa/Tunis (UTC+1)</option>
+                  <option value="Europe/Paris">Europe/Paris</option>
+                  <option value="UTC">UTC</option>
+                </select>
+              </Field>
+            </div>
+          </Card>
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Payment */}
+      {activeTab === 'payment' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Payment methods" description="Choose which payment options customers see at checkout." />
+            <div className="space-y-3">
+              <Toggle
+                id="pay-cod"
+                label="Cash on delivery"
+                description="Customer pays the courier when the order is delivered."
+                checked={payment.cashOnDelivery}
+                onChange={(v) => updatePayment('cashOnDelivery', v)}
+                badge={<Badge tone="green">Recommended</Badge>}
+              />
+              <Toggle
+                id="pay-bank"
+                label="Bank transfer"
+                description="Show your bank details at checkout; mark the order paid manually once the transfer arrives."
+                checked={payment.bankTransferEnabled}
+                onChange={(v) => updatePayment('bankTransferEnabled', v)}
+              />
+              {payment.bankTransferEnabled && (
+                <Field label="Bank details shown to customers" htmlFor="pay-bank-details" className="pl-4">
+                  <textarea
+                    id="pay-bank-details"
+                    rows={3}
+                    value={payment.bankTransferDetails}
+                    onChange={(e) => updatePayment('bankTransferDetails', e.target.value)}
+                    placeholder="Bank name, account holder, RIB / IBAN…"
+                    className={`${inputClassName} resize-y`}
+                  />
+                </Field>
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Stripe" description="Card payments." actions={<Badge tone={payment.stripeEnabled ? 'green' : 'slate'}>{payment.stripeEnabled ? 'Enabled' : 'Disabled'}</Badge>} />
+            <div className="space-y-4">
+              <Toggle id="pay-stripe" label="Enable Stripe" checked={payment.stripeEnabled} onChange={(v) => updatePayment('stripeEnabled', v)} />
+              <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', !payment.stripeEnabled && 'opacity-60')}>
+                <Field label="Publishable key" htmlFor="stripe-pk">
+                  <input
+                    id="stripe-pk"
+                    type="text"
+                    value={payment.stripePublicKey}
+                    onChange={(e) => updatePayment('stripePublicKey', e.target.value)}
+                    placeholder="pk_live_…"
+                    disabled={!payment.stripeEnabled}
+                    className={`${inputClassName} font-mono`}
+                  />
+                </Field>
+                <Field label="Secret key" htmlFor="stripe-sk" hint="Never shared with the browser once saved.">
+                  <SecretInput
+                    id="stripe-sk"
+                    value={payment.stripeSecretKey}
+                    onChange={(v) => updatePayment('stripeSecretKey', v)}
+                    placeholder="sk_live_…"
+                    revealed={Boolean(revealed.stripe)}
+                    onToggle={() => toggleReveal('stripe')}
+                  />
+                </Field>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="PayPal" actions={<Badge tone={payment.paypalEnabled ? 'green' : 'slate'}>{payment.paypalEnabled ? 'Enabled' : 'Disabled'}</Badge>} />
+            <div className="space-y-4">
+              <Toggle id="pay-paypal" label="Enable PayPal" checked={payment.paypalEnabled} onChange={(v) => updatePayment('paypalEnabled', v)} />
+              <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', !payment.paypalEnabled && 'opacity-60')}>
+                <Field label="Client ID" htmlFor="paypal-id">
+                  <input
+                    id="paypal-id"
+                    type="text"
+                    value={payment.paypalClientId}
+                    onChange={(e) => updatePayment('paypalClientId', e.target.value)}
+                    disabled={!payment.paypalEnabled}
+                    className={`${inputClassName} font-mono`}
+                  />
+                </Field>
+                <Field label="Client secret" htmlFor="paypal-secret">
+                  <SecretInput
+                    id="paypal-secret"
+                    value={payment.paypalSecret}
+                    onChange={(v) => updatePayment('paypalSecret', v)}
+                    revealed={Boolean(revealed.paypal)}
+                    onToggle={() => toggleReveal('paypal')}
+                  />
+                </Field>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Shipping */}
+      {activeTab === 'shipping' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Shipping rates" description="Flat rates applied at checkout, in TND." />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Free shipping from" htmlFor="sh-free" hint="Orders at or above this subtotal ship for free. Set 0 to disable.">
+                <div className="relative">
+                  <input
+                    id="sh-free"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={shipping.freeShippingThreshold}
+                    onChange={(e) => updateShipping('freeShippingThreshold', numberValue(e.target.value))}
+                    className={`${inputClassName} pr-14`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                </div>
+              </Field>
+              <div className="hidden sm:block" />
+              <Field label="Standard delivery" htmlFor="sh-standard">
+                <div className="relative">
+                  <input
+                    id="sh-standard"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={shipping.standardShipping}
+                    onChange={(e) => updateShipping('standardShipping', numberValue(e.target.value))}
+                    className={`${inputClassName} pr-14`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                </div>
+              </Field>
+              <Field label="Standard delivery time" htmlFor="sh-standard-days" hint="Shown to customers, e.g. 2–4 business days.">
+                <input id="sh-standard-days" type="text" value={shipping.standardDeliveryDays} onChange={(e) => updateShipping('standardDeliveryDays', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Express delivery" htmlFor="sh-express">
+                <div className="relative">
+                  <input
+                    id="sh-express"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={shipping.expressShipping}
+                    onChange={(e) => updateShipping('expressShipping', numberValue(e.target.value))}
+                    className={`${inputClassName} pr-14`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                </div>
+              </Field>
+              <Field label="Express delivery time" htmlFor="sh-express-days">
+                <input id="sh-express-days" type="text" value={shipping.expressDeliveryDays} onChange={(e) => updateShipping('expressDeliveryDays', e.target.value)} className={inputClassName} />
+              </Field>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Checkout summary" description="What a customer will see." />
+            <dl className="divide-y divide-slate-100 text-sm">
+              <div className="flex justify-between py-2">
+                <dt className="text-slate-500">Standard ({shipping.standardDeliveryDays || '—'} days)</dt>
+                <dd className="font-medium text-slate-900">{money(shipping.standardShipping)}</dd>
+              </div>
+              <div className="flex justify-between py-2">
+                <dt className="text-slate-500">Express ({shipping.expressDeliveryDays || '—'} days)</dt>
+                <dd className="font-medium text-slate-900">{money(shipping.expressShipping)}</dd>
+              </div>
+              <div className="flex justify-between py-2">
+                <dt className="text-slate-500">Free shipping</dt>
+                <dd className="font-medium text-slate-900">
+                  {shipping.freeShippingThreshold > 0 ? `from ${money(shipping.freeShippingThreshold)}` : 'Disabled'}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        </div>
+      )}
+
+      {/* Notifications */}
+      {activeTab === 'notifications' && (
+        <Card>
+          <CardHeader title="Admin email notifications" description={`Sent to ${store.contactEmail || 'the contact email'}.`} />
+          <div className="space-y-3">
+            {NOTIFICATION_ITEMS.map((item) => (
+              <Toggle
+                key={item.key}
+                id={`notif-${item.key}`}
+                label={item.label}
+                description={item.description}
+                checked={notifications[item.key]}
+                disabled={item.key !== 'emailNotifications' && !notifications.emailNotifications}
+                onChange={(v) => updateNotifications(item.key, v)}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+    </PageContainer>
   )
 }

@@ -18,7 +18,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const { id } = await params
     const body = await request.json()
-    const { name, label, category } = body
+    const { name, label, category, sortOrder, isActive } = body
 
     if (!name || !label) {
       return NextResponse.json(
@@ -53,7 +53,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       data: {
         name: name.trim().toUpperCase(),
         label: label.trim(),
-        category: category || 'UNISEX'
+        category: category || 'UNISEX',
+        sortOrder: Number.isInteger(sortOrder) ? sortOrder : existingSize.sortOrder,
+        isActive: typeof isActive === 'boolean' ? isActive : existingSize.isActive
       }
     })
 

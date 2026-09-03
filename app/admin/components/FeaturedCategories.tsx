@@ -1,348 +1,436 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Loader2, Image, X, Check } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, LayoutGrid, Pencil, Plus, Trash2 } from 'lucide-react'
 import ImageUpload from './ImageUpload'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Modal,
+  inputClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
 
 interface Category {
   id: string
   name: string
   slug: string
-  description?: string
-  image?: string
+  description?: string | null
+  image?: string | null
+  isActive?: boolean
 }
 
 interface FeaturedCategory {
-  id?: string
+  id: string
   categoryId: string
-  title?: string
-  description?: string
-  imageUrl?: string
+  title?: string | null
+  description?: string | null
+  imageUrl?: string | null
   isActive: boolean
   sortOrder: number
   category?: Category
 }
 
+interface FormState {
+  categoryId: string
+  title: string
+  description: string
+  imageUrl: string
+}
+
+const EMPTY_FORM: FormState = { categoryId: '', title: '', description: '', imageUrl: '' }
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json()
+    return body?.error || body?.message || fallback
+  } catch {
+    return fallback
+  }
+}
+
+/** Full PUT body: the API writes every field it receives, so always send the complete record. */
+function toPutBody(item: FeaturedCategory, overrides: Partial<FeaturedCategory> = {}) {
+  const merged = { ...item, ...overrides }
+  return {
+    categoryId: merged.categoryId,
+    title: merged.title || null,
+    description: merged.description || null,
+    imageUrl: merged.imageUrl || null,
+    isActive: merged.isActive,
+    sortOrder: merged.sortOrder,
+  }
+}
+
 export default function FeaturedCategories() {
-  const [featuredCategories, setFeaturedCategories] = useState<FeaturedCategory[]>([])
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [items, setItems] = useState<FeaturedCategory[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<FeaturedCategory | null>(null)
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [editingCategory, setEditingCategory] = useState<FeaturedCategory | null>(null)
-  const [selectedCategoryId, setSelectedCategoryId] = useState('')
-  const [customTitle, setCustomTitle] = useState('')
-  const [customDescription, setCustomDescription] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
-      setLoading(true)
+      setLoadError(null)
       const [featuredRes, categoriesRes] = await Promise.all([
         fetch('/api/admin/homepage/featured-categories'),
-        fetch('/api/admin/categories')
+        fetch('/api/admin/categories'),
       ])
-
-      if (featuredRes.ok) {
-        const data = await featuredRes.json()
-        setFeaturedCategories(data)
-      }
-
-      if (categoriesRes.ok) {
-        const data = await categoriesRes.json()
-        setCategories(data)
-      }
+      if (!featuredRes.ok) throw new Error(await readError(featuredRes, 'Failed to load featured categories'))
+      if (!categoriesRes.ok) throw new Error(await readError(categoriesRes, 'Failed to load categories'))
+      const featured: FeaturedCategory[] = await featuredRes.json()
+      setItems([...featured].sort((a, b) => a.sortOrder - b.sortOrder))
+      setCategories(await categoriesRes.json())
     } catch (error) {
-      console.error('Error fetching data:', error)
+      setLoadError((error as Error).message)
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const featuredCategoryIds = useMemo(() => new Set(items.map((i) => i.categoryId)), [items])
+  const selectableCategories = useMemo(
+    () => categories.filter((c) => !featuredCategoryIds.has(c.id) || c.id === editing?.categoryId),
+    [categories, featuredCategoryIds, editing],
+  )
+
+  const openAdd = () => {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setFormError(null)
+    setModalOpen(true)
+  }
+
+  const openEdit = (item: FeaturedCategory) => {
+    setEditing(item)
+    setForm({
+      categoryId: item.categoryId,
+      title: item.title || '',
+      description: item.description || '',
+      imageUrl: item.imageUrl || '',
+    })
+    setFormError(null)
+    setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    if (saving) return
+    setModalOpen(false)
+    setEditing(null)
   }
 
   const handleSave = async () => {
-    if (!selectedCategoryId) {
-      alert('Please select a category')
+    if (!form.categoryId) {
+      setFormError('Please choose a category.')
       return
     }
-
+    setFormError(null)
+    setSaving(true)
     try {
-      setSaving(true)
-      const data = {
-        categoryId: selectedCategoryId,
-        title: customTitle || undefined,
-        description: customDescription || undefined,
-        imageUrl: imageUrl || undefined,
-        isActive: true,
-        sortOrder: featuredCategories.length
-      }
-
-      const url = editingCategory?.id 
-        ? `/api/admin/homepage/featured-categories?id=${editingCategory.id}`
+      const url = editing
+        ? `/api/admin/homepage/featured-categories?id=${editing.id}`
         : '/api/admin/homepage/featured-categories'
-
-      const response = await fetch(url, {
-        method: editingCategory?.id ? 'PUT' : 'POST',
+      const body = editing
+        ? toPutBody(editing, {
+            categoryId: form.categoryId,
+            title: form.title.trim(),
+            description: form.description.trim(),
+            imageUrl: form.imageUrl,
+          })
+        : {
+            categoryId: form.categoryId,
+            title: form.title.trim() || null,
+            description: form.description.trim() || null,
+            imageUrl: form.imageUrl || null,
+            isActive: true,
+            sortOrder: items.length,
+          }
+      const res = await fetch(url, {
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
+        body: JSON.stringify(body),
       })
-
-      if (response.ok) {
-        await fetchData()
-        resetForm()
-        setShowAddModal(false)
-      } else {
-        const error = await response.json()
-        alert('Error saving category: ' + (error.message || 'Unknown error'))
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Failed to save featured category'))
+      toast.success(editing ? 'Featured category updated' : 'Category added to homepage')
+      setModalOpen(false)
+      setEditing(null)
+      await fetchData()
     } catch (error) {
-      alert('Error saving category: ' + (error as Error).message)
+      toast.error('Could not save', (error as Error).message)
     } finally {
       setSaving(false)
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this featured category?')) return
-
-    try {
-      const response = await fetch(`/api/admin/homepage/featured-categories?id=${id}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
+  const handleDelete = async (item: FeaturedCategory) => {
+    const name = item.title || item.category?.name || 'this category'
+    await confirm({
+      title: 'Remove from homepage?',
+      description: `"${name}" will no longer be featured on the homepage. The category itself is not deleted.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error(await readError(res, 'Failed to remove featured category'))
+        toast.success('Removed from homepage')
         await fetchData()
-      } else {
-        alert('Error deleting category')
-      }
-    } catch (error) {
-      alert('Error deleting category: ' + (error as Error).message)
-    }
+      },
+    })
   }
 
-  const handleEdit = (category: FeaturedCategory) => {
-    setEditingCategory(category)
-    setSelectedCategoryId(category.categoryId)
-    setCustomTitle(category.title || '')
-    setCustomDescription(category.description || '')
-    setImageUrl(category.imageUrl || '')
-    setShowAddModal(true)
-  }
-
-  const resetForm = () => {
-    setEditingCategory(null)
-    setSelectedCategoryId('')
-    setCustomTitle('')
-    setCustomDescription('')
-    setImageUrl('')
-  }
-
-  const toggleActive = async (category: FeaturedCategory) => {
+  const toggleActive = async (item: FeaturedCategory) => {
+    setBusyId(item.id)
     try {
-      const response = await fetch(`/api/admin/homepage/featured-categories?id=${category.id}`, {
+      const res = await fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...category,
-          isActive: !category.isActive
-        })
+        body: JSON.stringify(toPutBody(item, { isActive: !item.isActive })),
       })
-
-      if (response.ok) {
-        await fetchData()
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Failed to update featured category'))
+      toast.success(item.isActive ? 'Hidden from homepage' : 'Visible on homepage')
+      await fetchData()
     } catch (error) {
-      console.error('Error toggling category:', error)
+      toast.error('Could not update', (error as Error).message)
+    } finally {
+      setBusyId(null)
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-      </div>
-    )
+  const move = async (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= items.length) return
+    const reordered = [...items]
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    const changed = reordered
+      .map((item, i) => ({ item, sortOrder: i }))
+      .filter(({ item, sortOrder }) => item.sortOrder !== sortOrder)
+    setBusyId(items[index].id)
+    // Optimistic update so the row moves immediately.
+    setItems(reordered.map((item, i) => ({ ...item, sortOrder: i })))
+    try {
+      const results = await Promise.all(
+        changed.map(({ item, sortOrder }) =>
+          fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(toPutBody(item, { sortOrder })),
+          }),
+        ),
+      )
+      const failed = results.find((r) => !r.ok)
+      if (failed) throw new Error(await readError(failed, 'Failed to reorder'))
+    } catch (error) {
+      toast.error('Could not reorder', (error as Error).message)
+    } finally {
+      setBusyId(null)
+      await fetchData()
+    }
   }
 
+  const activeCount = items.filter((i) => i.isActive).length
+
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-semibold text-gray-800">Featured Categories</h2>
-          <p className="text-sm text-gray-600 mt-1">Choose categories to highlight on your homepage</p>
-        </div>
-        <button 
-          onClick={() => {
-            resetForm()
-            setShowAddModal(true)
-          }}
-          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Category
-        </button>
-      </div>
+    <Card>
+      <CardHeader
+        title="Featured categories"
+        description={
+          loading
+            ? 'Categories highlighted on the homepage.'
+            : `${items.length} featured · ${activeCount} visible on the homepage. Order here is the order shown on the site.`
+        }
+        actions={
+          <Button icon={Plus} onClick={openAdd} disabled={loading || !!loadError}>
+            Add category
+          </Button>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {featuredCategories.map((category) => (
-          <div 
-            key={category.id} 
-            className={`border rounded-lg overflow-hidden ${
-              category.isActive ? 'border-gray-200' : 'border-gray-100 opacity-60'
-            }`}
-          >
-            <div className="aspect-video bg-gray-100 relative">
-              {category.imageUrl || category.category?.image ? (
-                <img 
-                  src={category.imageUrl || category.category?.image} 
-                  alt={category.title || category.category?.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <Image className="w-12 h-12 text-gray-400" />
-                </div>
-              )}
-              <div className="absolute top-2 right-2">
-                <button
-                  onClick={() => toggleActive(category)}
-                  className={`p-1.5 rounded-lg ${
-                    category.isActive 
-                      ? 'bg-green-100 text-green-600' 
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {category.isActive ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-            
-            <div className="p-4">
-              <h3 className="font-medium text-gray-800 mb-1">
-                {category.title || category.category?.name}
-              </h3>
-              <p className="text-sm text-gray-600 mb-3">
-                {category.description || category.category?.description || 'No description'}
-              </p>
-              
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500">
-                  Order: {category.sortOrder}
-                </span>
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => handleEdit(category)}
-                    className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+      {loading ? (
+        <LoadingState label="Loading featured categories…" className="min-h-[200px]" />
+      ) : loadError ? (
+        <ErrorState title="Could not load featured categories" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+      ) : items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-slate-200">
+          <EmptyState
+            icon={LayoutGrid}
+            title="No featured categories yet"
+            description="Pick the categories you want customers to see first on the homepage."
+            action={
+              <Button icon={Plus} onClick={openAdd}>
+                Add your first category
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          {items.map((item, index) => {
+            const image = item.imageUrl || item.category?.image
+            const name = item.title || item.category?.name || 'Untitled'
+            const busy = busyId === item.id
+            return (
+              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-slate-50/60'}`}>
+                <div className="flex flex-col">
+                  <button
+                    type="button"
+                    aria-label="Move up"
+                    disabled={busy || index === 0}
+                    onClick={() => move(index, -1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
                   >
-                    <Edit className="w-4 h-4" />
+                    <ArrowUp className="h-4 w-4" />
                   </button>
-                  <button 
-                    onClick={() => category.id && handleDelete(category.id)}
-                    className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  <button
+                    type="button"
+                    aria-label="Move down"
+                    disabled={busy || index === items.length - 1}
+                    onClick={() => move(index, 1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <ArrowDown className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {/* Add/Edit Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">
-              {editingCategory ? 'Edit Featured Category' : 'Add Featured Category'}
-            </h3>
+                <div className="flex h-14 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={image} alt={name} className={`h-full w-full object-cover ${item.isActive ? '' : 'opacity-60'}`} />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-slate-400" />
+                  )}
+                </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Select Category *
-                </label>
-                <select
-                  value={selectedCategoryId}
-                  onChange={(e) => setSelectedCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  disabled={!!editingCategory}
-                >
-                  <option value="">Choose a category...</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{name}</p>
+                    {item.title && item.category?.name && (
+                      <span className="truncate text-xs text-slate-400">({item.category.name})</span>
+                    )}
+                    <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
+                  </div>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                    {item.description || item.category?.description || 'No description'}
+                  </p>
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Custom Title (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Override category name"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Custom Description (Optional)
-                </label>
-                <textarea
-                  value={customDescription}
-                  onChange={(e) => setCustomDescription(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Override category description"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Category Image
-                </label>
-                <ImageUpload
-                  value={imageUrl}
-                  onChange={setImageUrl}
-                  placeholder="Drop category image here or click to browse"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => {
-                  setShowAddModal(false)
-                  resetForm()
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving || !selectedCategoryId}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  editingCategory ? 'Update' : 'Add'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+                <div className="flex flex-shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    title={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    icon={item.isActive ? Eye : EyeOff}
+                    loading={busy}
+                    onClick={() => toggleActive(item)}
+                  />
+                  <Button variant="ghost" size="sm" aria-label="Edit" title="Edit" icon={Pencil} disabled={busy} onClick={() => openEdit(item)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Remove"
+                    title="Remove from homepage"
+                    icon={Trash2}
+                    disabled={busy}
+                    className="hover:bg-red-50 hover:text-red-600"
+                    onClick={() => handleDelete(item)}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
-    </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        locked={saving}
+        size="lg"
+        title={editing ? 'Edit featured category' : 'Add featured category'}
+        description="Optional overrides replace the category's own name, description and image on the homepage only."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closeModal} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} loading={saving} disabled={!form.categoryId}>
+              {editing ? 'Save changes' : 'Add to homepage'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Category" htmlFor="fc-category" required error={formError ?? undefined}>
+            <select
+              id="fc-category"
+              className={inputClassName}
+              value={form.categoryId}
+              disabled={saving}
+              onChange={(e) => {
+                setForm({ ...form, categoryId: e.target.value })
+                setFormError(null)
+              }}
+            >
+              <option value="">Choose a category…</option>
+              {selectableCategories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                  {cat.isActive === false ? ' (inactive)' : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Custom title" htmlFor="fc-title" hint="Leave empty to use the category name.">
+              <input
+                id="fc-title"
+                type="text"
+                className={inputClassName}
+                value={form.title}
+                disabled={saving}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder="e.g. Scrubs for women"
+              />
+            </Field>
+            <Field label="Custom description" htmlFor="fc-description" hint="Leave empty to use the category description.">
+              <input
+                id="fc-description"
+                type="text"
+                className={inputClassName}
+                value={form.description}
+                disabled={saving}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Short line shown under the title"
+              />
+            </Field>
+          </div>
+
+          <Field label="Image" hint="Leave empty to use the category's own image. Recommended 800×450px.">
+            <ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} placeholder="Drop a category image here or click to browse" />
+          </Field>
+        </div>
+      </Modal>
+    </Card>
   )
 }

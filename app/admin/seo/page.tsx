@@ -1,561 +1,409 @@
 "use client"
 
 import { useState } from 'react'
-import { Save, Globe, Search, FileText, Image, Link, TrendingUp, AlertCircle, CheckCircle, ExternalLink } from 'lucide-react'
+import { ExternalLink, FileCode, Globe, Info, Save, Share2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Button, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName, useToast } from '@/components/admin/ui'
 
-const seoData = {
-  general: {
-    siteTitle: 'Casalogy Tunisia - Premium Medical Wear for Healthcare Professionals',
-    metaDescription: 'Shop high-quality medical scrubs, lab coats, and healthcare apparel in Tunisia. Student discounts available. Fast delivery across Tunis, Sfax, Sousse.',
-    keywords: 'medical scrubs tunisia, lab coats tunisia, healthcare clothing, medical wear, scrubs tunis, medical uniforms, student discount medical wear',
-    canonicalUrl: 'https://casalogy.tn',
-    robotsTxt: 'User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: https://casalogy.tn/sitemap.xml'
-  },
-  social: {
-    ogTitle: 'Casalogy Tunisia - Premium Medical Wear',
-    ogDescription: 'Quality medical scrubs and healthcare apparel for professionals and students in Tunisia',
-    ogImage: '/og-image.jpg',
-    twitterCard: 'summary_large_image',
-    twitterSite: '@CasalogyTunisia',
-    facebookAppId: ''
-  },
-  analytics: {
-    googleAnalyticsId: '',
-    googleTagManagerId: '',
-    facebookPixelId: '',
-    hotjarId: ''
-  },
-  schema: {
-    organizationName: 'Casalogy Tunisia',
-    organizationType: 'OnlineStore',
-    address: {
-      streetAddress: '123 Medical Street',
-      city: 'Tunis',
-      postalCode: '1000',
-      country: 'Tunisia'
-    },
-    contactInfo: {
-      telephone: '+216-XX-XXX-XXX',
-      email: 'contact@casalogy.tn'
-    }
-  }
+/* ---------------------------------------------------------------------------
+ * NOTE: This section has no backend yet (no Prisma model, no API route).
+ * Everything below is local preview state so the intended UX can be reviewed.
+ * ------------------------------------------------------------------------- */
+
+type TabId = 'general' | 'social' | 'sitemap'
+
+interface GeneralSeo {
+  siteTitle: string
+  titleSuffix: string
+  metaDescription: string
+  keywords: string
+  canonicalUrl: string
+  indexSite: boolean
 }
 
-const seoPages = [
-  {
-    page: 'Homepage',
-    url: '/',
-    title: 'Casalogy Tunisia - Premium Medical Wear',
-    metaDescription: 'Shop high-quality medical scrubs, lab coats...',
-    status: 'optimized',
-    issues: 0
-  },
-  {
-    page: 'Products',
-    url: '/products',
-    title: 'Medical Scrubs & Healthcare Apparel | Casalogy',
-    metaDescription: 'Browse our collection of medical scrubs...',
-    status: 'good',
-    issues: 1
-  },
-  {
-    page: 'Categories',
-    url: '/categories',
-    title: 'Medical Wear Categories',
-    metaDescription: 'Explore different categories of medical...',
-    status: 'needs-work',
-    issues: 3
-  },
-  {
-    page: 'About Us',
-    url: '/about',
-    title: 'About Casalogy Tunisia',
-    metaDescription: 'Learn about our mission to provide...',
-    status: 'good',
-    issues: 1
-  }
+interface SocialSeo {
+  ogTitle: string
+  ogDescription: string
+  ogImage: string
+  twitterCard: 'summary' | 'summary_large_image'
+  twitterSite: string
+  facebookAppId: string
+}
+
+interface SitemapSeo {
+  sitemapEnabled: boolean
+  includeProducts: boolean
+  includeCategories: boolean
+  includeContentPages: boolean
+  changeFrequency: 'daily' | 'weekly' | 'monthly'
+  robotsTxt: string
+}
+
+const SITE_URL = 'https://casalogy.tn'
+
+const INITIAL_GENERAL: GeneralSeo = {
+  siteTitle: 'Casalogy Tunisia - Premium Medical Wear for Healthcare Professionals',
+  titleSuffix: ' | Casalogy',
+  metaDescription:
+    'Shop high-quality medical scrubs, lab coats, and healthcare apparel in Tunisia. Student discounts available. Fast delivery across Tunis, Sfax, Sousse.',
+  keywords: 'medical scrubs tunisia, lab coats tunisia, healthcare clothing, medical wear, scrubs tunis, medical uniforms',
+  canonicalUrl: SITE_URL,
+  indexSite: true,
+}
+
+const INITIAL_SOCIAL: SocialSeo = {
+  ogTitle: 'Casalogy Tunisia - Premium Medical Wear',
+  ogDescription: 'Quality medical scrubs and healthcare apparel for professionals and students in Tunisia',
+  ogImage: '/og-image.jpg',
+  twitterCard: 'summary_large_image',
+  twitterSite: '@CasalogyTunisia',
+  facebookAppId: '',
+}
+
+const INITIAL_SITEMAP: SitemapSeo = {
+  sitemapEnabled: true,
+  includeProducts: true,
+  includeCategories: true,
+  includeContentPages: true,
+  changeFrequency: 'weekly',
+  robotsTxt: `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml`,
+}
+
+const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'general', label: 'General', icon: Globe },
+  { id: 'social', label: 'Social', icon: Share2 },
+  { id: 'sitemap', label: 'Sitemap & robots', icon: FileCode },
 ]
 
-export default function SEOSettingsPage() {
-  const [activeTab, setActiveTab] = useState('general')
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+const TITLE_MAX = 60
+const DESCRIPTION_MAX = 160
 
-  const tabs = [
-    { id: 'general', name: 'General SEO', icon: Globe },
-    { id: 'social', name: 'Social Media', icon: Link },
-    { id: 'analytics', name: 'Analytics', icon: TrendingUp },
-    { id: 'schema', name: 'Schema Markup', icon: FileText },
-    { id: 'pages', name: 'Page Optimization', icon: Search }
-  ]
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'optimized':
-        return 'bg-green-100 text-green-800'
-      case 'good':
-        return 'bg-blue-100 text-blue-800'
-      case 'needs-work':
-        return 'bg-yellow-100 text-yellow-800'
-      default:
-        return 'bg-gray-100 text-gray-800'
-    }
-  }
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'optimized':
-        return <CheckCircle className="w-4 h-4" />
-      case 'good':
-        return <CheckCircle className="w-4 h-4" />
-      case 'needs-work':
-        return <AlertCircle className="w-4 h-4" />
-      default:
-        return <AlertCircle className="w-4 h-4" />
-    }
-  }
-
+function PreviewNotice() {
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">SEO Settings</h1>
-            <p className="text-gray-800">Optimize your store for search engines and social media</p>
-          </div>
-          <div className="flex gap-3">
-            <button className="flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors">
-              <ExternalLink className="w-4 h-4 mr-2" />
-              SEO Analyzer
-            </button>
-            <button className={`flex items-center px-4 py-2 rounded-lg transition-colors ${
-              hasUnsavedChanges 
-                ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-            }`}>
-              <Save className="w-4 h-4 mr-2" />
-              Save Changes
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* SEO Score Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-800">SEO Score</p>
-              <p className="text-2xl font-bold text-green-600">85/100</p>
-              <p className="text-xs text-green-600">Good</p>
-            </div>
-            <Search className="w-8 h-8 text-green-600" />
-          </div>
-        </div>
-        
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-800">Pages Indexed</p>
-              <p className="text-2xl font-bold text-gray-800">47</p>
-              <p className="text-xs text-gray-800">of 52 pages</p>
-            </div>
-            <Globe className="w-8 h-8 text-blue-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-800">Keywords Ranking</p>
-              <p className="text-2xl font-bold text-gray-800">23</p>
-              <p className="text-xs text-gray-800">in top 10</p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-purple-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-800">Issues Found</p>
-              <p className="text-2xl font-bold text-yellow-600">5</p>
-              <p className="text-xs text-yellow-600">need attention</p>
-            </div>
-            <AlertCircle className="w-8 h-8 text-yellow-600" />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex gap-8">
-        {/* Sidebar */}
-        <div className="w-64 bg-white rounded-lg shadow-sm border p-4">
-          <h3 className="font-semibold text-gray-800 mb-4">SEO Settings</h3>
-          <div className="space-y-2">
-            {tabs.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center px-3 py-2 rounded-lg text-left transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                      : 'text-gray-800 hover:bg-gray-100'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 mr-3" />
-                  {tab.name}
-                  {hasUnsavedChanges && activeTab === tab.id && (
-                    <div className="w-2 h-2 bg-orange-500 rounded-full ml-auto"></div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1 bg-white rounded-lg shadow-sm border">
-          {activeTab === 'general' && (
-            <div className="p-6">
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">General SEO Settings</h2>
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Site Title *</label>
-                  <input
-                    type="text"
-                    defaultValue={seoData.general.siteTitle}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter site title"
-                  />
-                  <p className="text-sm text-gray-700 mt-1">Recommended: 50-60 characters</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Meta Description *</label>
-                  <textarea
-                    rows={3}
-                    defaultValue={seoData.general.metaDescription}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter meta description"
-                  />
-                  <p className="text-sm text-gray-700 mt-1">Recommended: 150-160 characters</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Keywords</label>
-                  <textarea
-                    rows={2}
-                    defaultValue={seoData.general.keywords}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter keywords separated by commas"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Canonical URL</label>
-                  <input
-                    type="url"
-                    defaultValue={seoData.general.canonicalUrl}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="https://casalogy.tn"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Robots.txt</label>
-                  <textarea
-                    rows={5}
-                    defaultValue={seoData.general.robotsTxt}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"
-                    placeholder="Enter robots.txt content"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'social' && (
-            <div className="p-6">
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">Social Media SEO</h2>
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-4">Open Graph (Facebook)</h3>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">OG Title</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.social.ogTitle}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">OG Description</label>
-                      <textarea
-                        rows={2}
-                        defaultValue={seoData.social.ogDescription}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">OG Image URL</label>
-                      <input
-                        type="url"
-                        defaultValue={seoData.social.ogImage}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                      <p className="text-sm text-gray-700 mt-1">Recommended: 1200x630 pixels</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-4">Twitter Cards</h3>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Twitter Card Type</label>
-                      <select
-                        defaultValue={seoData.social.twitterCard}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="summary">Summary</option>
-                        <option value="summary_large_image">Summary with Large Image</option>
-                        <option value="app">App</option>
-                        <option value="player">Player</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Twitter Site</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.social.twitterSite}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="@CasalogyTunisia"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'analytics' && (
-            <div className="p-6">
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">Analytics & Tracking</h2>
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Google Analytics ID</label>
-                  <input
-                    type="text"
-                    defaultValue={seoData.analytics.googleAnalyticsId}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="G-XXXXXXXXXX"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Google Tag Manager ID</label>
-                  <input
-                    type="text"
-                    defaultValue={seoData.analytics.googleTagManagerId}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="GTM-XXXXXXX"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Facebook Pixel ID</label>
-                  <input
-                    type="text"
-                    defaultValue={seoData.analytics.facebookPixelId}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="XXXXXXXXXXXXXXX"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Hotjar Site ID</label>
-                  <input
-                    type="text"
-                    defaultValue={seoData.analytics.hotjarId}
-                    onChange={() => setHasUnsavedChanges(true)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="XXXXXXX"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'schema' && (
-            <div className="p-6">
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">Schema Markup</h2>
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-4">Organization Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Organization Name</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.schema.organizationName}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Organization Type</label>
-                      <select
-                        defaultValue={seoData.schema.organizationType}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="OnlineStore">Online Store</option>
-                        <option value="Organization">Organization</option>
-                        <option value="Corporation">Corporation</option>
-                        <option value="LocalBusiness">Local Business</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-4">Address Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Street Address</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.schema.address.streetAddress}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">City</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.schema.address.city}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Postal Code</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.schema.address.postalCode}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Country</label>
-                      <input
-                        type="text"
-                        defaultValue={seoData.schema.address.country}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-4">Contact Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Phone Number</label>
-                      <input
-                        type="tel"
-                        defaultValue={seoData.schema.contactInfo.telephone}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-800 mb-2">Email</label>
-                      <input
-                        type="email"
-                        defaultValue={seoData.schema.contactInfo.email}
-                        onChange={() => setHasUnsavedChanges(true)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'pages' && (
-            <div className="p-6">
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">Page Optimization</h2>
-              <div className="space-y-4">
-                {seoPages.map((page, index) => (
-                  <div key={index} className="border border-gray-200 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center">
-                        <h3 className="font-medium text-gray-800 mr-3">{page.page}</h3>
-                        <span className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(page.status)}`}>
-                          {getStatusIcon(page.status)}
-                          <span className="ml-1 capitalize">{page.status.replace('-', ' ')}</span>
-                        </span>
-                      </div>
-                      <div className="flex items-center text-sm text-gray-700">
-                        {page.issues > 0 && (
-                          <span className="flex items-center text-yellow-600">
-                            <AlertCircle className="w-4 h-4 mr-1" />
-                            {page.issues} issues
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2 text-sm">
-                      <div>
-                        <span className="text-gray-700 font-medium">URL:</span>
-                        <span className="text-blue-600 ml-2">{page.url}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-700 font-medium">Title:</span>
-                        <span className="text-gray-800 ml-2">{page.title}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-700 font-medium">Meta Description:</span>
-                        <span className="text-gray-800 ml-2">{page.metaDescription}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-2 mt-4">
-                      <button className="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                        Edit SEO
-                      </button>
-                      <button className="text-gray-700 hover:text-gray-800 text-sm font-medium">
-                        Analyze
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+    <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900" role="status">
+      <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
+      <div className="text-sm">
+        <p className="font-semibold">Preview only — not connected to the database</p>
+        <p className="mt-0.5 text-amber-800">
+          SEO settings have no backend yet. The storefront still uses its built-in metadata. You can explore the form, but
+          nothing you change here is saved and it will reset when you reload the page.
+        </p>
       </div>
     </div>
+  )
+}
+
+function CharCount({ value, max }: { value: string; max: number }) {
+  const over = value.length > max
+  return (
+    <span className={cn('text-xs tabular-nums', over ? 'font-medium text-red-600' : 'text-slate-500')}>
+      {value.length}/{max}
+    </span>
+  )
+}
+
+function Toggle({
+  id,
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  id: string
+  label: string
+  description?: string
+  checked: boolean
+  onChange: (next: boolean) => void
+}) {
+  return (
+    <label htmlFor={id} className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+      <span>
+        <span className="block text-sm font-medium text-slate-900">{label}</span>
+        {description && <span className="mt-0.5 block text-xs text-slate-500">{description}</span>}
+      </span>
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+      />
+    </label>
+  )
+}
+
+export default function SEOSettingsPage() {
+  const toast = useToast()
+  const [activeTab, setActiveTab] = useState<TabId>('general')
+  const [dirty, setDirty] = useState(false)
+
+  const [general, setGeneral] = useState<GeneralSeo>(INITIAL_GENERAL)
+  const [social, setSocial] = useState<SocialSeo>(INITIAL_SOCIAL)
+  const [sitemap, setSitemap] = useState<SitemapSeo>(INITIAL_SITEMAP)
+
+  const updateGeneral = <K extends keyof GeneralSeo>(key: K, value: GeneralSeo[K]) => {
+    setGeneral((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+  const updateSocial = <K extends keyof SocialSeo>(key: K, value: SocialSeo[K]) => {
+    setSocial((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+  const updateSitemap = <K extends keyof SitemapSeo>(key: K, value: SitemapSeo[K]) => {
+    setSitemap((s) => ({ ...s, [key]: value }))
+    setDirty(true)
+  }
+
+  const handleSave = () => {
+    // No backend: be honest instead of faking success.
+    toast.warning('Not connected yet', 'This section is not saved to the database yet.')
+  }
+
+  const handleReset = () => {
+    setGeneral(INITIAL_GENERAL)
+    setSocial(INITIAL_SOCIAL)
+    setSitemap(INITIAL_SITEMAP)
+    setDirty(false)
+  }
+
+  const previewTitle = general.siteTitle || 'Page title'
+  const previewDescription = general.metaDescription || 'Meta description preview will appear here.'
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="SEO"
+        description="Search engine and social sharing metadata for the storefront."
+        actions={
+          <>
+            <Button variant="secondary" disabled={!dirty} onClick={handleReset}>
+              Discard changes
+            </Button>
+            <Button icon={Save} onClick={handleSave}>
+              Save changes
+            </Button>
+          </>
+        }
+      />
+
+      <PreviewNotice />
+
+      {/* Tabs */}
+      <div className="mb-6 overflow-x-auto border-b border-slate-200">
+        <nav className="-mb-px flex gap-6" aria-label="SEO sections">
+          {TABS.map((tab) => {
+            const Icon = tab.icon
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors',
+                  active ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+
+      {activeTab === 'general' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Default metadata" description="Used on pages that do not define their own title or description." />
+            <div className="space-y-4">
+              <Field label="Site title" htmlFor="seo-title" required hint="Recommended: 50–60 characters.">
+                <input
+                  id="seo-title"
+                  type="text"
+                  value={general.siteTitle}
+                  onChange={(e) => updateGeneral('siteTitle', e.target.value)}
+                  className={inputClassName}
+                />
+                <div className="mt-1 flex justify-end">
+                  <CharCount value={general.siteTitle} max={TITLE_MAX} />
+                </div>
+              </Field>
+              <Field label="Title suffix" htmlFor="seo-suffix" hint="Appended to product and category page titles.">
+                <input
+                  id="seo-suffix"
+                  type="text"
+                  value={general.titleSuffix}
+                  onChange={(e) => updateGeneral('titleSuffix', e.target.value)}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="Meta description" htmlFor="seo-desc" hint="Recommended: 150–160 characters.">
+                <textarea
+                  id="seo-desc"
+                  rows={3}
+                  value={general.metaDescription}
+                  onChange={(e) => updateGeneral('metaDescription', e.target.value)}
+                  className={`${inputClassName} resize-y`}
+                />
+                <div className="mt-1 flex justify-end">
+                  <CharCount value={general.metaDescription} max={DESCRIPTION_MAX} />
+                </div>
+              </Field>
+              <Field label="Keywords" htmlFor="seo-keywords" hint="Comma-separated. Most search engines ignore this, but some directories use it.">
+                <input
+                  id="seo-keywords"
+                  type="text"
+                  value={general.keywords}
+                  onChange={(e) => updateGeneral('keywords', e.target.value)}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="Canonical URL" htmlFor="seo-canonical" hint="Base URL used for canonical links and the sitemap.">
+                <input
+                  id="seo-canonical"
+                  type="url"
+                  value={general.canonicalUrl}
+                  onChange={(e) => updateGeneral('canonicalUrl', e.target.value)}
+                  placeholder="https://"
+                  className={inputClassName}
+                />
+              </Field>
+              <Toggle
+                id="seo-index"
+                label="Allow search engines to index the site"
+                description="When off, every page gets a noindex tag. Useful while the store is not public yet."
+                checked={general.indexSite}
+                onChange={(v) => updateGeneral('indexSite', v)}
+              />
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Search preview" description="How the homepage may appear in Google results." />
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="truncate text-xs text-emerald-700">{general.canonicalUrl || SITE_URL}</p>
+              <p className="mt-1 line-clamp-2 text-base font-medium text-blue-700">{previewTitle}</p>
+              <p className="mt-1 line-clamp-3 text-sm text-slate-600">{previewDescription}</p>
+            </div>
+            <p className="mt-3 text-xs text-slate-500">Titles longer than {TITLE_MAX} and descriptions longer than {DESCRIPTION_MAX} characters are usually truncated.</p>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'social' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Open Graph & Twitter" description="Controls how links look when shared on Facebook, WhatsApp, X and others." />
+            <div className="space-y-4">
+              <Field label="Share title" htmlFor="og-title">
+                <input id="og-title" type="text" value={social.ogTitle} onChange={(e) => updateSocial('ogTitle', e.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="Share description" htmlFor="og-desc">
+                <textarea
+                  id="og-desc"
+                  rows={3}
+                  value={social.ogDescription}
+                  onChange={(e) => updateSocial('ogDescription', e.target.value)}
+                  className={`${inputClassName} resize-y`}
+                />
+              </Field>
+              <Field label="Share image URL" htmlFor="og-image" hint="Recommended size 1200×630 px.">
+                <input id="og-image" type="text" value={social.ogImage} onChange={(e) => updateSocial('ogImage', e.target.value)} className={inputClassName} />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Twitter card type" htmlFor="tw-card">
+                  <select
+                    id="tw-card"
+                    value={social.twitterCard}
+                    onChange={(e) => updateSocial('twitterCard', e.target.value as SocialSeo['twitterCard'])}
+                    className={inputClassName}
+                  >
+                    <option value="summary_large_image">Summary with large image</option>
+                    <option value="summary">Summary</option>
+                  </select>
+                </Field>
+                <Field label="Twitter / X handle" htmlFor="tw-site">
+                  <input id="tw-site" type="text" value={social.twitterSite} onChange={(e) => updateSocial('twitterSite', e.target.value)} placeholder="@yourstore" className={inputClassName} />
+                </Field>
+              </div>
+              <Field label="Facebook App ID" htmlFor="fb-app" hint="Optional. Needed for Facebook Insights on shared links.">
+                <input id="fb-app" type="text" value={social.facebookAppId} onChange={(e) => updateSocial('facebookAppId', e.target.value)} className={inputClassName} />
+              </Field>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Share preview" />
+            <div className="overflow-hidden rounded-lg border border-slate-200">
+              <div className="flex aspect-[1.91/1] items-center justify-center bg-slate-100 text-xs text-slate-400">
+                {social.ogImage ? social.ogImage : 'No image'}
+              </div>
+              <div className="bg-slate-50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">{(general.canonicalUrl || SITE_URL).replace(/^https?:\/\//, '')}</p>
+                <p className="mt-0.5 line-clamp-1 text-sm font-semibold text-slate-900">{social.ogTitle || 'Share title'}</p>
+                <p className="line-clamp-2 text-xs text-slate-600">{social.ogDescription || 'Share description'}</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'sitemap' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title="Sitemap"
+              description="Which URLs are listed for search engines."
+              actions={
+                <a
+                  href={`${general.canonicalUrl || SITE_URL}/sitemap.xml`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+                >
+                  Open sitemap.xml
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              }
+            />
+            <div className="space-y-3">
+              <Toggle id="sm-enabled" label="Generate sitemap.xml" checked={sitemap.sitemapEnabled} onChange={(v) => updateSitemap('sitemapEnabled', v)} />
+              <Toggle id="sm-products" label="Include product pages" checked={sitemap.includeProducts} onChange={(v) => updateSitemap('includeProducts', v)} />
+              <Toggle id="sm-categories" label="Include category pages" checked={sitemap.includeCategories} onChange={(v) => updateSitemap('includeCategories', v)} />
+              <Toggle id="sm-content" label="Include content pages" checked={sitemap.includeContentPages} onChange={(v) => updateSitemap('includeContentPages', v)} />
+              <Field label="Change frequency" htmlFor="sm-freq" hint="Hint for crawlers about how often pages change.">
+                <select
+                  id="sm-freq"
+                  value={sitemap.changeFrequency}
+                  onChange={(e) => updateSitemap('changeFrequency', e.target.value as SitemapSeo['changeFrequency'])}
+                  className={inputClassName}
+                >
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </Field>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="robots.txt" description="Tells crawlers which paths they may visit." />
+            <Field label="robots.txt content" htmlFor="robots">
+              <textarea
+                id="robots"
+                rows={10}
+                spellCheck={false}
+                value={sitemap.robotsTxt}
+                onChange={(e) => updateSitemap('robotsTxt', e.target.value)}
+                className={`${inputClassName} resize-y font-mono text-xs leading-relaxed`}
+              />
+            </Field>
+            <p className="mt-2 text-xs text-slate-500">Keep /admin/ and /api/ disallowed so private pages are never indexed.</p>
+          </Card>
+        </div>
+      )}
+    </PageContainer>
   )
 }

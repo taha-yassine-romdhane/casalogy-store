@@ -1,14 +1,37 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Check, X, Eye, Calendar, GraduationCap, Mail, User } from "lucide-react"
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, X, Eye, GraduationCap, Mail, ClipboardCheck, Clock, RefreshCw, ImageOff, Search } from 'lucide-react'
+import {
+  PageContainer,
+  PageHeader,
+  Card,
+  StatCard,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  Badge,
+  Button,
+  inputClassName,
+  TableWrapper,
+  tableClassName,
+  thClassName,
+  tdClassName,
+  Modal,
+  useToast,
+  useConfirm,
+} from '@/components/admin/ui'
+
+/* ---------------------------------------------------------------------------
+ * Types (mirrors app/api/admin/student-verification/route.ts)
+ * ------------------------------------------------------------------------- */
 
 interface PendingStudent {
   id: string
   firstName: string
   lastName: string
-  email: string
-  faculty: string
+  email: string | null
+  faculty: string | null
   studentIdFront: string | null
   studentIdBack: string | null
   createdAt: string
@@ -18,264 +41,503 @@ interface VerifiedStudent {
   id: string
   firstName: string
   lastName: string
-  email: string
-  faculty: string
-  studentVerifiedAt: string
+  email: string | null
+  faculty: string | null
+  studentVerifiedAt: string | null
 }
 
-export default function StudentVerificationPage() {
-  const [pendingStudents, setPendingStudents] = useState<PendingStudent[]>([])
-  const [verifiedStudents, setVerifiedStudents] = useState<VerifiedStudent[]>([])
-  const [loading, setLoading] = useState(true)
-  const [processing, setProcessing] = useState<string | null>(null)
-  const [selectedImages, setSelectedImages] = useState<{studentId: string, front?: string, back?: string} | null>(null)
+type Tab = 'pending' | 'verified'
 
+/* ---------------------------------------------------------------------------
+ * Helpers
+ * ------------------------------------------------------------------------- */
+
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const formatDateTime = (value: string | null | undefined) => {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} ${d.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`
+}
+
+const fullName = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`.trim()
+
+const matchesSearch = (s: { firstName: string; lastName: string; email: string | null; faculty: string | null }, search: string) =>
+  !search || `${s.firstName} ${s.lastName} ${s.email ?? ''} ${s.faculty ?? ''}`.toLowerCase().includes(search)
+const initials = (s: { firstName: string; lastName: string }) =>
+  `${s.firstName?.[0] ?? ''}${s.lastName?.[0] ?? ''}`.toUpperCase() || '?'
+
+function useDebouncedValue<T>(value: T, delay = 300) {
+  const [debounced, setDebounced] = useState(value)
   useEffect(() => {
-    fetchStudentVerifications()
-  }, [])
+    const t = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(t)
+  }, [value, delay])
+  return debounced
+}
 
-  const fetchStudentVerifications = async () => {
-    try {
-      const response = await fetch('/api/admin/student-verification')
-      const data = await response.json()
-      
-      if (data.success) {
-        setPendingStudents(data.pending)
-        setVerifiedStudents(data.verified)
-      }
-    } catch (error) {
-      console.error('Error fetching student verifications:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+function Avatar({ student }: { student: { firstName: string; lastName: string } }) {
+  return (
+    <div aria-hidden className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
+      {initials(student)}
+    </div>
+  )
+}
 
-  const handleVerification = async (studentId: string, action: 'approve' | 'reject') => {
-    setProcessing(studentId)
-    
-    try {
-      const response = await fetch('/api/admin/student-verification', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ studentId, action }),
-      })
-
-      const data = await response.json()
-      
-      if (data.success) {
-        // Refresh the data
-        await fetchStudentVerifications()
-        alert(data.message)
-      } else {
-        alert(data.error || 'Failed to process verification')
-      }
-    } catch (error) {
-      console.error('Error processing verification:', error)
-      alert('Network error occurred')
-    } finally {
-      setProcessing(null)
-    }
-  }
-
-  if (loading) {
+function IdThumbnail({ src, label, onClick }: { src: string | null; label: string; onClick?: () => void }) {
+  if (!src) {
     return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-        </div>
+      <div className="flex h-20 w-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400">
+        <ImageOff className="h-4 w-4" />
+        <span className="text-[11px]">{label} missing</span>
       </div>
     )
   }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`View student ID ${label.toLowerCase()}`}
+      className="group relative h-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Student ID ${label.toLowerCase()}`} className="h-full w-full object-cover" />
+      <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white opacity-0 transition group-hover:bg-slate-900/50 group-hover:opacity-100">
+        <Eye className="h-5 w-5" />
+      </span>
+      <span className="absolute bottom-1 left-1 rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] font-medium text-white">{label}</span>
+    </button>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * Page
+ * ------------------------------------------------------------------------- */
+
+export default function StudentVerificationPage() {
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [pending, setPending] = useState<PendingStudent[]>([])
+  const [verified, setVerified] = useState<VerifiedStudent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [tab, setTab] = useState<Tab>('pending')
+  const [searchInput, setSearchInput] = useState('')
+  const search = useDebouncedValue(searchInput.trim().toLowerCase(), 300)
+
+  const [processingId, setProcessingId] = useState<string | null>(null)
+  const [preview, setPreview] = useState<PendingStudent | null>(null)
+
+  const fetchData = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
+    if (mode === 'initial') setLoading(true)
+    else setRefreshing(true)
+    try {
+      const res = await fetch('/api/admin/student-verification', { cache: 'no-store' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(data.error || `Request failed (${res.status})`)
+      setPending(Array.isArray(data.pending) ? data.pending : [])
+      setVerified(Array.isArray(data.verified) ? data.verified : [])
+      setLoadError(null)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load student verifications'
+      if (mode === 'initial') setLoadError(message)
+      else toast.error('Could not refresh', message)
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    fetchData('initial')
+  }, [fetchData])
+
+  /* ----- derived ----- */
+
+  const filteredPending = useMemo(() => pending.filter((s) => matchesSearch(s, search)), [pending, search])
+  const filteredVerified = useMemo(() => verified.filter((s) => matchesSearch(s, search)), [verified, search])
+
+  const verifiedThisMonth = useMemo(() => {
+    const now = new Date()
+    return verified.filter((s) => {
+      if (!s.studentVerifiedAt) return false
+      const d = new Date(s.studentVerifiedAt)
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
+    }).length
+  }, [verified])
+
+  /* ----- actions ----- */
+
+  const postAction = async (studentId: string, action: 'approve' | 'reject') => {
+    setProcessingId(studentId)
+    try {
+      const res = await fetch('/api/admin/student-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId, action }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(data.error || `Request failed (${res.status})`)
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
+  const approve = async (s: PendingStudent) => {
+    const ok = await confirm({
+      title: `Approve ${fullName(s)} as a student?`,
+      description: 'The customer will immediately receive the student discount on future orders.',
+      confirmLabel: 'Approve',
+      tone: 'default',
+      onConfirm: () => postAction(s.id, 'approve'),
+    }).catch((err: unknown) => {
+      toast.error('Could not approve verification', err instanceof Error ? err.message : undefined)
+      return false
+    })
+    if (!ok) return
+    toast.success('Student verified', fullName(s))
+    if (preview?.id === s.id) setPreview(null)
+    await fetchData()
+  }
+
+  const reject = async (s: PendingStudent) => {
+    const ok = await confirm({
+      title: `Reject ${fullName(s)}'s application?`,
+      description:
+        'The uploaded ID documents and faculty will be removed and the account will revert to a regular (non-student) customer. The customer can re-apply by uploading new documents.',
+      confirmLabel: 'Reject application',
+      tone: 'danger',
+      onConfirm: () => postAction(s.id, 'reject'),
+    }).catch((err: unknown) => {
+      toast.error('Could not reject verification', err instanceof Error ? err.message : undefined)
+      return false
+    })
+    if (!ok) return
+    toast.success('Application rejected', fullName(s))
+    if (preview?.id === s.id) setPreview(null)
+    await fetchData()
+  }
+
+  /* ----- render ----- */
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <PageHeader title="Student verification" description="Review and approve student discount applications" />
+        <LoadingState label="Loading applications…" />
+      </PageContainer>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <PageContainer>
+        <PageHeader title="Student verification" description="Review and approve student discount applications" />
+        <ErrorState title="Could not load applications" message={loadError} onRetry={() => fetchData('initial')} />
+      </PageContainer>
+    )
+  }
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: 'pending', label: 'Pending', count: pending.length },
+    { key: 'verified', label: 'Verified', count: verified.length },
+  ]
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Student Verification</h1>
-        <p className="text-gray-600">Review and approve student discount applications</p>
+    <PageContainer>
+      <PageHeader
+        title="Student verification"
+        description="Review and approve student discount applications"
+        actions={
+          <Button variant="secondary" icon={RefreshCw} loading={refreshing} onClick={() => fetchData()}>
+            Refresh
+          </Button>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Pending review"
+          value={pending.length}
+          icon={Clock}
+          color="amber"
+          hint={pending.length ? 'Waiting for your decision' : 'Queue is clear'}
+          onClick={() => setTab('pending')}
+        />
+        <StatCard
+          label="Verified students"
+          value={verified.length}
+          icon={ClipboardCheck}
+          color="emerald"
+          hint="Most recent 10 shown"
+          onClick={() => setTab('verified')}
+        />
+        <StatCard label="Verified this month" value={verifiedThisMonth} icon={GraduationCap} color="violet" hint="Of the recent approvals" />
       </div>
 
-      {/* Pending Verifications */}
-      <div className="bg-white rounded-lg shadow-sm border mb-6">
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5" />
-            Pending Verifications ({pendingStudents.length})
-          </h2>
-        </div>
-        
-        {pendingStudents.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500">No pending student verifications</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200">
-            {pendingStudents.map((student) => (
-              <div key={student.id} className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <User className="w-5 h-5 text-gray-400" />
-                      <h3 className="text-lg font-medium text-gray-900">
-                        {student.firstName} {student.lastName}
-                      </h3>
-                    </div>
-                    
-                    <div className="space-y-1 text-sm text-gray-600 ml-8">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4" />
-                        {student.email}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <GraduationCap className="w-4 h-4" />
-                        {student.faculty}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
-                        Applied {new Date(student.createdAt).toLocaleDateString()}
-                      </div>
-                    </div>
-
-                    {/* ID Images */}
-                    <div className="flex gap-4 mt-4 ml-8">
-                      {student.studentIdFront && (
-                        <button
-                          onClick={() => setSelectedImages({
-                            studentId: student.id,
-                            front: student.studentIdFront!,
-                            back: student.studentIdBack || undefined
-                          })}
-                          className="flex items-center gap-2 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors"
-                        >
-                          <Eye className="w-4 h-4" />
-                          View ID Front
-                        </button>
-                      )}
-                      {student.studentIdBack && (
-                        <button
-                          onClick={() => setSelectedImages({
-                            studentId: student.id,
-                            front: student.studentIdFront || undefined,
-                            back: student.studentIdBack!
-                          })}
-                          className="flex items-center gap-2 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors"
-                        >
-                          <Eye className="w-4 h-4" />
-                          View ID Back
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleVerification(student.id, 'approve')}
-                      disabled={processing === student.id}
-                      className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <Check className="w-4 h-4" />
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => handleVerification(student.id, 'reject')}
-                      disabled={processing === student.id}
-                      className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Recently Verified Students */}
-      <div className="bg-white rounded-lg shadow-sm border">
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Recently Verified Students</h2>
-        </div>
-        
-        {verifiedStudents.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500">No verified students yet</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200">
-            {verifiedStudents.map((student) => (
-              <div key={student.id} className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-900">
-                      {student.firstName} {student.lastName}
-                    </h3>
-                    <p className="text-sm text-gray-600">{student.email}</p>
-                    <p className="text-sm text-gray-600">{student.faculty}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      Verified
-                    </span>
-                    <p className="text-xs text-gray-500 mt-1">
-                      {new Date(student.studentVerifiedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Image Modal */}
-      {selectedImages && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-4xl max-h-[90vh] overflow-auto shadow-2xl">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="text-xl font-bold text-gray-900">Student ID Documents</h3>
-                <button
-                  onClick={() => setSelectedImages(null)}
-                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+      {/* Toolbar: tabs + search */}
+      <Card className="mb-4" padded={false}>
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div role="tablist" aria-label="Verification status" className="inline-flex rounded-lg bg-slate-100 p-1">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                onClick={() => setTab(t.key)}
+                className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  tab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-xs ${
+                    tab === t.key && t.key === 'pending' && t.count > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+                  }`}
                 >
-                  <X className="w-6 h-6 text-gray-600" />
-                </button>
-              </div>
-              
-              <div className="grid md:grid-cols-2 gap-6">
-                {selectedImages.front && (
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-semibold text-gray-800 uppercase tracking-wide">Front Side</h4>
-                    <div className="bg-gray-50 rounded-lg p-2">
-                      <img 
-                        src={selectedImages.front} 
-                        alt="Student ID Front"
-                        className="w-full h-auto rounded-lg shadow-md hover:shadow-lg transition-shadow"
-                      />
-                    </div>
-                  </div>
-                )}
-                {selectedImages.back && (
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-semibold text-gray-800 uppercase tracking-wide">Back Side</h4>
-                    <div className="bg-gray-50 rounded-lg p-2">
-                      <img 
-                        src={selectedImages.back} 
-                        alt="Student ID Back"
-                        className="w-full h-auto rounded-lg shadow-md hover:shadow-lg transition-shadow"
-                      />
-                    </div>
-                  </div>
-                )}
+                  {t.count}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 sm:w-80">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="sv-search"
+                type="search"
+                aria-label="Search students"
+                placeholder="Name, email or faculty…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className={`${inputClassName} pl-9`}
+              />
+            </div>
+            {searchInput && (
+              <Button variant="ghost" size="sm" icon={X} aria-label="Clear search" onClick={() => setSearchInput('')} />
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {/* Pending queue */}
+      {tab === 'pending' && (
+        <TableWrapper>
+          <table className={tableClassName}>
+            <thead>
+              <tr>
+                <th className={thClassName}>Student</th>
+                <th className={thClassName}>Faculty</th>
+                <th className={thClassName}>ID documents</th>
+                <th className={thClassName}>Applied</th>
+                <th className={`${thClassName} text-right`}>Decision</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {filteredPending.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-0">
+                    <EmptyState
+                      icon={search ? Search : ClipboardCheck}
+                      title={search ? 'No pending applications match your search' : 'No pending verifications'}
+                      description={
+                        search
+                          ? 'Try a different name, email or faculty.'
+                          : 'All student applications have been reviewed. New applications appear here as soon as a customer uploads their student ID.'
+                      }
+                      action={
+                        search ? (
+                          <Button variant="secondary" icon={X} onClick={() => setSearchInput('')}>
+                            Clear search
+                          </Button>
+                        ) : verified.length > 0 ? (
+                          <Button variant="secondary" onClick={() => setTab('verified')}>
+                            View verified students
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </td>
+                </tr>
+              ) : (
+                filteredPending.map((s) => {
+                  const busy = processingId === s.id
+                  const anyBusy = processingId !== null
+                  return (
+                    <tr key={s.id} className="transition-colors hover:bg-slate-50">
+                      <td className={tdClassName}>
+                        <div className="flex items-center gap-3">
+                          <Avatar student={s} />
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900">{fullName(s)}</p>
+                            <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                              <Mail className="h-3 w-3" />
+                              {s.email || '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={tdClassName}>{s.faculty || <span className="text-slate-400">Not provided</span>}</td>
+                      <td className={tdClassName}>
+                        <div className="flex items-center gap-2">
+                          <IdThumbnail src={s.studentIdFront} label="Front" onClick={() => setPreview(s)} />
+                          <IdThumbnail src={s.studentIdBack} label="Back" onClick={() => setPreview(s)} />
+                        </div>
+                      </td>
+                      <td className={`${tdClassName} whitespace-nowrap`}>
+                        <p>{formatDate(s.createdAt)}</p>
+                        <Badge tone="amber" className="mt-1">
+                          Pending
+                        </Badge>
+                      </td>
+                      <td className={`${tdClassName} whitespace-nowrap text-right`}>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button variant="ghost" size="sm" icon={Eye} aria-label={`Review documents for ${fullName(s)}`} title="Review documents" onClick={() => setPreview(s)} />
+                          <Button variant="secondary" size="sm" icon={X} disabled={anyBusy && !busy} loading={busy} onClick={() => reject(s)} className="text-red-600 hover:bg-red-50">
+                            Reject
+                          </Button>
+                          <Button variant="primary" size="sm" icon={Check} disabled={anyBusy && !busy} loading={busy} onClick={() => approve(s)}>
+                            Approve
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </TableWrapper>
+      )}
+
+      {/* Verified list */}
+      {tab === 'verified' && (
+        <TableWrapper>
+          <table className={tableClassName}>
+            <thead>
+              <tr>
+                <th className={thClassName}>Student</th>
+                <th className={thClassName}>Faculty</th>
+                <th className={thClassName}>Verified on</th>
+                <th className={`${thClassName} text-right`}>Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {filteredVerified.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="p-0">
+                    <EmptyState
+                      icon={GraduationCap}
+                      title={search ? 'No verified students match your search' : 'No verified students yet'}
+                      description={search ? 'Try a different name, email or faculty.' : 'Approved applications will be listed here.'}
+                      action={
+                        search ? (
+                          <Button variant="secondary" icon={X} onClick={() => setSearchInput('')}>
+                            Clear search
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </td>
+                </tr>
+              ) : (
+                filteredVerified.map((s) => (
+                  <tr key={s.id} className="transition-colors hover:bg-slate-50">
+                    <td className={tdClassName}>
+                      <div className="flex items-center gap-3">
+                        <Avatar student={s} />
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-900">{fullName(s)}</p>
+                          <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                            <Mail className="h-3 w-3" />
+                            {s.email || '—'}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={tdClassName}>{s.faculty || <span className="text-slate-400">Not provided</span>}</td>
+                    <td className={`${tdClassName} whitespace-nowrap`}>{formatDateTime(s.studentVerifiedAt)}</td>
+                    <td className={`${tdClassName} text-right`}>
+                      <Badge tone="green">
+                        <Check className="h-3 w-3" />
+                        Verified
+                      </Badge>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+          {verified.length >= 10 && (
+            <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
+              Showing the 10 most recently verified students. Use the Customers page to browse all student accounts.
+            </p>
+          )}
+        </TableWrapper>
+      )}
+
+      {/* Document preview / decision modal */}
+      <Modal
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        title="Student ID documents"
+        description={preview ? `${fullName(preview)} · ${preview.email || 'no email'}${preview.faculty ? ` · ${preview.faculty}` : ''}` : undefined}
+        size="xl"
+        locked={processingId !== null}
+        footer={
+          preview && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">Applied {formatDateTime(preview.createdAt)}</p>
+              <div className="flex gap-2">
+                <Button variant="secondary" icon={X} loading={processingId === preview.id} onClick={() => reject(preview)} className="text-red-600 hover:bg-red-50">
+                  Reject
+                </Button>
+                <Button variant="primary" icon={Check} loading={processingId === preview.id} onClick={() => approve(preview)}>
+                  Approve
+                </Button>
               </div>
             </div>
+          )
+        }
+      >
+        {preview && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {(['front', 'back'] as const).map((side) => {
+              const src = side === 'front' ? preview.studentIdFront : preview.studentIdBack
+              const label = side === 'front' ? 'Front side' : 'Back side'
+              return (
+                <div key={side} className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+                  {src ? (
+                    <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-slate-200 bg-slate-50" title="Open full size in a new tab">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={`Student ID ${label.toLowerCase()}`} className="h-auto w-full object-contain" />
+                    </a>
+                  ) : (
+                    <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400">
+                      <ImageOff className="h-6 w-6" />
+                      <p className="text-sm">Not uploaded</p>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </Modal>
+    </PageContainer>
   )
 }

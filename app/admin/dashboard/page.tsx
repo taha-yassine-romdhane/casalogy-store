@@ -1,8 +1,50 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { Package, Users, ShoppingCart, TrendingUp, Eye, Plus, GraduationCap } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import {
+  Package,
+  Users,
+  ShoppingCart,
+  TrendingUp,
+  GraduationCap,
+  Mail,
+  Clock,
+  Activity,
+  ArrowRight,
+  Plus,
+  ChevronRight,
+} from 'lucide-react'
+import {
+  PageContainer,
+  PageHeader,
+  StatCard,
+  Card,
+  CardHeader,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  Badge,
+  Button,
+} from '@/components/admin/ui'
+
+interface MonthTotals {
+  products: number
+  users: number
+  orders: number
+  revenue: number
+}
+
+interface ActivityItem {
+  id: string
+  kind: 'message' | 'order'
+  title: string
+  detail: string
+  time: string
+  href: string
+  highlight: boolean
+}
 
 interface DashboardStats {
   totalProducts: number
@@ -10,19 +52,33 @@ interface DashboardStats {
   totalOrders: number
   revenue: number
   pendingStudentVerifications: number
-  growth: {
-    products: number
-    users: number
-    orders: number
-    revenue: number
-  }
-  recentActivity: Array<{
-    id: string
-    description: string
-    time: string
-    type: string
-  }>
+  pendingOrders: number
+  unreadMessages: number
+  thisMonth: MonthTotals
+  lastMonth: MonthTotals
+  recentActivity: ActivityItem[]
 }
+
+const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+const formatMoney = (n: number) => `${n.toFixed(2)} TND`
+
+const quickActions = [
+  { href: '/admin/products', label: 'Manage products', icon: Package },
+  { href: '/admin/orders', label: 'Manage orders', icon: ShoppingCart },
+  { href: '/admin/customers', label: 'View customers', icon: Users },
+  { href: '/admin/analytics', label: 'Open analytics', icon: TrendingUp },
+]
+
+const quickActionClassName =
+  'inline-flex h-10 w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2'
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -30,217 +86,248 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await fetch('/api/admin/dashboard')
-        if (!response.ok) {
-          throw new Error('Failed to fetch dashboard data')
-        }
-        const data = await response.json()
-        setStats(data)
-      } catch (error) {
-        console.error('Error fetching stats:', error)
-        setError('Failed to load dashboard data')
-      } finally {
-        setIsLoading(false)
-      }
+  const fetchStats = useCallback(async () => {
+    setIsLoading(true)
+    setError('')
+    try {
+      const response = await fetch('/api/admin/dashboard')
+      if (!response.ok) throw new Error('Failed to fetch dashboard data')
+      const data: DashboardStats = await response.json()
+      setStats(data)
+    } catch (err) {
+      console.error('Error fetching stats:', err)
+      setError('Failed to load dashboard data')
+    } finally {
+      setIsLoading(false)
     }
-
-    fetchStats()
   }, [])
+
+  useEffect(() => {
+    fetchStats()
+  }, [fetchStats])
 
   if (isLoading) {
     return (
-      <div className="p-6 flex items-center justify-center min-h-96">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#282828] mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading dashboard...</p>
-        </div>
-      </div>
+      <PageContainer>
+        <LoadingState label="Loading dashboard…" />
+      </PageContainer>
     )
   }
 
   if (error || !stats) {
     return (
-      <div className="p-6 flex items-center justify-center min-h-96">
-        <div className="text-center">
-          <p className="text-red-600">{error || 'Failed to load dashboard data'}</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="mt-4 px-4 py-2 bg-[#282828] text-white rounded-lg hover:bg-gray-800"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
+      <PageContainer>
+        <ErrorState title="Could not load the dashboard" message={error || 'Failed to load dashboard data'} onRetry={fetchStats} />
+      </PageContainer>
     )
   }
 
+  const attentionItems = [
+    {
+      key: 'verifications',
+      label: 'Pending student verifications',
+      value: stats.pendingStudentVerifications,
+      href: '/admin/student-verification',
+      icon: GraduationCap,
+      color: 'amber' as const,
+    },
+    {
+      key: 'orders',
+      label: 'Pending orders',
+      value: stats.pendingOrders,
+      href: '/admin/orders',
+      icon: Clock,
+      color: 'blue' as const,
+    },
+    {
+      key: 'messages',
+      label: 'Unread messages',
+      value: stats.unreadMessages,
+      href: '/admin/messages',
+      icon: Mail,
+      color: 'violet' as const,
+    },
+  ]
+
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600">Welcome to Casalogy Admin Panel</p>
+    <PageContainer>
+      <PageHeader
+        title="Dashboard"
+        description="Overview of your store: catalogue, customers, orders and revenue."
+        actions={
+          <>
+            <Button variant="secondary" icon={Plus} onClick={() => router.push('/admin/products')}>
+              Add product
+            </Button>
+            <Button icon={ShoppingCart} onClick={() => router.push('/admin/orders')}>
+              View orders
+            </Button>
+          </>
+        }
+      />
+
+      {/* KPI row */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Active products"
+          value={stats.totalProducts}
+          icon={Package}
+          color="blue"
+          trend={stats.thisMonth.products}
+          trendLabel="added this month"
+          onClick={() => router.push('/admin/products')}
+        />
+        <StatCard
+          label="Customers"
+          value={stats.totalUsers}
+          icon={Users}
+          color="emerald"
+          trend={stats.thisMonth.users}
+          trendLabel="joined this month"
+          onClick={() => router.push('/admin/customers')}
+        />
+        <StatCard
+          label="Orders"
+          value={stats.totalOrders}
+          icon={ShoppingCart}
+          color="violet"
+          trend={stats.thisMonth.orders}
+          trendLabel="this month"
+          onClick={() => router.push('/admin/orders')}
+        />
+        <StatCard
+          label="Revenue (paid)"
+          value={formatMoney(stats.revenue)}
+          icon={TrendingUp}
+          color="amber"
+          trend={stats.thisMonth.revenue}
+          trendLabel="TND this month"
+        />
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Products</p>
-              <p className="text-3xl font-bold text-gray-900">{stats.totalProducts}</p>
-              <p className={`text-sm ${stats.growth.products >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {stats.growth.products >= 0 ? '+' : ''}{stats.growth.products} this month
-              </p>
-            </div>
-            <Package className="w-12 h-12 text-blue-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Users</p>
-              <p className="text-3xl font-bold text-gray-900">{stats.totalUsers}</p>
-              <p className={`text-sm ${stats.growth.users >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {stats.growth.users >= 0 ? '+' : ''}{stats.growth.users} this month
-              </p>
-            </div>
-            <Users className="w-12 h-12 text-green-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Orders</p>
-              <p className="text-3xl font-bold text-gray-900">{stats.totalOrders}</p>
-              <p className={`text-sm ${stats.growth.orders >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {stats.growth.orders >= 0 ? '+' : ''}{stats.growth.orders} this month
-              </p>
-            </div>
-            <ShoppingCart className="w-12 h-12 text-purple-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Revenue</p>
-              <p className="text-3xl font-bold text-gray-900">{Number(stats.revenue).toFixed(2)} TND</p>
-              <p className={`text-sm ${stats.growth.revenue >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {stats.growth.revenue >= 0 ? '+' : ''}{Number(stats.growth.revenue).toFixed(2)} TND this month
-              </p>
-            </div>
-            <TrendingUp className="w-12 h-12 text-orange-600" />
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <h3 className="text-lg font-semibold text-gray-900 mb-3">Quick Actions</h3>
-          <div className="space-y-3">
-            <button 
-              onClick={() => router.push('/admin/products')}
-              className="w-full flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Product
-            </button>
-            <button 
-              onClick={() => router.push('/admin/orders')}
-              className="w-full flex items-center justify-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-            >
-              <Eye className="w-4 h-4 mr-2" />
-              View Orders
-            </button>
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border cursor-pointer hover:shadow-md transition-shadow" onClick={() => router.push('/admin/student-verification')}>
-          <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center">
-            <GraduationCap className="w-5 h-5 mr-2 text-blue-600" />
-            Student Verifications
-          </h3>
-          <div className="text-center py-4">
-            <p className={`text-2xl font-bold ${stats.pendingStudentVerifications > 0 ? 'text-orange-600' : 'text-gray-900'}`}>
-              {stats.pendingStudentVerifications}
-            </p>
-            <p className="text-sm text-gray-600">Pending verifications</p>
-            {stats.pendingStudentVerifications > 0 && (
-              <p className="text-xs text-orange-600 mt-1">Requires attention</p>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <h3 className="text-lg font-semibold text-gray-900 mb-3">System Status</h3>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Database</span>
-              <span className="flex items-center text-green-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-                Online
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">API</span>
-              <span className="flex items-center text-green-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-                Healthy
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Activity */}
-      <div className="bg-white rounded-lg shadow-sm border">
-        <div className="p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h3>
-          <div className="space-y-4">
-            {stats.recentActivity.length > 0 ? (
-              stats.recentActivity.map((activity, index) => (
-                <div key={activity.id} className={`flex items-center justify-between py-3 ${index < stats.recentActivity.length - 1 ? 'border-b' : ''}`}>
-                  <div className="flex items-center">
-                    <div className={`w-2 h-2 rounded-full mr-3 ${
-                      activity.type === 'unread' ? 'bg-red-500' : 'bg-green-500'
-                    }`}></div>
-                    <span className="text-gray-700">{activity.description}</span>
-                  </div>
-                  <span className="text-sm text-gray-500">
-                    {new Date(activity.time).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-gray-500">No recent activity</p>
-              </div>
-            )}
-          </div>
-          {stats.recentActivity.length > 0 && (
-            <div className="mt-4 pt-4 border-t">
-              <button 
-                onClick={() => router.push('/admin/messages')}
-                className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Recent activity */}
+        <Card padded={false} className="lg:col-span-2">
+          <CardHeader
+            title="Recent activity"
+            description="Latest orders and contact messages"
+            className="mb-0 border-b border-slate-200 px-5 py-4 sm:px-6"
+            actions={
+              <Link
+                href="/admin/orders"
+                className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
               >
-                View all messages →
-              </button>
-            </div>
+                All orders
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            }
+          />
+          {stats.recentActivity.length === 0 ? (
+            <EmptyState
+              icon={Activity}
+              title="No activity yet"
+              description="New orders and customer messages will show up here as they arrive."
+              action={
+                <Button variant="secondary" onClick={() => router.push('/admin/products')}>
+                  Manage products
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {stats.recentActivity.map((item) => {
+                const Icon = item.kind === 'order' ? ShoppingCart : Mail
+                return (
+                  <li key={item.id}>
+                    <Link
+                      href={item.href}
+                      className="flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 sm:px-6"
+                    >
+                      <div
+                        className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
+                          item.kind === 'order' ? 'bg-violet-50 text-violet-600' : 'bg-sky-50 text-sky-600'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-medium text-slate-900">{item.title}</p>
+                          {item.highlight && (
+                            <Badge tone={item.kind === 'order' ? 'amber' : 'red'}>
+                              {item.kind === 'order' ? 'Pending' : 'Unread'}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="truncate text-sm text-slate-500">{item.detail}</p>
+                      </div>
+                      <span className="flex-shrink-0 whitespace-nowrap text-xs text-slate-400">{formatDateTime(item.time)}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           )}
+        </Card>
+
+        {/* Needs attention + quick actions */}
+        <div className="space-y-6">
+          <Card padded={false}>
+            <CardHeader title="Needs attention" className="mb-0 border-b border-slate-200 px-5 py-4" />
+            <ul className="divide-y divide-slate-100">
+              {attentionItems.map((item) => {
+                const Icon = item.icon
+                const active = item.value > 0
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50"
+                    >
+                      <div
+                        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${
+                          active
+                            ? item.color === 'amber'
+                              ? 'bg-amber-50 text-amber-600'
+                              : item.color === 'blue'
+                                ? 'bg-blue-50 text-blue-600'
+                                : 'bg-violet-50 text-violet-600'
+                            : 'bg-slate-100 text-slate-400'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-slate-900">{item.label}</p>
+                        <p className="text-xs text-slate-500">{active ? 'Requires review' : 'All clear'}</p>
+                      </div>
+                      <span className={`text-lg font-bold tabular-nums ${active ? 'text-slate-900' : 'text-slate-400'}`}>
+                        {item.value}
+                      </span>
+                      <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-300" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+
+          <Card>
+            <CardHeader title="Quick actions" />
+            <div className="grid grid-cols-1 gap-2">
+              {quickActions.map((action) => {
+                const Icon = action.icon
+                return (
+                  <Link key={action.href} href={action.href} className={quickActionClassName}>
+                    <Icon className="h-4 w-4 text-slate-500" />
+                    {action.label}
+                  </Link>
+                )
+              })}
+            </div>
+          </Card>
         </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }

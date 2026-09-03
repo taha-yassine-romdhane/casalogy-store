@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    // The storefront calls this route without params and only needs active entries.
+    // The admin editor passes ?all=true so inactive entries stay visible and editable.
+    const includeInactive = new URL(request.url).searchParams.get('all') === 'true'
     const featuredProducts = await prisma.featuredProduct.findMany({
-      where: { isActive: true },
+      where: includeInactive ? {} : { isActive: true },
       orderBy: { sortOrder: 'asc' },
       include: {
         product: {

@@ -1,924 +1,1392 @@
 "use client"
 
-import { useState, useEffect, useCallback } from 'react'
-import { Save, Upload, Eye, Edit, Trash2, Plus, Image, Type, Sparkles, Package, MessageCircle, Star, Play, Video, Monitor, Loader2, Settings, Users, Mail, Award, X, Facebook, Instagram, MessageSquare, Phone } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Award,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Facebook,
+  Heart,
+  Image as ImageIcon,
+  Info,
+  Instagram,
+  LayoutGrid,
+  Mail,
+  MessageCircle,
+  MessageSquare,
+  Package,
+  Pencil,
+  Phone,
+  Play,
+  Plus,
+  Save,
+  Shield,
+  Sparkles,
+  Star,
+  Stethoscope,
+  ThumbsUp,
+  Trash2,
+  Truck,
+  Upload,
+  Users,
+  Video,
+  X,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Modal,
+  PageContainer,
+  PageHeader,
+  inputClassName,
+  labelClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
 import FeaturedCategories from '../components/FeaturedCategories'
 import FeaturedProducts from '../components/FeaturedProducts'
 
-interface HeroSection {
+/* ---------------------------------------------------------------------------
+ * Shared helpers
+ * ------------------------------------------------------------------------- */
+
+type SectionId = 'hero' | 'categories' | 'products' | 'testimonials' | 'newsletter' | 'about'
+
+const SECTIONS: { id: SectionId; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'hero', label: 'Hero', description: 'Main banner', icon: Sparkles },
+  { id: 'categories', label: 'Featured categories', description: 'Category tiles', icon: LayoutGrid },
+  { id: 'products', label: 'Featured products', description: 'Product highlights', icon: Package },
+  { id: 'testimonials', label: 'Testimonials', description: 'Customer reviews', icon: MessageCircle },
+  { id: 'newsletter', label: 'Newsletter', description: 'Email signup block', icon: Mail },
+  { id: 'about', label: 'About', description: 'Why choose us', icon: Info },
+]
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json()
+    return body?.error || body?.message || fallback
+  } catch {
+    return fallback
+  }
+}
+
+async function postJson<T>(url: string, method: 'POST' | 'PUT', body: unknown, fallback: string): Promise<T> {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) throw new Error(await readError(res, fallback))
+  return res.json()
+}
+
+async function uploadFile(file: File): Promise<string> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+  if (!res.ok) throw new Error(await readError(res, 'Upload failed'))
+  const data = await res.json()
+  if (!data?.url) throw new Error('Upload did not return a file URL')
+  return data.url as string
+}
+
+/** Load-once state for a singleton section: keeps the saved copy and an editable copy, derives `dirty`. */
+function useSectionData<T>(load: () => Promise<T>) {
+  const [saved, setSaved] = useState<T | null>(null)
+  const [form, setForm] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    setError(null)
+    try {
+      const data = await load()
+      setSaved(data)
+      setForm(data)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }, [load])
+
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  const dirty = saved !== null && form !== null && JSON.stringify(saved) !== JSON.stringify(form)
+  const commit = useCallback((data: T) => {
+    setSaved(data)
+    setForm(data)
+  }, [])
+  const discard = useCallback(() => setForm(saved), [saved])
+
+  return { saved, form, setForm, loading, error, reload, dirty, commit, discard }
+}
+
+function SaveActions({ dirty, saving, onSave, onDiscard }: { dirty: boolean; saving: boolean; onSave: () => void; onDiscard: () => void }) {
+  return (
+    <>
+      {dirty && <Badge tone="amber">Unsaved changes</Badge>}
+      {dirty && (
+        <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+          Discard
+        </Button>
+      )}
+      <Button icon={Save} loading={saving} disabled={!dirty} onClick={onSave}>
+        Save
+      </Button>
+    </>
+  )
+}
+
+function StorefrontNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      <Info className="mt-0.5 h-4 w-4 flex-shrink-0" />
+      <p>{children}</p>
+    </div>
+  )
+}
+
+function OrderButtons({ index, count, disabled, onMove }: { index: number; count: number; disabled?: boolean; onMove: (dir: -1 | 1) => void }) {
+  const cls = 'rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30'
+  return (
+    <div className="flex flex-col">
+      <button type="button" aria-label="Move up" className={cls} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
+        <ArrowUp className="h-4 w-4" />
+      </button>
+      <button type="button" aria-label="Move down" className={cls} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
+        <ArrowDown className="h-4 w-4" />
+      </button>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * Hero
+ * ------------------------------------------------------------------------- */
+
+interface HeroForm {
   id?: string
   title: string
   subtitle: string
   buttonText: string
   buttonLink: string
   mediaType: 'image' | 'video'
-  mediaUrl: string
-  mediaUrls?: string[]
-  isActive: boolean
+  images: string[]
+  videoUrl: string
 }
 
-interface AboutSection {
-  id?: string
-  title: string
-  description: string
-  features: { id?: string; icon: string; title: string; description: string; sortOrder?: number }[]
-  isActive: boolean
+const HERO_MAX_IMAGES = 5
+
+// API shape: mediaType, mediaUrl (single image or video), mediaUrls (Json array of image URLs).
+function normalizeHero(raw: Record<string, unknown>): HeroForm {
+  const mediaType: HeroForm['mediaType'] = raw.mediaType === 'video' ? 'video' : 'image'
+  const mediaUrl = typeof raw.mediaUrl === 'string' ? raw.mediaUrl : ''
+  const mediaUrls = Array.isArray(raw.mediaUrls) ? raw.mediaUrls.filter((u): u is string => typeof u === 'string' && u.length > 0) : []
+  return {
+    id: typeof raw.id === 'string' ? raw.id : undefined,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    subtitle: typeof raw.subtitle === 'string' ? raw.subtitle : '',
+    buttonText: typeof raw.buttonText === 'string' ? raw.buttonText : '',
+    buttonLink: typeof raw.buttonLink === 'string' ? raw.buttonLink : '',
+    mediaType,
+    images: mediaType === 'image' ? (mediaUrls.length ? mediaUrls : mediaUrl ? [mediaUrl] : []) : mediaUrls,
+    videoUrl: mediaType === 'video' ? mediaUrl : '',
+  }
 }
 
-interface NewsletterSection {
+function heroPayload(form: HeroForm) {
+  const isImage = form.mediaType === 'image'
+  return {
+    title: form.title.trim(),
+    subtitle: form.subtitle.trim() || null,
+    buttonText: form.buttonText.trim(),
+    buttonLink: form.buttonLink.trim(),
+    mediaType: form.mediaType,
+    mediaUrl: isImage ? form.images[0] ?? null : form.videoUrl.trim() || null,
+    mediaUrls: isImage && form.images.length > 0 ? form.images : null,
+    isActive: true,
+  }
+}
+
+async function loadHero(): Promise<HeroForm> {
+  const res = await fetch('/api/admin/homepage/hero')
+  if (!res.ok) throw new Error(await readError(res, 'Failed to load hero section'))
+  return normalizeHero(await res.json())
+}
+
+function HeroMediaUploader({
+  form,
+  onChange,
+  disabled,
+}: {
+  form: HeroForm
+  onChange: (patch: Partial<HeroForm>) => void
+  disabled?: boolean
+}) {
+  const toast = useToast()
+  const [uploading, setUploading] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const isVideo = form.mediaType === 'video'
+
+  const handleFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList)
+    if (files.length === 0) return
+    setUploading(true)
+    try {
+      if (isVideo) {
+        const file = files[0]
+        if (!file.type.startsWith('video/')) throw new Error('Please choose a video file (MP4 or WebM).')
+        if (file.size > 50 * 1024 * 1024) throw new Error('Video must be smaller than 50MB.')
+        const url = await uploadFile(file)
+        onChange({ videoUrl: url })
+        toast.success('Video uploaded')
+      } else {
+        const room = HERO_MAX_IMAGES - form.images.length
+        if (room <= 0) throw new Error(`You can add up to ${HERO_MAX_IMAGES} images.`)
+        const accepted = files.slice(0, room)
+        if (files.length > room) toast.warning(`Only ${room} more image${room === 1 ? '' : 's'} can be added`, `Maximum is ${HERO_MAX_IMAGES}.`)
+        const uploaded: string[] = []
+        for (const file of accepted) {
+          if (!file.type.startsWith('image/')) throw new Error(`"${file.name}" is not an image.`)
+          if (file.size > 5 * 1024 * 1024) throw new Error(`"${file.name}" is larger than 5MB.`)
+          uploaded.push(await uploadFile(file))
+        }
+        onChange({ images: [...form.images, ...uploaded] })
+        toast.success(uploaded.length === 1 ? 'Image uploaded' : `${uploaded.length} images uploaded`)
+      }
+    } catch (error) {
+      toast.error('Upload failed', (error as Error).message)
+    } finally {
+      setUploading(false)
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  const moveImage = (index: number, dir: -1 | 1) => {
+    const target = index + dir
+    if (target < 0 || target >= form.images.length) return
+    const next = [...form.images]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    onChange({ images: next })
+  }
+
+  const canAdd = isVideo ? !form.videoUrl : form.images.length < HERO_MAX_IMAGES
+
+  return (
+    <div className="space-y-3">
+      {!isVideo && form.images.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {form.images.map((url, index) => (
+            <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={`Hero image ${index + 1}`} className="aspect-video w-full object-cover" />
+              <span className="absolute left-2 top-2 rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                {index === 0 ? 'Main' : `#${index + 1}`}
+              </span>
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-slate-900/70 to-transparent p-1.5">
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    aria-label="Move earlier"
+                    disabled={disabled || index === 0}
+                    onClick={() => moveImage(index, -1)}
+                    className="rounded bg-white/90 p-1 text-slate-700 hover:bg-white disabled:opacity-40"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move later"
+                    disabled={disabled || index === form.images.length - 1}
+                    onClick={() => moveImage(index, 1)}
+                    className="rounded bg-white/90 p-1 text-slate-700 hover:bg-white disabled:opacity-40"
+                  >
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove image"
+                  disabled={disabled}
+                  onClick={() => onChange({ images: form.images.filter((_, i) => i !== index) })}
+                  className="rounded bg-red-600 p-1 text-white hover:bg-red-700 disabled:opacity-40"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isVideo && form.videoUrl && (
+        <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-900">
+          <video src={form.videoUrl} controls className="aspect-video w-full" />
+          <button
+            type="button"
+            aria-label="Remove video"
+            disabled={disabled}
+            onClick={() => onChange({ videoUrl: '' })}
+            className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white hover:bg-red-700 disabled:opacity-40"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {canAdd && (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={isVideo ? 'Upload a video' : 'Upload images'}
+          onClick={() => !uploading && !disabled && inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && !uploading && !disabled) {
+              e.preventDefault()
+              inputRef.current?.click()
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragOver(false)
+            if (!uploading && !disabled) handleFiles(e.dataTransfer.files)
+          }}
+          className={cn(
+            'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors',
+            dragOver ? 'border-slate-500 bg-slate-50' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50',
+            (uploading || disabled) && 'pointer-events-none opacity-60',
+          )}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            className="hidden"
+            accept={isVideo ? 'video/mp4,video/webm,video/quicktime' : 'image/*'}
+            multiple={!isVideo}
+            onChange={(e) => e.target.files && handleFiles(e.target.files)}
+          />
+          {uploading ? (
+            <LoadingState label={isVideo ? 'Uploading video…' : 'Uploading images…'} className="min-h-0 gap-2" />
+          ) : (
+            <>
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                {isVideo ? <Video className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+              </div>
+              <p className="text-sm font-medium text-slate-700">
+                {isVideo ? 'Drop a video here or click to browse' : `Drop images here or click to browse (${form.images.length}/${HERO_MAX_IMAGES})`}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {isVideo ? 'MP4 or WebM, up to 50MB' : 'JPEG, PNG, GIF or WebP, up to 5MB each. Multiple images play as a slideshow.'}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
+      {isVideo && (
+        <Field label="Or paste a video URL" htmlFor="hero-video-url" hint="Direct link to an MP4/WebM file.">
+          <input
+            id="hero-video-url"
+            type="url"
+            className={inputClassName}
+            value={form.videoUrl}
+            disabled={disabled}
+            placeholder="https://…/hero.mp4"
+            onChange={(e) => onChange({ videoUrl: e.target.value })}
+          />
+        </Field>
+      )}
+    </div>
+  )
+}
+
+function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const toast = useToast()
+  const { form, setForm, loading, error, reload, dirty, commit, discard } = useSectionData(loadHero)
+  const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState<Partial<Record<keyof HeroForm, string>>>({})
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+
+  const update = (patch: Partial<HeroForm>) => {
+    if (!form) return
+    setForm({ ...form, ...patch })
+    const cleared = { ...errors }
+    for (const key of Object.keys(patch) as (keyof HeroForm)[]) delete cleared[key]
+    setErrors(cleared)
+  }
+
+  const handleSave = async () => {
+    if (!form) return
+    const next: typeof errors = {}
+    if (!form.title.trim()) next.title = 'Title is required.'
+    if (!form.buttonText.trim()) next.buttonText = 'Button text is required.'
+    if (!form.buttonLink.trim()) next.buttonLink = 'Button link is required.'
+    if (form.mediaType === 'video' && !form.videoUrl.trim()) next.videoUrl = 'Upload a video or paste a video URL.'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    setSaving(true)
+    try {
+      const url = form.id ? `/api/admin/homepage/hero?id=${form.id}` : '/api/admin/homepage/hero'
+      const saved = await postJson<Record<string, unknown>>(url, form.id ? 'PUT' : 'POST', heroPayload(form), 'Failed to save hero section')
+      commit(normalizeHero(saved))
+      toast.success('Hero section saved')
+    } catch (e) {
+      toast.error('Could not save hero section', (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Hero banner"
+        description="The first thing visitors see. Use a strong headline and a clear call to action."
+        actions={!loading && !error && <SaveActions dirty={dirty} saving={saving} onSave={handleSave} onDiscard={discard} />}
+      />
+      {loading ? (
+        <LoadingState label="Loading hero section…" className="min-h-[200px]" />
+      ) : error || !form ? (
+        <ErrorState title="Could not load hero section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
+      ) : (
+        <div className="space-y-5">
+          <Field label="Title" htmlFor="hero-title" required error={errors.title}>
+            <input
+              id="hero-title"
+              type="text"
+              className={inputClassName}
+              value={form.title}
+              disabled={saving}
+              placeholder="Premium medical wear for healthcare professionals"
+              onChange={(e) => update({ title: e.target.value })}
+            />
+          </Field>
+          <Field label="Subtitle" htmlFor="hero-subtitle">
+            <textarea
+              id="hero-subtitle"
+              rows={2}
+              className={inputClassName}
+              value={form.subtitle}
+              disabled={saving}
+              placeholder="One or two sentences shown under the title"
+              onChange={(e) => update({ subtitle: e.target.value })}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Button text" htmlFor="hero-button-text" required error={errors.buttonText}>
+              <input
+                id="hero-button-text"
+                type="text"
+                className={inputClassName}
+                value={form.buttonText}
+                disabled={saving}
+                placeholder="Shop now"
+                onChange={(e) => update({ buttonText: e.target.value })}
+              />
+            </Field>
+            <Field label="Button link" htmlFor="hero-button-link" required error={errors.buttonLink} hint="Relative path (e.g. /products) or full URL.">
+              <input
+                id="hero-button-link"
+                type="text"
+                className={inputClassName}
+                value={form.buttonLink}
+                disabled={saving}
+                placeholder="/products"
+                onChange={(e) => update({ buttonLink: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div>
+            <span className={labelClassName}>Background media</span>
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="radiogroup" aria-label="Media type">
+              {(['image', 'video'] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.mediaType === type}
+                  disabled={saving}
+                  onClick={() => update({ mediaType: type })}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                    form.mediaType === type ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
+                  )}
+                >
+                  {type === 'image' ? <ImageIcon className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+                  {type === 'image' ? 'Images' : 'Video'}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Recommended 1920×1080px. Switching type keeps the other media until you save.</p>
+          </div>
+
+          <div>
+            <HeroMediaUploader form={form} onChange={update} disabled={saving} />
+            {errors.videoUrl && <p className="mt-1 text-xs text-red-600">{errors.videoUrl}</p>}
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * Newsletter
+ * ------------------------------------------------------------------------- */
+
+interface NewsletterForm {
   id?: string
   title: string
   description: string
   placeholder: string
   buttonText: string
-  isActive: boolean
 }
 
-interface Testimonial {
-  id?: string
-  name: string
-  role: string
-  content: string
-  rating: number
-  socialMediaSource?: string
-  isActive: boolean
-  sortOrder: number
-}
-
-interface FeaturedCategory {
-  id?: string
-  categoryId: string
-  title?: string
-  description?: string
-  imageUrl?: string
-  isActive: boolean
-  sortOrder: number
-  category?: {
-    id: string
-    name: string
+function normalizeNewsletter(raw: Record<string, unknown>): NewsletterForm {
+  return {
+    id: typeof raw.id === 'string' ? raw.id : undefined,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    description: typeof raw.description === 'string' ? raw.description : '',
+    placeholder: typeof raw.placeholder === 'string' ? raw.placeholder : 'Enter your email',
+    buttonText: typeof raw.buttonText === 'string' ? raw.buttonText : 'Subscribe',
   }
 }
 
-interface FeaturedProduct {
-  id?: string
-  productId: string
-  title?: string
-  description?: string
-  badge?: string
-  isActive: boolean
-  sortOrder: number
-  product?: {
-    id: string
-    name: string
-    price: number
-  }
+async function loadNewsletter(): Promise<NewsletterForm> {
+  const res = await fetch('/api/admin/homepage/newsletter')
+  if (!res.ok) throw new Error(await readError(res, 'Failed to load newsletter section'))
+  return normalizeNewsletter(await res.json())
 }
 
-function MultiImageUploader({ 
-  currentImages, 
-  onImagesChange,
-  mediaType 
-}: { 
-  currentImages?: string | string[], 
-  onImagesChange: (urls: string | string[]) => void,
-  mediaType: 'image' | 'video'
-}) {
-  const [isDragging, setIsDragging] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [previews, setPreviews] = useState<string[]>(() => {
-    if (mediaType === 'video') {
-      return typeof currentImages === 'string' && currentImages ? [currentImages] : []
-    }
-    if (Array.isArray(currentImages)) return currentImages
-    if (typeof currentImages === 'string' && currentImages) return [currentImages]
-    return []
-  })
-
-  useEffect(() => {
-    if (mediaType === 'video') {
-      setPreviews(typeof currentImages === 'string' && currentImages ? [currentImages] : [])
-    } else {
-      if (Array.isArray(currentImages)) setPreviews(currentImages)
-      else if (typeof currentImages === 'string' && currentImages) setPreviews([currentImages])
-      else setPreviews([])
-    }
-  }, [currentImages, mediaType])
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(true)
-  }, [])
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
-  }, [])
-
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
-    
-    const files = Array.from(e.dataTransfer.files)
-    for (const file of files) {
-      await uploadFile(file)
-    }
-  }, [previews, mediaType])
-
-  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || [])
-    for (const file of files) {
-      await uploadFile(file)
-    }
-  }, [previews, mediaType])
-
-  const uploadFile = async (file: File) => {
-    const maxFiles = mediaType === 'video' ? 1 : 5
-    if (previews.length >= maxFiles) {
-      alert(`Maximum ${maxFiles} ${mediaType}${maxFiles > 1 ? 's' : ''} allowed`)
-      return
-    }
-
-    if (mediaType === 'video') {
-      if (!file.type.startsWith('video/')) {
-        alert('Please upload a video file')
-        return
-      }
-      if (file.size > 50 * 1024 * 1024) {
-        alert('Video file size must be less than 50MB')
-        return
-      }
-    } else {
-      if (!file.type.startsWith('image/')) {
-        alert('Please upload an image file')
-        return
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Image file size must be less than 5MB')
-        return
-      }
-    }
-
-    setUploading(true)
-    
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body: formData
-      })
-      
-      if (!response.ok) {
-        throw new Error('Upload failed')
-      }
-      
-      const data = await response.json()
-      
-      if (mediaType === 'video') {
-        setPreviews([data.url])
-        onImagesChange(data.url)
-      } else {
-        const newPreviews = [...previews, data.url]
-        setPreviews(newPreviews)
-        onImagesChange(newPreviews.length === 1 ? newPreviews[0] : newPreviews)
-      }
-    } catch (error) {
-      console.error('Upload error:', error)
-      alert('Failed to upload file')
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const removeImage = (index: number) => {
-    const newPreviews = previews.filter((_, i) => i !== index)
-    setPreviews(newPreviews)
-    if (newPreviews.length === 0) {
-      onImagesChange('')
-    } else if (newPreviews.length === 1) {
-      onImagesChange(newPreviews[0])
-    } else {
-      onImagesChange(newPreviews)
-    }
-  }
-
-  const maxFiles = mediaType === 'video' ? 1 : 5
-  const canAddMore = previews.length < maxFiles
-
-  return (
-    <div className="space-y-4">
-      {previews.length > 0 && (
-        <div className={`grid gap-4 ${previews.length === 1 ? 'grid-cols-1' : 'grid-cols-2 md:grid-cols-3'}`}>
-          {previews.map((preview, index) => (
-            <div key={index} className="relative">
-              {mediaType === 'video' ? (
-                <video 
-                  src={preview} 
-                  className="w-full h-48 object-cover rounded-lg"
-                  controls
-                />
-              ) : (
-                <img 
-                  src={preview} 
-                  alt={`Hero preview ${index + 1}`} 
-                  className="w-full h-48 object-cover rounded-lg"
-                />
-              )}
-              <button
-                onClick={() => removeImage(index)}
-                className="absolute top-2 right-2 p-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              {previews.length > 1 && mediaType === 'image' && (
-                <div className="absolute bottom-2 left-2 px-2 py-1 bg-black/70 text-white text-xs rounded">
-                  Image {index + 1}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      
-      {canAddMore && (
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
-            isDragging 
-              ? 'border-blue-500 bg-blue-50' 
-              : 'border-gray-300 hover:border-gray-400'
-          }`}
-        >
-          {uploading ? (
-            <div className="py-8">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
-              <p className="text-gray-600">Uploading {mediaType}...</p>
-            </div>
-          ) : (
-            <>
-              <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600 mb-2">
-                {mediaType === 'video' 
-                  ? 'Drag and drop a video here, or click to select'
-                  : `Drag and drop ${previews.length === 0 ? 'images' : 'more images'} here (${previews.length}/${maxFiles})`
-                }
-              </p>
-              <p className="text-sm text-gray-500 mb-4">
-                {mediaType === 'video'
-                  ? 'Supports: MP4, WebM (Max 50MB)'
-                  : `Supports: JPG, PNG, GIF, WebP (Max 5MB per image)`
-                }
-              </p>
-              <label className="inline-block">
-                <input
-                  type="file"
-                  accept={mediaType === 'video' ? 'video/*' : 'image/*'}
-                  onChange={handleFileSelect}
-                  className="hidden"
-                  multiple={mediaType === 'image' && previews.length < maxFiles - 1}
-                />
-                <span className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer transition-colors">
-                  {mediaType === 'video' ? 'Choose Video' : `Choose Image${maxFiles > 1 ? 's' : ''}`}
-                </span>
-              </label>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Social Media Icons Component
-function SocialMediaIcon({ platform }: { platform: string }) {
-  switch (platform) {
-    case 'facebook':
-      return <Facebook className="w-5 h-5 text-blue-600" />
-    case 'instagram':
-      return <Instagram className="w-5 h-5 text-pink-600" />
-    case 'messenger':
-      return <MessageSquare className="w-5 h-5 text-blue-500" />
-    case 'whatsapp':
-      return <Phone className="w-5 h-5 text-green-600" />
-    case 'tiktok':
-      return <Play className="w-5 h-5 text-black" />
-    default:
-      return <MessageCircle className="w-5 h-5 text-gray-600" />
-  }
-}
-
-// Testimonials Section Component
-function TestimonialsSection({ testimonials, onRefresh, onSave, onDelete, saving }: {
-  testimonials: Testimonial[]
-  onRefresh: () => void
-  onSave: (data: Testimonial) => void
-  onDelete: (id: string) => void
-  saving: boolean
-}) {
-  const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null)
-  const [showAddForm, setShowAddForm] = useState(false)
-
-  const socialMediaOptions = [
-    { value: 'facebook', label: 'Facebook' },
-    { value: 'instagram', label: 'Instagram' },
-    { value: 'messenger', label: 'Messenger' },
-    { value: 'whatsapp', label: 'WhatsApp' },
-    { value: 'tiktok', label: 'TikTok' }
-  ]
-
-  const handleSave = async (testimonial: Testimonial) => {
-    onSave(testimonial)
-    setEditingTestimonial(null)
-    setShowAddForm(false)
-  }
-
-  const startEdit = (testimonial: Testimonial) => {
-    setEditingTestimonial(testimonial)
-    setShowAddForm(false)
-  }
-
-  const startAdd = () => {
-    setEditingTestimonial({
-      name: '',
-      role: '',
-      content: '',
-      rating: 5,
-      socialMediaSource: '',
-      isActive: true,
-      sortOrder: testimonials.length
-    })
-    setShowAddForm(true)
-  }
-
-  return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-gray-800">Customer Testimonials</h2>
-        <button 
-          onClick={startAdd}
-          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Testimonial
-        </button>
-      </div>
-
-      {(showAddForm || editingTestimonial) && (
-        <div className="mb-6 p-6 bg-gray-50 rounded-lg border border-gray-200">
-          <h3 className="text-lg font-medium text-gray-800 mb-4">
-            {showAddForm ? 'Add New Testimonial' : 'Edit Testimonial'}
-          </h3>
-          <TestimonialForm
-            testimonial={editingTestimonial!}
-            onSave={handleSave}
-            onCancel={() => {
-              setEditingTestimonial(null)
-              setShowAddForm(false)
-            }}
-            socialMediaOptions={socialMediaOptions}
-            saving={saving}
-          />
-        </div>
-      )}
-
-      <div className="space-y-6">
-        {testimonials.map((testimonial) => (
-          <div key={testimonial.id} className="border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div>
-                  <h3 className="font-medium text-gray-800">{testimonial.name}</h3>
-                  <p className="text-sm text-gray-700">{testimonial.role}</p>
-                </div>
-                {testimonial.socialMediaSource && (
-                  <SocialMediaIcon platform={testimonial.socialMediaSource} />
-                )}
-              </div>
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => startEdit(testimonial)}
-                  className="p-2 text-gray-700 hover:text-blue-600"
-                >
-                  <Edit className="w-4 h-4" />
-                </button>
-                <button 
-                  onClick={() => testimonial.id && onDelete(testimonial.id)}
-                  className="p-2 text-gray-700 hover:text-red-600"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <p className="text-gray-800 mb-3">"{testimonial.content}"</p>
-            <div className="flex items-center">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className={`w-4 h-4 ${i < testimonial.rating ? 'text-yellow-400 fill-current' : 'text-gray-300'}`} />
-              ))}
-            </div>
-          </div>
-        ))}
-        {testimonials.length === 0 && (
-          <div className="text-center py-12 text-gray-500">
-            <MessageCircle className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-            <p>No testimonials yet. Add your first testimonial!</p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// Testimonial Form Component
-function TestimonialForm({ testimonial, onSave, onCancel, socialMediaOptions, saving }: {
-  testimonial: Testimonial
-  onSave: (testimonial: Testimonial) => void
-  onCancel: () => void
-  socialMediaOptions: { value: string; label: string }[]
-  saving: boolean
-}) {
-  const [formData, setFormData] = useState<Testimonial>(testimonial)
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    onSave(formData)
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-2">Name *</label>
-          <input
-            type="text"
-            value={formData.name}
-            onChange={(e) => setFormData({...formData, name: e.target.value})}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Customer name"
-            required
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-2">Role *</label>
-          <input
-            type="text"
-            value={formData.role}
-            onChange={(e) => setFormData({...formData, role: e.target.value})}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Medical Student, Nurse, etc."
-            required
-          />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-800 mb-2">Testimonial Content *</label>
-        <textarea
-          value={formData.content}
-          onChange={(e) => setFormData({...formData, content: e.target.value})}
-          rows={4}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="Enter the testimonial text..."
-          required
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-2">Rating *</label>
-          <select
-            value={formData.rating}
-            onChange={(e) => setFormData({...formData, rating: parseInt(e.target.value)})}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {[1, 2, 3, 4, 5].map(rating => (
-              <option key={rating} value={rating}>
-                {rating} Star{rating > 1 ? 's' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-2">Social Media Source</label>
-          <select
-            value={formData.socialMediaSource || ''}
-            onChange={(e) => setFormData({...formData, socialMediaSource: e.target.value || undefined})}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">Select platform (optional)</option>
-            {socialMediaOptions.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="flex gap-4 pt-4">
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex items-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-          Save Testimonial
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-6 py-3 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
-  )
-}
-
-export default function WelcomePageManagement() {
-  const [activeSection, setActiveSection] = useState('hero')
-  const [loading, setLoading] = useState(true)
+function NewsletterEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const toast = useToast()
+  const { form, setForm, loading, error, reload, dirty, commit, discard } = useSectionData(loadNewsletter)
   const [saving, setSaving] = useState(false)
-  const [heroData, setHeroData] = useState<HeroSection>({} as HeroSection)
-  const [newsletterData, setNewsletterData] = useState<NewsletterSection>({} as NewsletterSection)
-  const [categories, setCategories] = useState<FeaturedCategory[]>([])
-  const [products, setProducts] = useState<FeaturedProduct[]>([])
-  const [testimonials, setTestimonials] = useState<Testimonial[]>([])
-  const [previewMode, setPreviewMode] = useState(false)
+  const [errors, setErrors] = useState<Partial<Record<keyof NewsletterForm, string>>>({})
 
-  // Fetch all homepage data
-  useEffect(() => {
-    fetchHomepageData()
-  }, [])
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
-  const fetchHomepageData = async () => {
-    try {
-      setLoading(true)
-      // Fetch hero section
-      const heroResponse = await fetch('/api/admin/homepage/hero')
-      const heroData = heroResponse.ok ? await heroResponse.json() : getDefaultHero()
-      setHeroData(heroData)
-      
-      // Fetch all sections in parallel
-      const [categoriesRes, productsRes, testimonialsRes, newsletterRes] = await Promise.all([
-        fetch('/api/admin/homepage/featured-categories'),
-        fetch('/api/admin/homepage/featured-products'), 
-        fetch('/api/admin/homepage/testimonials'),
-        fetch('/api/admin/homepage/newsletter')
-      ])
-      
-      if (categoriesRes.ok) setCategories(await categoriesRes.json())
-      if (productsRes.ok) setProducts(await productsRes.json())
-      if (testimonialsRes.ok) setTestimonials(await testimonialsRes.json())
-      if (newsletterRes.ok) setNewsletterData(await newsletterRes.json())
-    } catch (error) {
-      console.error('Error fetching homepage data:', error)
-    } finally {
-      setLoading(false)
-    }
+  const update = (patch: Partial<NewsletterForm>) => {
+    if (!form) return
+    setForm({ ...form, ...patch })
+    const cleared = { ...errors }
+    for (const key of Object.keys(patch) as (keyof NewsletterForm)[]) delete cleared[key]
+    setErrors(cleared)
   }
 
-  const getDefaultHero = (): HeroSection => ({
-    title: "Premium Medical Wear for Healthcare Professionals",
-    subtitle: "Comfortable, durable, and stylish scrubs designed for medical students and healthcare workers in Tunisia",
-    buttonText: "Shop Now",
-    buttonLink: "/products",
-    mediaType: 'image',
-    mediaUrl: "/hero-bg.jpg",
-    isActive: true
-  })
+  const handleSave = async () => {
+    if (!form) return
+    const next: typeof errors = {}
+    if (!form.title.trim()) next.title = 'Title is required.'
+    if (!form.placeholder.trim()) next.placeholder = 'Placeholder is required.'
+    if (!form.buttonText.trim()) next.buttonText = 'Button text is required.'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
 
-  const saveSection = async (sectionType: string, data: any, method: string = 'POST') => {
+    setSaving(true)
     try {
-      setSaving(true)
-      const url = data.id && method === 'PUT' 
-        ? `/api/admin/homepage/${sectionType}?id=${data.id}`
-        : `/api/admin/homepage/${sectionType}`
-      
-      const response = await fetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      })
-      
-      if (response.ok) {
-        alert('Section saved successfully!')
-        await fetchHomepageData() // Refresh data
-      } else {
-        throw new Error('Failed to save section')
-      }
-    } catch (error) {
-      alert('Error saving section: ' + (error as Error).message)
+      const url = form.id ? `/api/admin/homepage/newsletter?id=${form.id}` : '/api/admin/homepage/newsletter'
+      const saved = await postJson<Record<string, unknown>>(
+        url,
+        form.id ? 'PUT' : 'POST',
+        {
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          placeholder: form.placeholder.trim(),
+          buttonText: form.buttonText.trim(),
+          isActive: true,
+        },
+        'Failed to save newsletter section',
+      )
+      commit(normalizeNewsletter(saved))
+      toast.success('Newsletter section saved')
+    } catch (e) {
+      toast.error('Could not save newsletter section', (e as Error).message)
     } finally {
       setSaving(false)
     }
   }
-  
-  const deleteItem = async (sectionType: string, id: string) => {
-    if (!confirm('Are you sure you want to delete this item?')) return
-    
-    try {
-      const response = await fetch(`/api/admin/homepage/${sectionType}?id=${id}`, {
-        method: 'DELETE'
-      })
-      
-      if (response.ok) {
-        alert('Item deleted successfully!')
-        await fetchHomepageData()
-      } else {
-        throw new Error('Failed to delete item')
+
+  return (
+    <Card>
+      <CardHeader
+        title="Newsletter signup"
+        description="Copy for the email subscription block."
+        actions={!loading && !error && <SaveActions dirty={dirty} saving={saving} onSave={handleSave} onDiscard={discard} />}
+      />
+      {loading ? (
+        <LoadingState label="Loading newsletter section…" className="min-h-[200px]" />
+      ) : error || !form ? (
+        <ErrorState title="Could not load newsletter section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
+      ) : (
+        <div className="space-y-5">
+          <StorefrontNote>This content is saved and available through the API, but the storefront homepage does not render a newsletter block yet.</StorefrontNote>
+          <Field label="Title" htmlFor="nl-title" required error={errors.title}>
+            <input id="nl-title" type="text" className={inputClassName} value={form.title} disabled={saving} placeholder="Stay updated" onChange={(e) => update({ title: e.target.value })} />
+          </Field>
+          <Field label="Description" htmlFor="nl-description">
+            <textarea
+              id="nl-description"
+              rows={2}
+              className={inputClassName}
+              value={form.description}
+              disabled={saving}
+              placeholder="Get exclusive offers and updates on new arrivals"
+              onChange={(e) => update({ description: e.target.value })}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Email placeholder" htmlFor="nl-placeholder" required error={errors.placeholder}>
+              <input id="nl-placeholder" type="text" className={inputClassName} value={form.placeholder} disabled={saving} onChange={(e) => update({ placeholder: e.target.value })} />
+            </Field>
+            <Field label="Button text" htmlFor="nl-button" required error={errors.buttonText}>
+              <input id="nl-button" type="text" className={inputClassName} value={form.buttonText} disabled={saving} onChange={(e) => update({ buttonText: e.target.value })} />
+            </Field>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * About
+ * ------------------------------------------------------------------------- */
+
+const ABOUT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Shield,
+  Heart,
+  Award,
+  Truck,
+  Star,
+  Sparkles,
+  CheckCircle2,
+  Clock,
+  Users,
+  ThumbsUp,
+  Package,
+  Stethoscope,
+}
+const ABOUT_ICON_NAMES = Object.keys(ABOUT_ICONS)
+const ABOUT_MAX_FEATURES = 6
+
+interface AboutFeatureForm {
+  key: string
+  icon: string
+  title: string
+  description: string
+}
+
+interface AboutForm {
+  id?: string
+  title: string
+  description: string
+  features: AboutFeatureForm[]
+}
+
+let featureKeySeq = 0
+const nextFeatureKey = () => `f${++featureKeySeq}`
+
+function normalizeAbout(raw: Record<string, unknown>): AboutForm {
+  const features = Array.isArray(raw.features) ? raw.features : []
+  return {
+    id: typeof raw.id === 'string' ? raw.id : undefined,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    description: typeof raw.description === 'string' ? raw.description : '',
+    features: features.map((f) => {
+      const feature = (f ?? {}) as Record<string, unknown>
+      return {
+        key: typeof feature.id === 'string' ? feature.id : nextFeatureKey(),
+        icon: typeof feature.icon === 'string' && feature.icon in ABOUT_ICONS ? feature.icon : ABOUT_ICON_NAMES[0],
+        title: typeof feature.title === 'string' ? feature.title : '',
+        description: typeof feature.description === 'string' ? feature.description : '',
       }
-    } catch (error) {
-      alert('Error deleting item: ' + (error as Error).message)
+    }),
+  }
+}
+
+async function loadAbout(): Promise<AboutForm> {
+  const res = await fetch('/api/admin/homepage/about')
+  if (!res.ok) throw new Error(await readError(res, 'Failed to load about section'))
+  return normalizeAbout(await res.json())
+}
+
+function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const toast = useToast()
+  const { form, setForm, loading, error, reload, dirty, commit, discard } = useSectionData(loadAbout)
+  const [saving, setSaving] = useState(false)
+  const [titleError, setTitleError] = useState<string | null>(null)
+  const [featureErrors, setFeatureErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+
+  const updateFeature = (key: string, patch: Partial<AboutFeatureForm>) => {
+    if (!form) return
+    setForm({ ...form, features: form.features.map((f) => (f.key === key ? { ...f, ...patch } : f)) })
+    if (featureErrors[key]) {
+      const next = { ...featureErrors }
+      delete next[key]
+      setFeatureErrors(next)
     }
   }
 
-  const sections = [
-    { id: 'hero', name: 'Hero Section', icon: Sparkles, color: 'bg-purple-100 text-purple-600' },
-    { id: 'categories', name: 'Featured Categories', icon: Type, color: 'bg-blue-100 text-blue-600' },
-    { id: 'products', name: 'Featured Products', icon: Package, color: 'bg-green-100 text-green-600' },
-    { id: 'testimonials', name: 'Testimonials', icon: MessageCircle, color: 'bg-pink-100 text-pink-600' },
-    { id: 'newsletter', name: 'Newsletter', icon: Mail, color: 'bg-indigo-100 text-indigo-600' },
-    { id: 'settings', name: 'Global Settings', icon: Settings, color: 'bg-gray-100 text-gray-600' }
-  ]
+  const moveFeature = (index: number, dir: -1 | 1) => {
+    if (!form) return
+    const target = index + dir
+    if (target < 0 || target >= form.features.length) return
+    const next = [...form.features]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    setForm({ ...form, features: next })
+  }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-8 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading homepage data...</p>
-        </div>
-      </div>
-    )
+  const handleSave = async () => {
+    if (!form) return
+    const nextTitleError = form.title.trim() ? null : 'Title is required.'
+    const nextFeatureErrors: Record<string, string> = {}
+    for (const f of form.features) {
+      if (!f.title.trim()) nextFeatureErrors[f.key] = 'Feature title is required.'
+      else if (!f.description.trim()) nextFeatureErrors[f.key] = 'Feature description is required.'
+    }
+    setTitleError(nextTitleError)
+    setFeatureErrors(nextFeatureErrors)
+    if (nextTitleError || Object.keys(nextFeatureErrors).length > 0) return
+
+    setSaving(true)
+    try {
+      const url = form.id ? `/api/admin/homepage/about?id=${form.id}` : '/api/admin/homepage/about'
+      const saved = await postJson<Record<string, unknown>>(
+        url,
+        form.id ? 'PUT' : 'POST',
+        {
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          features: form.features.map((f) => ({ icon: f.icon, title: f.title.trim(), description: f.description.trim() })),
+          isActive: true,
+        },
+        'Failed to save about section',
+      )
+      commit(normalizeAbout(saved))
+      toast.success('About section saved')
+    } catch (e) {
+      toast.error('Could not save about section', (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
+    <Card>
+      <CardHeader
+        title="About / why choose us"
+        description="A short pitch plus a list of key benefits with icons."
+        actions={!loading && !error && <SaveActions dirty={dirty} saving={saving} onSave={handleSave} onDiscard={discard} />}
+      />
+      {loading ? (
+        <LoadingState label="Loading about section…" className="min-h-[200px]" />
+      ) : error || !form ? (
+        <ErrorState title="Could not load about section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
+      ) : (
+        <div className="space-y-5">
+          <StorefrontNote>This content is saved and available through the API, but the storefront homepage does not render an about block yet.</StorefrontNote>
+          <Field label="Title" htmlFor="about-title" required error={titleError ?? undefined}>
+            <input
+              id="about-title"
+              type="text"
+              className={inputClassName}
+              value={form.title}
+              disabled={saving}
+              placeholder="Why choose our medical wear?"
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value })
+                setTitleError(null)
+              }}
+            />
+          </Field>
+          <Field label="Description" htmlFor="about-description">
+            <textarea
+              id="about-description"
+              rows={2}
+              className={inputClassName}
+              value={form.description}
+              disabled={saving}
+              placeholder="Designed with healthcare professionals in mind"
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </Field>
+
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Homepage CMS</h1>
-            <p className="text-gray-600">Manage your website's homepage content and layout</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setPreviewMode(!previewMode)}
-              className={`flex items-center px-4 py-2 rounded-xl transition-all duration-200 ${
-                previewMode 
-                  ? 'bg-green-100 text-green-700 border border-green-200'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-              }`}
-            >
-              {previewMode ? <Eye className="w-4 h-4 mr-2" /> : <Monitor className="w-4 h-4 mr-2" />}
-              {previewMode ? 'Preview Mode' : 'Edit Mode'}
-            </button>
-            <a 
-              href="/" 
-              target="_blank" 
-              className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors"
-            >
-              <Eye className="w-4 h-4 mr-2" />
-              View Live Site
-            </a>
+            <div className="mb-2 flex items-center justify-between">
+              <span className={cn(labelClassName, 'mb-0')}>
+                Features <span className="font-normal text-slate-400">({form.features.length}/{ABOUT_MAX_FEATURES})</span>
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Plus}
+                disabled={saving || form.features.length >= ABOUT_MAX_FEATURES}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    features: [...form.features, { key: nextFeatureKey(), icon: ABOUT_ICON_NAMES[0], title: '', description: '' }],
+                  })
+                }
+              >
+                Add feature
+              </Button>
+            </div>
+            {form.features.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200">
+                <EmptyState icon={CheckCircle2} title="No features yet" description="Add a few short benefits, e.g. premium fabrics or fast delivery." className="py-8" />
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {form.features.map((feature, index) => {
+                  const Icon = ABOUT_ICONS[feature.icon] ?? Shield
+                  const err = featureErrors[feature.key]
+                  return (
+                    <li key={feature.key} className={cn('flex gap-3 rounded-lg border p-3', err ? 'border-red-300' : 'border-slate-200')}>
+                      <OrderButtons index={index} count={form.features.length} disabled={saving} onMove={(dir) => moveFeature(index, dir)} />
+                      <div className="flex-1 space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+                          <div>
+                            <label htmlFor={`feat-icon-${feature.key}`} className={labelClassName}>
+                              Icon
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                                <Icon className="h-4 w-4" />
+                              </span>
+                              <select
+                                id={`feat-icon-${feature.key}`}
+                                className={inputClassName}
+                                value={feature.icon}
+                                disabled={saving}
+                                onChange={(e) => updateFeature(feature.key, { icon: e.target.value })}
+                              >
+                                {ABOUT_ICON_NAMES.map((name) => (
+                                  <option key={name} value={name}>
+                                    {name.replace(/([a-z])([A-Z0-9])/g, '$1 $2')}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <Field label="Title" htmlFor={`feat-title-${feature.key}`} required>
+                            <input
+                              id={`feat-title-${feature.key}`}
+                              type="text"
+                              className={inputClassName}
+                              value={feature.title}
+                              disabled={saving}
+                              placeholder="Premium quality"
+                              onChange={(e) => updateFeature(feature.key, { title: e.target.value })}
+                            />
+                          </Field>
+                        </div>
+                        <Field label="Description" htmlFor={`feat-desc-${feature.key}`} required error={err}>
+                          <input
+                            id={`feat-desc-${feature.key}`}
+                            type="text"
+                            className={inputClassName}
+                            value={feature.description}
+                            disabled={saving}
+                            placeholder="High-quality fabrics that withstand frequent washing"
+                            onChange={(e) => updateFeature(feature.key, { description: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Remove feature"
+                        title="Remove feature"
+                        icon={Trash2}
+                        disabled={saving}
+                        className="self-start hover:bg-red-50 hover:text-red-600"
+                        onClick={() => setForm({ ...form, features: form.features.filter((f) => f.key !== feature.key) })}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </div>
         </div>
-      </div>
+      )}
+    </Card>
+  )
+}
 
-      <div className="flex gap-8">
-        {/* Sidebar */}
-        <div className="w-80 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="font-bold text-gray-900 mb-6 text-lg">Page Sections</h3>
-          <div className="space-y-3">
-            {sections.map((section) => {
-              const Icon = section.icon
+/* ---------------------------------------------------------------------------
+ * Testimonials
+ * ------------------------------------------------------------------------- */
+
+interface Testimonial {
+  id: string
+  name: string
+  role: string
+  content: string
+  rating: number
+  socialMediaSource?: string | null
+  isActive: boolean
+  sortOrder: number
+}
+
+interface TestimonialForm {
+  name: string
+  role: string
+  content: string
+  rating: number
+  socialMediaSource: string
+}
+
+const EMPTY_TESTIMONIAL: TestimonialForm = { name: '', role: '', content: '', rating: 5, socialMediaSource: '' }
+
+const SOCIAL_SOURCES: { value: string; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { value: 'facebook', label: 'Facebook', icon: Facebook },
+  { value: 'instagram', label: 'Instagram', icon: Instagram },
+  { value: 'messenger', label: 'Messenger', icon: MessageSquare },
+  { value: 'whatsapp', label: 'WhatsApp', icon: Phone },
+  { value: 'tiktok', label: 'TikTok', icon: Play },
+]
+
+function testimonialPutBody(item: Testimonial, overrides: Partial<Testimonial> = {}) {
+  const merged = { ...item, ...overrides }
+  return {
+    name: merged.name,
+    role: merged.role,
+    content: merged.content,
+    rating: merged.rating,
+    socialMediaSource: merged.socialMediaSource || null,
+    isActive: merged.isActive,
+    sortOrder: merged.sortOrder,
+  }
+}
+
+function Stars({ value, onChange, disabled }: { value: number; onChange?: (v: number) => void; disabled?: boolean }) {
+  if (!onChange) {
+    return (
+      <span className="inline-flex" aria-label={`${value} out of 5 stars`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Star key={n} className={cn('h-4 w-4', n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300')} />
+        ))}
+      </span>
+    )
+  }
+  return (
+    <div className="inline-flex gap-0.5" role="radiogroup" aria-label="Rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+          disabled={disabled}
+          onClick={() => onChange(n)}
+          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50"
+        >
+          <Star className={cn('h-6 w-6 transition-colors', n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300 hover:text-amber-300')} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function TestimonialsEditor() {
+  const toast = useToast()
+  const confirm = useConfirm()
+  const [items, setItems] = useState<Testimonial[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Testimonial | null>(null)
+  const [form, setForm] = useState<TestimonialForm>(EMPTY_TESTIMONIAL)
+  const [errors, setErrors] = useState<Partial<Record<keyof TestimonialForm, string>>>({})
+  const [saving, setSaving] = useState(false)
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoadError(null)
+      const res = await fetch('/api/admin/homepage/testimonials?all=true')
+      if (!res.ok) throw new Error(await readError(res, 'Failed to load testimonials'))
+      const data: Testimonial[] = await res.json()
+      setItems([...data].sort((a, b) => a.sortOrder - b.sortOrder))
+    } catch (e) {
+      setLoadError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const openAdd = () => {
+    setEditing(null)
+    setForm(EMPTY_TESTIMONIAL)
+    setErrors({})
+    setModalOpen(true)
+  }
+
+  const openEdit = (item: Testimonial) => {
+    setEditing(item)
+    setForm({ name: item.name, role: item.role, content: item.content, rating: item.rating, socialMediaSource: item.socialMediaSource || '' })
+    setErrors({})
+    setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    if (saving) return
+    setModalOpen(false)
+    setEditing(null)
+  }
+
+  const update = (patch: Partial<TestimonialForm>) => {
+    setForm({ ...form, ...patch })
+    const cleared = { ...errors }
+    for (const key of Object.keys(patch) as (keyof TestimonialForm)[]) delete cleared[key]
+    setErrors(cleared)
+  }
+
+  const handleSave = async () => {
+    const next: typeof errors = {}
+    if (!form.name.trim()) next.name = 'Name is required.'
+    if (!form.role.trim()) next.role = 'Role is required.'
+    if (!form.content.trim()) next.content = 'Testimonial text is required.'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    setSaving(true)
+    try {
+      const fields = {
+        name: form.name.trim(),
+        role: form.role.trim(),
+        content: form.content.trim(),
+        rating: form.rating,
+        socialMediaSource: form.socialMediaSource || null,
+      }
+      if (editing) {
+        await postJson(`/api/admin/homepage/testimonials?id=${editing.id}`, 'PUT', testimonialPutBody(editing, fields), 'Failed to update testimonial')
+      } else {
+        await postJson('/api/admin/homepage/testimonials', 'POST', { ...fields, isActive: true, sortOrder: items.length }, 'Failed to add testimonial')
+      }
+      toast.success(editing ? 'Testimonial updated' : 'Testimonial added')
+      setModalOpen(false)
+      setEditing(null)
+      await fetchData()
+    } catch (e) {
+      toast.error('Could not save testimonial', (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async (item: Testimonial) => {
+    await confirm({
+      title: 'Delete testimonial?',
+      description: `The testimonial from ${item.name} will be permanently deleted. This cannot be undone.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/homepage/testimonials?id=${item.id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error(await readError(res, 'Failed to delete testimonial'))
+        toast.success('Testimonial deleted')
+        await fetchData()
+      },
+    })
+  }
+
+  const toggleActive = async (item: Testimonial) => {
+    setBusyId(item.id)
+    try {
+      await postJson(`/api/admin/homepage/testimonials?id=${item.id}`, 'PUT', testimonialPutBody(item, { isActive: !item.isActive }), 'Failed to update testimonial')
+      toast.success(item.isActive ? 'Hidden from homepage' : 'Visible on homepage')
+      await fetchData()
+    } catch (e) {
+      toast.error('Could not update', (e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const move = async (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= items.length) return
+    const reordered = [...items]
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    const changed = reordered.map((item, i) => ({ item, sortOrder: i })).filter(({ item, sortOrder }) => item.sortOrder !== sortOrder)
+    setBusyId(items[index].id)
+    setItems(reordered.map((item, i) => ({ ...item, sortOrder: i })))
+    try {
+      await Promise.all(
+        changed.map(({ item, sortOrder }) =>
+          postJson(`/api/admin/homepage/testimonials?id=${item.id}`, 'PUT', testimonialPutBody(item, { sortOrder }), 'Failed to reorder'),
+        ),
+      )
+    } catch (e) {
+      toast.error('Could not reorder', (e as Error).message)
+    } finally {
+      setBusyId(null)
+      await fetchData()
+    }
+  }
+
+  const activeCount = items.filter((i) => i.isActive).length
+
+  return (
+    <Card>
+      <CardHeader
+        title="Customer testimonials"
+        description={loading ? 'Reviews shown on the homepage.' : `${items.length} testimonial${items.length === 1 ? '' : 's'} · ${activeCount} visible on the homepage.`}
+        actions={
+          <Button icon={Plus} onClick={openAdd} disabled={loading || !!loadError}>
+            Add testimonial
+          </Button>
+        }
+      />
+      {loading ? (
+        <LoadingState label="Loading testimonials…" className="min-h-[200px]" />
+      ) : loadError ? (
+        <ErrorState title="Could not load testimonials" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+      ) : items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-slate-200">
+          <EmptyState
+            icon={MessageCircle}
+            title="No testimonials yet"
+            description="Real customer reviews build trust. Add a quote, the customer's role and where it came from."
+            action={
+              <Button icon={Plus} onClick={openAdd}>
+                Add your first testimonial
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          {items.map((item, index) => {
+            const source = SOCIAL_SOURCES.find((s) => s.value === item.socialMediaSource)
+            const busy = busyId === item.id
+            return (
+              <li key={item.id} className={cn('flex items-start gap-3 p-3 sm:gap-4', !item.isActive && 'bg-slate-50/60')}>
+                <OrderButtons index={index} count={items.length} disabled={busy} onMove={(dir) => move(index, dir)} />
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold uppercase text-white">
+                  {item.name.trim().charAt(0) || '?'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className={cn('text-sm font-medium', item.isActive ? 'text-slate-900' : 'text-slate-500')}>{item.name}</p>
+                    <span className="text-xs text-slate-500">{item.role}</span>
+                    <Stars value={item.rating} />
+                    {source && (
+                      <Badge tone="sky">
+                        <source.icon className="h-3 w-3" />
+                        {source.label}
+                      </Badge>
+                    )}
+                    <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-sm text-slate-600">&ldquo;{item.content}&rdquo;</p>
+                </div>
+                <div className="flex flex-shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    title={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    icon={item.isActive ? Eye : EyeOff}
+                    loading={busy}
+                    onClick={() => toggleActive(item)}
+                  />
+                  <Button variant="ghost" size="sm" aria-label="Edit" title="Edit" icon={Pencil} disabled={busy} onClick={() => openEdit(item)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Delete"
+                    title="Delete"
+                    icon={Trash2}
+                    disabled={busy}
+                    className="hover:bg-red-50 hover:text-red-600"
+                    onClick={() => handleDelete(item)}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        locked={saving}
+        size="lg"
+        title={editing ? 'Edit testimonial' : 'Add testimonial'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closeModal} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} loading={saving}>
+              {editing ? 'Save changes' : 'Add testimonial'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Customer name" htmlFor="t-name" required error={errors.name}>
+              <input id="t-name" type="text" className={inputClassName} value={form.name} disabled={saving} placeholder="Amira B." onChange={(e) => update({ name: e.target.value })} />
+            </Field>
+            <Field label="Role" htmlFor="t-role" required error={errors.role}>
+              <input id="t-role" type="text" className={inputClassName} value={form.role} disabled={saving} placeholder="Medical student, Nurse…" onChange={(e) => update({ role: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="Testimonial" htmlFor="t-content" required error={errors.content}>
+            <textarea id="t-content" rows={4} className={inputClassName} value={form.content} disabled={saving} placeholder="What did the customer say?" onChange={(e) => update({ content: e.target.value })} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className={labelClassName}>Rating</span>
+              <Stars value={form.rating} onChange={(rating) => update({ rating })} disabled={saving} />
+            </div>
+            <Field label="Source" htmlFor="t-source" hint="Where the review was posted (optional).">
+              <select id="t-source" className={inputClassName} value={form.socialMediaSource} disabled={saving} onChange={(e) => update({ socialMediaSource: e.target.value })}>
+                <option value="">Not specified</option>
+                {SOCIAL_SOURCES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+      </Modal>
+    </Card>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * Page
+ * ------------------------------------------------------------------------- */
+
+export default function HomepageEditorPage() {
+  const [active, setActive] = useState<SectionId>('hero')
+  const [dirty, setDirty] = useState<Partial<Record<SectionId, boolean>>>({})
+
+  const setSectionDirty = useCallback((id: SectionId, value: boolean) => {
+    setDirty((prev) => (prev[id] === value ? prev : { ...prev, [id]: value }))
+  }, [])
+  const onHeroDirty = useCallback((v: boolean) => setSectionDirty('hero', v), [setSectionDirty])
+  const onNewsletterDirty = useCallback((v: boolean) => setSectionDirty('newsletter', v), [setSectionDirty])
+  const onAboutDirty = useCallback((v: boolean) => setSectionDirty('about', v), [setSectionDirty])
+
+  const anyDirty = Object.values(dirty).some(Boolean)
+  useEffect(() => {
+    if (!anyDirty) return
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [anyDirty])
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Homepage"
+        description="Edit the content of each section of the storefront homepage. Sections save independently."
+        actions={
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+          >
+            <ExternalLink className="h-4 w-4" />
+            View live site
+          </a>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <nav aria-label="Homepage sections" className="lg:sticky lg:top-6 lg:self-start">
+          <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm lg:flex-col lg:overflow-visible">
+            {SECTIONS.map((section) => {
+              const isActive = active === section.id
+              const isDirty = !!dirty[section.id]
               return (
                 <button
                   key={section.id}
-                  onClick={() => setActiveSection(section.id)}
-                  className={`w-full flex items-center px-4 py-3 rounded-xl text-left transition-all duration-200 ${
-                    activeSection === section.id
-                      ? section.color + ' border-2 border-current transform scale-105 shadow-lg'
-                      : 'text-gray-700 hover:bg-gray-50 border-2 border-transparent'
-                  }`}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setActive(section.id)}
+                  className={cn(
+                    'flex flex-shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors',
+                    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                  )}
                 >
-                  <div className={`p-2 rounded-lg mr-4 ${
-                    activeSection === section.id ? 'bg-white/20' : 'bg-gray-100'
-                  }`}>
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-semibold">{section.name}</div>
-                    <div className="text-xs opacity-70">
-                      {section.id === 'hero' && 'Main banner area'}
-                      {section.id === 'categories' && 'Featured product categories'}
-                      {section.id === 'products' && 'Highlighted products'}
-                      {section.id === 'testimonials' && 'Customer reviews'}
-                      {section.id === 'newsletter' && 'Email subscription'}
-                      {section.id === 'settings' && 'Global page settings'}
-                    </div>
-                  </div>
+                  <section.icon className="h-4 w-4 flex-shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{section.label}</span>
+                    <span className={cn('hidden text-xs font-normal lg:block', isActive ? 'text-slate-300' : 'text-slate-400')}>{section.description}</span>
+                  </span>
+                  {isDirty && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-amber-400" aria-label="Unsaved changes" title="Unsaved changes" />}
                 </button>
               )
             })}
           </div>
-          
-          <div className="mt-8 p-4 bg-blue-50 rounded-xl border border-blue-200">
-            <h4 className="font-semibold text-blue-900 mb-2">💡 Quick Tip</h4>
-            <p className="text-sm text-blue-700">
-              {activeSection === 'hero' && 'Use high-quality images or videos that showcase your medical products. Recommended size: 1920x1080px.'}
-              {activeSection === 'categories' && 'Select your most popular product categories to feature on the homepage.'}
-              {activeSection === 'products' && 'Choose your best-selling or newest products to attract customer attention.'}
-              {activeSection === 'testimonials' && 'Real customer reviews build trust. Include photos and detailed roles.'}
-              {activeSection === 'newsletter' && 'Offer incentives like discounts for email subscriptions.'}
-              {activeSection === 'settings' && 'Configure global settings that affect the entire homepage.'}
-            </p>
+        </nav>
+
+        {/* All sections stay mounted so unsaved edits survive switching tabs. */}
+        <div className="min-w-0">
+          <div className={active === 'hero' ? '' : 'hidden'}>
+            <HeroEditor onDirtyChange={onHeroDirty} />
+          </div>
+          <div className={active === 'categories' ? '' : 'hidden'}>
+            <FeaturedCategories />
+          </div>
+          <div className={active === 'products' ? '' : 'hidden'}>
+            <FeaturedProducts />
+          </div>
+          <div className={active === 'testimonials' ? '' : 'hidden'}>
+            <TestimonialsEditor />
+          </div>
+          <div className={active === 'newsletter' ? '' : 'hidden'}>
+            <NewsletterEditor onDirtyChange={onNewsletterDirty} />
+          </div>
+          <div className={active === 'about' ? '' : 'hidden'}>
+            <AboutEditor onDirtyChange={onAboutDirty} />
           </div>
         </div>
-
-        {/* Main Content */}
-        <div className="flex-1 bg-white rounded-xl shadow-sm border border-gray-200">
-          {activeSection === 'hero' && (
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-gray-800">Hero Section</h2>
-                <button 
-                  onClick={() => saveSection('hero', heroData, heroData.id ? 'PUT' : 'POST')}
-                  disabled={saving}
-                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                  Save Changes
-                </button>
-              </div>
-
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Hero Title</label>
-                  <input
-                    type="text"
-                    value={heroData.title || ''}
-                    onChange={(e) => setHeroData({...heroData, title: e.target.value})}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter hero title"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Hero Subtitle</label>
-                  <textarea
-                    value={heroData.subtitle || ''}
-                    onChange={(e) => setHeroData({...heroData, subtitle: e.target.value})}
-                    rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter hero subtitle"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Button Text</label>
-                  <input
-                    type="text"
-                    value={heroData.buttonText || ''}
-                    onChange={(e) => setHeroData({...heroData, buttonText: e.target.value})}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter button text"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-800 mb-2">Button Link</label>
-                    <input
-                      type="text"
-                      value={heroData.buttonLink || ''}
-                      onChange={(e) => setHeroData({...heroData, buttonLink: e.target.value})}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="/products"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-800 mb-2">Media Type</label>
-                    <select
-                      value={heroData.mediaType || 'image'}
-                      onChange={(e) => setHeroData({...heroData, mediaType: e.target.value as 'image' | 'video'})}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="image">Image</option>
-                      <option value="video">Video</option>
-                    </select>
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">
-                    {heroData.mediaType === 'image' ? 'Hero Images' : 'Hero Video'}
-                  </label>
-                  <MultiImageUploader
-                    currentImages={heroData.mediaType === 'image' ? (heroData.mediaUrls || heroData.mediaUrl) : heroData.mediaUrl}
-                    onImagesChange={(urls) => {
-                      if (heroData.mediaType === 'image') {
-                        if (Array.isArray(urls)) {
-                          setHeroData({...heroData, mediaUrls: urls, mediaUrl: urls[0] || ''})
-                        } else {
-                          setHeroData({...heroData, mediaUrls: urls ? [urls] : [], mediaUrl: urls})
-                        }
-                      } else {
-                        setHeroData({...heroData, mediaUrl: urls as string})
-                      }
-                    }}
-                    mediaType={heroData.mediaType}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'categories' && (
-            <FeaturedCategories />
-          )}
-
-          {activeSection === 'products' && (
-            <FeaturedProducts />
-          )}
-
-          {activeSection === 'testimonials' && (
-            <TestimonialsSection 
-              testimonials={testimonials} 
-              onRefresh={fetchHomepageData}
-              onSave={(data) => saveSection('testimonials', data, data.id ? 'PUT' : 'POST')}
-              onDelete={(id) => deleteItem('testimonials', id)}
-              saving={saving}
-            />
-          )}
-
-          {activeSection === 'newsletter' && (
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-gray-800">Newsletter Section</h2>
-                <button 
-                  onClick={() => saveSection('newsletter', newsletterData, newsletterData.id ? 'PUT' : 'POST')}
-                  disabled={saving}
-                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                  Save Changes
-                </button>
-              </div>
-
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Title</label>
-                  <input
-                    type="text"
-                    value={newsletterData.title || ''}
-                    onChange={(e) => setNewsletterData({...newsletterData, title: e.target.value})}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Stay Updated"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-2">Description</label>
-                  <textarea
-                    value={newsletterData.description || ''}
-                    onChange={(e) => setNewsletterData({...newsletterData, description: e.target.value})}
-                    rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Get exclusive offers and updates..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-800 mb-2">Email Placeholder</label>
-                    <input
-                      type="text"
-                      value={newsletterData.placeholder || ''}
-                      onChange={(e) => setNewsletterData({...newsletterData, placeholder: e.target.value})}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Enter your email"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-800 mb-2">Button Text</label>
-                    <input
-                      type="text"
-                      value={newsletterData.buttonText || ''}
-                      onChange={(e) => setNewsletterData({...newsletterData, buttonText: e.target.value})}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Subscribe"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }

@@ -12,16 +12,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
     }
 
-    // Validate file type
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
-    if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json({ error: 'Invalid file type. Only images are allowed.' }, { status: 400 })
+    // Validate file type (images everywhere; videos are used by the homepage hero)
+    const imageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
+    const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime']
+    const isVideo = videoTypes.includes(file.type)
+    if (!imageTypes.includes(file.type) && !isVideo) {
+      return NextResponse.json(
+        { error: 'Invalid file type. Only images (JPEG, PNG, GIF, WebP) or videos (MP4, WebM) are allowed.' },
+        { status: 400 },
+      )
     }
 
-    // Validate file size (5MB max)
-    const maxSize = 5 * 1024 * 1024 // 5MB
+    // Validate file size (5MB for images, 50MB for videos)
+    const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024
     if (file.size > maxSize) {
-      return NextResponse.json({ error: 'File too large. Maximum size is 5MB.' }, { status: 400 })
+      return NextResponse.json({ error: `File too large. Maximum size is ${isVideo ? '50MB' : '5MB'}.` }, { status: 400 })
     }
 
     const bytes = await file.arrayBuffer()

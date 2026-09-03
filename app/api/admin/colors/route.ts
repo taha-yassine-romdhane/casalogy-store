@@ -77,13 +77,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if color with same hex code exists
+    // Check if color with same hex code or name exists (both are unique)
     const existingColor = await prisma.color.findFirst({
-      where: { hexCode: hexCode.toLowerCase() }
+      where: { OR: [{ hexCode: hexCode.toLowerCase() }, { name: name.trim() }] }
     })
     if (existingColor) {
       return NextResponse.json(
-        { error: 'Color with this hex code already exists' },
+        { error: existingColor.hexCode === hexCode.toLowerCase() ? 'Color with this hex code already exists' : 'Color with this name already exists' },
         { status: 400 }
       )
     }

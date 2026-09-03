@@ -64,19 +64,23 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { name, description, sortOrder } = body
+    const { name, slug: requestedSlug, description, image, isActive, sortOrder } = body
 
-    if (!name) {
+    if (typeof name !== 'string' || !name.trim()) {
       return NextResponse.json(
         { error: 'Name is required' },
         { status: 400 }
       )
     }
 
-    // Generate slug from name
-    const slug = name.toLowerCase()
+    // Generate slug from the requested slug (if any) or the name
+    const slugify = (value: string) => value.toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')
+    const slug = typeof requestedSlug === 'string' && requestedSlug.trim() ? slugify(requestedSlug) : slugify(name)
+    if (!slug) {
+      return NextResponse.json({ error: 'Slug must contain letters or numbers' }, { status: 400 })
+    }
 
     // Check if category with same name or slug exists
     const existingCategory = await prisma.category.findFirst({
@@ -89,7 +93,7 @@ export async function POST(request: NextRequest) {
     })
     if (existingCategory) {
       return NextResponse.json(
-        { error: 'Category with this name already exists' },
+        { error: existingCategory.name === name.trim() ? 'A category with this name already exists' : 'A category with this slug already exists' },
         { status: 400 }
       )
     }
@@ -103,9 +107,10 @@ export async function POST(request: NextRequest) {
       data: {
         name: name.trim(),
         slug,
-        description: description?.trim() || null,
-        sortOrder: sortOrder || (maxSortOrder._max.sortOrder || 0) + 1,
-        isActive: true
+        description: typeof description === 'string' && description.trim() ? description.trim() : null,
+        image: typeof image === 'string' && image.trim() ? image.trim() : null,
+        sortOrder: Number.isInteger(sortOrder) ? sortOrder : (maxSortOrder._max.sortOrder || 0) + 1,
+        isActive: typeof isActive === 'boolean' ? isActive : true
       }
     })
 
