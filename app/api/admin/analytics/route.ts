@@ -140,13 +140,13 @@ export async function GET(request: NextRequest) {
     interface TrendRow { period: Date; revenue: string; order_count: string | bigint }
     const safeUnit = ['day', 'week', 'month'].includes(truncUnit) ? truncUnit : 'day'
     const trendRows = await prisma.$queryRawUnsafe<TrendRow[]>(
-      `SELECT DATE_TRUNC('${safeUnit}', created_at) AS period,
+      `SELECT DATE_TRUNC('${safeUnit}', "createdAt") AS period,
               COALESCE(SUM(total), 0) AS revenue,
               COUNT(*) AS order_count
        FROM orders
-       WHERE payment_status = 'PAID'
-         AND created_at >= $1 AND created_at <= $2
-       GROUP BY DATE_TRUNC('${safeUnit}', created_at)
+       WHERE "paymentStatus" = 'PAID'
+         AND "createdAt" >= $1 AND "createdAt" <= $2
+       GROUP BY DATE_TRUNC('${safeUnit}', "createdAt")
        ORDER BY period`,
       periods.current.start,
       periods.current.end
@@ -164,11 +164,11 @@ export async function GET(request: NextRequest) {
               COALESCE(SUM(oi.price), 0) AS revenue,
               COALESCE(SUM(oi.quantity), 0) AS units
        FROM order_items oi
-       JOIN products p ON oi.product_id = p.id
-       JOIN categories c ON p.category_id = c.id
-       JOIN orders o ON oi.order_id = o.id
-       WHERE o.payment_status = 'PAID'
-         AND o.created_at >= $1 AND o.created_at <= $2
+       JOIN products p ON oi."productId" = p.id
+       JOIN categories c ON p."categoryId" = c.id
+       JOIN orders o ON oi."orderId" = o.id
+       WHERE o."paymentStatus" = 'PAID'
+         AND o."createdAt" >= $1 AND o."createdAt" <= $2
        GROUP BY c.id, c.name
        ORDER BY revenue DESC
        LIMIT 6`,
