@@ -1,58 +1,28 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
+/** Prisma Decimal (or null) -> plain JS number. */
+const toNumber = (value: unknown): number => (value == null ? 0 : Number(value))
 
 export async function GET() {
   try {
-    // Get stats in parallel for better performance
+    const now = new Date()
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+
+    const thisMonth = { createdAt: { gte: currentMonthStart } }
+    const lastMonth = { createdAt: { gte: lastMonthStart, lt: currentMonthStart } }
+
     const [
       totalProducts,
       totalUsers,
       totalOrders,
       revenueResult,
       pendingStudentVerifications,
-      recentMessages
-    ] = await Promise.all([
-      prisma.product.count({
-        where: { isActive: true }
-      }),
-      prisma.user.count(),
-      prisma.order.count(),
-      prisma.order.aggregate({
-        _sum: {
-          total: true
-        },
-        where: {
-          paymentStatus: 'PAID'
-        }
-      }),
-      prisma.user.count({
-        where: {
-          isStudent: true,
-          studentVerified: false
-        }
-      }),
-      prisma.contactMessage.findMany({
-        take: 5,
-        orderBy: {
-          createdAt: 'desc'
-        },
-        select: {
-          id: true,
-          name: true,
-          subject: true,
-          createdAt: true,
-          isRead: true
-        }
-      })
-    ])
-
-    // Calculate monthly growth (comparing with last month)
-    const currentMonth = new Date()
-    const lastMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
-    const currentMonthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)
-
-    const [
+      pendingOrders,
+      unreadMessages,
+      recentMessages,
+      recentOrders,
       currentMonthProducts,
       lastMonthProducts,
       currentMonthUsers,
@@ -60,106 +30,89 @@ export async function GET() {
       currentMonthOrders,
       lastMonthOrders,
       currentMonthRevenue,
-      lastMonthRevenue
+      lastMonthRevenue,
     ] = await Promise.all([
-      prisma.product.count({
-        where: {
-          isActive: true,
-          createdAt: {
-            gte: currentMonthStart
-          }
-        }
+      prisma.product.count({ where: { isActive: true } }),
+      prisma.user.count({ where: { role: 'CLIENT' } }),
+      prisma.order.count(),
+      prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: 'PAID' } }),
+      prisma.user.count({ where: { isStudent: true, studentVerified: false } }),
+      prisma.order.count({ where: { status: 'PENDING' } }),
+      prisma.contactMessage.count({ where: { isRead: false } }),
+      prisma.contactMessage.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, name: true, subject: true, createdAt: true, isRead: true },
       }),
-      prisma.product.count({
-        where: {
-          isActive: true,
-          createdAt: {
-            gte: lastMonth,
-            lt: currentMonthStart
-          }
-        }
-      }),
-      prisma.user.count({
-        where: {
-          createdAt: {
-            gte: currentMonthStart
-          }
-        }
-      }),
-      prisma.user.count({
-        where: {
-          createdAt: {
-            gte: lastMonth,
-            lt: currentMonthStart
-          }
-        }
-      }),
-      prisma.order.count({
-        where: {
-          createdAt: {
-            gte: currentMonthStart
-          }
-        }
-      }),
-      prisma.order.count({
-        where: {
-          createdAt: {
-            gte: lastMonth,
-            lt: currentMonthStart
-          }
-        }
-      }),
-      prisma.order.aggregate({
-        _sum: {
-          total: true
+      prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          orderNumber: true,
+          total: true,
+          status: true,
+          createdAt: true,
+          user: { select: { firstName: true, lastName: true } },
         },
-        where: {
-          paymentStatus: 'PAID',
-          createdAt: {
-            gte: currentMonthStart
-          }
-        }
       }),
-      prisma.order.aggregate({
-        _sum: {
-          total: true
-        },
-        where: {
-          paymentStatus: 'PAID',
-          createdAt: {
-            gte: lastMonth,
-            lt: currentMonthStart
-          }
-        }
-      })
+      prisma.product.count({ where: { isActive: true, ...thisMonth } }),
+      prisma.product.count({ where: { isActive: true, ...lastMonth } }),
+      prisma.user.count({ where: { role: 'CLIENT', ...thisMonth } }),
+      prisma.user.count({ where: { role: 'CLIENT', ...lastMonth } }),
+      prisma.order.count({ where: thisMonth }),
+      prisma.order.count({ where: lastMonth }),
+      prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: 'PAID', ...thisMonth } }),
+      prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: 'PAID', ...lastMonth } }),
     ])
 
-    const stats = {
+    const recentActivity = [
+      ...recentMessages.map((m) => ({
+        id: `message-${m.id}`,
+        kind: 'message' as const,
+        title: `New message from ${m.name}`,
+        detail: m.subject,
+        time: m.createdAt.toISOString(),
+        href: '/admin/messages',
+        highlight: !m.isRead,
+      })),
+      ...recentOrders.map((o) => ({
+        id: `order-${o.id}`,
+        kind: 'order' as const,
+        title: `Order #${o.orderNumber} from ${o.user.firstName} ${o.user.lastName}`.trim(),
+        detail: `${toNumber(o.total).toFixed(2)} TND · ${o.status.toLowerCase()}`,
+        time: o.createdAt.toISOString(),
+        href: '/admin/orders',
+        highlight: o.status === 'PENDING',
+      })),
+    ]
+      .sort((a, b) => (a.time < b.time ? 1 : -1))
+      .slice(0, 8)
+
+    return NextResponse.json({
       totalProducts,
       totalUsers,
       totalOrders,
-      revenue: revenueResult._sum.total || 0,
+      revenue: toNumber(revenueResult._sum.total),
       pendingStudentVerifications,
-      growth: {
-        products: currentMonthProducts - lastMonthProducts,
-        users: currentMonthUsers - lastMonthUsers,
-        orders: currentMonthOrders - lastMonthOrders,
-        revenue: (currentMonthRevenue._sum.total || 0) - (lastMonthRevenue._sum.total || 0)
+      pendingOrders,
+      unreadMessages,
+      thisMonth: {
+        products: currentMonthProducts,
+        users: currentMonthUsers,
+        orders: currentMonthOrders,
+        revenue: toNumber(currentMonthRevenue._sum.total),
       },
-      recentActivity: recentMessages.map(message => ({
-        id: message.id,
-        description: `New message from ${message.name}: ${message.subject}`,
-        time: message.createdAt,
-        type: message.isRead ? 'read' : 'unread'
-      }))
-    }
-
-    return NextResponse.json(stats)
+      lastMonth: {
+        products: lastMonthProducts,
+        users: lastMonthUsers,
+        orders: lastMonthOrders,
+        revenue: toNumber(lastMonthRevenue._sum.total),
+      },
+      recentActivity,
+    })
   } catch (error) {
     console.error('Dashboard API Error:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch dashboard data' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to fetch dashboard data' }, { status: 500 })
   }
 }

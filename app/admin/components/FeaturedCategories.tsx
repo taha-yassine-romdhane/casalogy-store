@@ -1,440 +1,436 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Loader2, Image as ImageIcon, X, Check, Upload, AlertCircle } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, LayoutGrid, Pencil, Plus, Trash2 } from 'lucide-react'
+import ImageUpload from './ImageUpload'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Modal,
+  inputClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
 
 interface Category {
   id: string
   name: string
   slug: string
-  description?: string
-  image?: string
+  description?: string | null
+  image?: string | null
+  isActive?: boolean
 }
 
 interface FeaturedCategory {
-  id?: string
+  id: string
   categoryId: string
-  title?: string
-  description?: string
-  imageUrl?: string
+  title?: string | null
+  description?: string | null
+  imageUrl?: string | null
   isActive: boolean
   sortOrder: number
   category?: Category
 }
 
-// Compact inline image uploader for use inside modals
-function CompactImageUpload({ value, onChange }: { value: string; onChange: (url: string) => void }) {
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState('')
+interface FormState {
+  categoryId: string
+  title: string
+  description: string
+  imageUrl: string
+}
 
-  const handleFile = async (file: File) => {
-    if (!file.type.startsWith('image/')) { setError('Images only'); return }
-    if (file.size > 5 * 1024 * 1024) { setError('Max 5 MB'); return }
-    setError('')
-    setUploading(true)
-    try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error()
-      const { url } = await res.json()
-      onChange(url)
-    } catch {
-      setError('Upload failed — try again')
-    } finally {
-      setUploading(false)
-    }
+const EMPTY_FORM: FormState = { categoryId: '', title: '', description: '', imageUrl: '' }
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json()
+    return body?.error || body?.message || fallback
+  } catch {
+    return fallback
   }
+}
 
-  return (
-    <div className="space-y-2">
-      {value ? (
-        <div className="relative flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <img src={value} alt="Category" className="w-16 h-16 object-cover rounded-lg flex-shrink-0 border border-slate-200" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-slate-700 truncate">{value.split('/').pop()}</p>
-            <p className="text-xs text-emerald-600 mt-0.5 flex items-center gap-1"><Check className="w-3 h-3" /> Uploaded</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onChange('')}
-            className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ) : (
-        <label className={`flex items-center gap-3 p-3 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${
-          uploading ? 'border-blue-300 bg-blue-50' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-        }`}>
-          <input
-            type="file" accept="image/*" className="hidden"
-            onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
-            disabled={uploading}
-          />
-          <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
-            {uploading ? <Loader2 className="w-5 h-5 text-blue-500 animate-spin" /> : <Upload className="w-5 h-5 text-slate-400" />}
-          </div>
-          <div>
-            <p className="text-sm font-medium text-slate-600">{uploading ? 'Uploading…' : 'Click to upload image'}</p>
-            <p className="text-xs text-slate-400">JPG, PNG, WebP · max 5 MB</p>
-          </div>
-        </label>
-      )}
-      {error && (
-        <p className="text-xs text-red-600 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{error}</p>
-      )}
-    </div>
-  )
+/** Full PUT body: the API writes every field it receives, so always send the complete record. */
+function toPutBody(item: FeaturedCategory, overrides: Partial<FeaturedCategory> = {}) {
+  const merged = { ...item, ...overrides }
+  return {
+    categoryId: merged.categoryId,
+    title: merged.title || null,
+    description: merged.description || null,
+    imageUrl: merged.imageUrl || null,
+    isActive: merged.isActive,
+    sortOrder: merged.sortOrder,
+  }
 }
 
 export default function FeaturedCategories() {
-  const [featuredCategories, setFeaturedCategories] = useState<FeaturedCategory[]>([])
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [items, setItems] = useState<FeaturedCategory[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<FeaturedCategory | null>(null)
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [showModal, setShowModal] = useState(false)
-  const [editingCategory, setEditingCategory] = useState<FeaturedCategory | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  // Form state
-  const [selectedCategoryId, setSelectedCategoryId] = useState('')
-  const [customTitle, setCustomTitle] = useState('')
-  const [customDescription, setCustomDescription] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
-  const [sortOrderInput, setSortOrderInput] = useState(0)
-  const [formError, setFormError] = useState('')
-
-  useEffect(() => { fetchData() }, [])
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
-      setLoading(true)
+      setLoadError(null)
       const [featuredRes, categoriesRes] = await Promise.all([
         fetch('/api/admin/homepage/featured-categories'),
         fetch('/api/admin/categories'),
       ])
-      if (featuredRes.ok) setFeaturedCategories(await featuredRes.json())
-      if (categoriesRes.ok) setCategories(await categoriesRes.json())
-    } catch (err) {
-      console.error(err)
+      if (!featuredRes.ok) throw new Error(await readError(featuredRes, 'Failed to load featured categories'))
+      if (!categoriesRes.ok) throw new Error(await readError(categoriesRes, 'Failed to load categories'))
+      const featured: FeaturedCategory[] = await featuredRes.json()
+      setItems([...featured].sort((a, b) => a.sortOrder - b.sortOrder))
+      setCategories(await categoriesRes.json())
+    } catch (error) {
+      setLoadError((error as Error).message)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const featuredCategoryIds = useMemo(() => new Set(items.map((i) => i.categoryId)), [items])
+  const selectableCategories = useMemo(
+    () => categories.filter((c) => !featuredCategoryIds.has(c.id) || c.id === editing?.categoryId),
+    [categories, featuredCategoryIds, editing],
+  )
 
   const openAdd = () => {
-    setEditingCategory(null)
-    setSelectedCategoryId('')
-    setCustomTitle('')
-    setCustomDescription('')
-    setImageUrl('')
-    setSortOrderInput(featuredCategories.length)
-    setFormError('')
-    setShowModal(true)
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setFormError(null)
+    setModalOpen(true)
   }
 
-  const openEdit = (cat: FeaturedCategory) => {
-    setEditingCategory(cat)
-    setSelectedCategoryId(cat.categoryId)
-    setCustomTitle(cat.title || '')
-    setCustomDescription(cat.description || '')
-    setImageUrl(cat.imageUrl || '')
-    setSortOrderInput(cat.sortOrder)
-    setFormError('')
-    setShowModal(true)
+  const openEdit = (item: FeaturedCategory) => {
+    setEditing(item)
+    setForm({
+      categoryId: item.categoryId,
+      title: item.title || '',
+      description: item.description || '',
+      imageUrl: item.imageUrl || '',
+    })
+    setFormError(null)
+    setModalOpen(true)
   }
 
-  const closeModal = () => { setShowModal(false); setEditingCategory(null) }
+  const closeModal = () => {
+    if (saving) return
+    setModalOpen(false)
+    setEditing(null)
+  }
 
   const handleSave = async () => {
-    if (!selectedCategoryId) { setFormError('Please select a category'); return }
-    setFormError('')
+    if (!form.categoryId) {
+      setFormError('Please choose a category.')
+      return
+    }
+    setFormError(null)
     setSaving(true)
     try {
-      const body = {
-        categoryId: selectedCategoryId,
-        title: customTitle || undefined,
-        description: customDescription || undefined,
-        imageUrl: imageUrl || undefined,
-        isActive: true,
-        sortOrder: sortOrderInput,
-      }
-      const url = editingCategory?.id
-        ? `/api/admin/homepage/featured-categories?id=${editingCategory.id}`
+      const url = editing
+        ? `/api/admin/homepage/featured-categories?id=${editing.id}`
         : '/api/admin/homepage/featured-categories'
+      const body = editing
+        ? toPutBody(editing, {
+            categoryId: form.categoryId,
+            title: form.title.trim(),
+            description: form.description.trim(),
+            imageUrl: form.imageUrl,
+          })
+        : {
+            categoryId: form.categoryId,
+            title: form.title.trim() || null,
+            description: form.description.trim() || null,
+            imageUrl: form.imageUrl || null,
+            isActive: true,
+            sortOrder: items.length,
+          }
       const res = await fetch(url, {
-        method: editingCategory?.id ? 'PUT' : 'POST',
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      if (!res.ok) {
-        const err = await res.json()
-        setFormError(err.error || 'Failed to save')
-        return
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Failed to save featured category'))
+      toast.success(editing ? 'Featured category updated' : 'Category added to homepage')
+      setModalOpen(false)
+      setEditing(null)
       await fetchData()
-      closeModal()
-    } catch {
-      setFormError('Network error — try again')
+    } catch (error) {
+      toast.error('Could not save', (error as Error).message)
     } finally {
       setSaving(false)
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Remove this featured category?')) return
-    try {
-      const res = await fetch(`/api/admin/homepage/featured-categories?id=${id}`, { method: 'DELETE' })
-      if (res.ok) await fetchData()
-    } catch (err) { console.error(err) }
+  const handleDelete = async (item: FeaturedCategory) => {
+    const name = item.title || item.category?.name || 'this category'
+    await confirm({
+      title: 'Remove from homepage?',
+      description: `"${name}" will no longer be featured on the homepage. The category itself is not deleted.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error(await readError(res, 'Failed to remove featured category'))
+        toast.success('Removed from homepage')
+        await fetchData()
+      },
+    })
   }
 
-  const toggleActive = async (cat: FeaturedCategory) => {
+  const toggleActive = async (item: FeaturedCategory) => {
+    setBusyId(item.id)
     try {
-      await fetch(`/api/admin/homepage/featured-categories?id=${cat.id}`, {
+      const res = await fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...cat, isActive: !cat.isActive }),
+        body: JSON.stringify(toPutBody(item, { isActive: !item.isActive })),
       })
+      if (!res.ok) throw new Error(await readError(res, 'Failed to update featured category'))
+      toast.success(item.isActive ? 'Hidden from homepage' : 'Visible on homepage')
       await fetchData()
-    } catch (err) { console.error(err) }
+    } catch (error) {
+      toast.error('Could not update', (error as Error).message)
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-12">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-      </div>
-    )
+  const move = async (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= items.length) return
+    const reordered = [...items]
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    const changed = reordered
+      .map((item, i) => ({ item, sortOrder: i }))
+      .filter(({ item, sortOrder }) => item.sortOrder !== sortOrder)
+    setBusyId(items[index].id)
+    // Optimistic update so the row moves immediately.
+    setItems(reordered.map((item, i) => ({ ...item, sortOrder: i })))
+    try {
+      const results = await Promise.all(
+        changed.map(({ item, sortOrder }) =>
+          fetch(`/api/admin/homepage/featured-categories?id=${item.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(toPutBody(item, { sortOrder })),
+          }),
+        ),
+      )
+      const failed = results.find((r) => !r.ok)
+      if (failed) throw new Error(await readError(failed, 'Failed to reorder'))
+    } catch (error) {
+      toast.error('Could not reorder', (error as Error).message)
+    } finally {
+      setBusyId(null)
+      await fetchData()
+    }
   }
 
-  const selectedCatName = categories.find(c => c.id === editingCategory?.categoryId)?.name
+  const activeCount = items.filter((i) => i.isActive).length
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Featured Categories</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {featuredCategories.length} categor{featuredCategories.length !== 1 ? 'ies' : 'y'} featured on homepage
-          </p>
-        </div>
-        <button
-          onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          Add Category
-        </button>
-      </div>
+    <Card>
+      <CardHeader
+        title="Featured categories"
+        description={
+          loading
+            ? 'Categories highlighted on the homepage.'
+            : `${items.length} featured · ${activeCount} visible on the homepage. Order here is the order shown on the site.`
+        }
+        actions={
+          <Button icon={Plus} onClick={openAdd} disabled={loading || !!loadError}>
+            Add category
+          </Button>
+        }
+      />
 
-      {/* Cards grid */}
-      {featuredCategories.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-slate-200 rounded-2xl">
-          <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
-            <ImageIcon className="w-7 h-7 text-slate-300" />
-          </div>
-          <p className="text-sm font-medium text-slate-500">No featured categories yet</p>
-          <p className="text-xs text-slate-400 mt-1 mb-4">Add categories to display them on the homepage</p>
-          <button
-            onClick={openAdd}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors"
-          >
-            <Plus className="w-4 h-4" />Add Category
-          </button>
+      {loading ? (
+        <LoadingState label="Loading featured categories…" className="min-h-[200px]" />
+      ) : loadError ? (
+        <ErrorState title="Could not load featured categories" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+      ) : items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-slate-200">
+          <EmptyState
+            icon={LayoutGrid}
+            title="No featured categories yet"
+            description="Pick the categories you want customers to see first on the homepage."
+            action={
+              <Button icon={Plus} onClick={openAdd}>
+                Add your first category
+              </Button>
+            }
+          />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {featuredCategories.map((cat) => (
-            <div
-              key={cat.id}
-              className={`bg-white rounded-2xl border overflow-hidden transition-shadow hover:shadow-md ${
-                cat.isActive ? 'border-slate-200' : 'border-slate-100 opacity-60'
-              }`}
-            >
-              <div className="aspect-video bg-slate-100 relative">
-                {cat.imageUrl || cat.category?.image ? (
-                  <img
-                    src={cat.imageUrl || cat.category?.image}
-                    alt={cat.title || cat.category?.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <ImageIcon className="w-10 h-10 text-slate-300" />
-                  </div>
-                )}
-                {/* Active toggle */}
-                <button
-                  onClick={() => toggleActive(cat)}
-                  className={`absolute top-2 right-2 p-1.5 rounded-lg backdrop-blur-sm transition-colors ${
-                    cat.isActive
-                      ? 'bg-emerald-100/90 text-emerald-700 hover:bg-emerald-200/90'
-                      : 'bg-slate-100/90 text-slate-500 hover:bg-slate-200/90'
-                  }`}
-                  title={cat.isActive ? 'Active — click to hide' : 'Hidden — click to show'}
-                >
-                  {cat.isActive ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
-                </button>
-                {/* Order badge */}
-                <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/50 text-white text-xs font-medium rounded-lg backdrop-blur-sm">
-                  #{cat.sortOrder + 1}
+        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          {items.map((item, index) => {
+            const image = item.imageUrl || item.category?.image
+            const name = item.title || item.category?.name || 'Untitled'
+            const busy = busyId === item.id
+            return (
+              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-slate-50/60'}`}>
+                <div className="flex flex-col">
+                  <button
+                    type="button"
+                    aria-label="Move up"
+                    disabled={busy || index === 0}
+                    onClick={() => move(index, -1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move down"
+                    disabled={busy || index === items.length - 1}
+                    onClick={() => move(index, 1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
                 </div>
-              </div>
 
-              <div className="p-4">
-                <p className="font-semibold text-slate-800 truncate">{cat.title || cat.category?.name}</p>
-                <p className="text-sm text-slate-500 mt-0.5 truncate">
-                  {cat.description || cat.category?.description || 'No description'}
-                </p>
-                <div className="flex items-center justify-end gap-1 mt-3 pt-3 border-t border-slate-100">
-                  <button
-                    onClick={() => openEdit(cat)}
-                    className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                    title="Edit"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => cat.id && handleDelete(cat.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    title="Remove"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="flex h-14 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={image} alt={name} className={`h-full w-full object-cover ${item.isActive ? '' : 'opacity-60'}`} />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-slate-400" />
+                  )}
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{name}</p>
+                    {item.title && item.category?.name && (
+                      <span className="truncate text-xs text-slate-400">({item.category.name})</span>
+                    )}
+                    <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
+                  </div>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                    {item.description || item.category?.description || 'No description'}
+                  </p>
+                </div>
+
+                <div className="flex flex-shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    title={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    icon={item.isActive ? Eye : EyeOff}
+                    loading={busy}
+                    onClick={() => toggleActive(item)}
+                  />
+                  <Button variant="ghost" size="sm" aria-label="Edit" title="Edit" icon={Pencil} disabled={busy} onClick={() => openEdit(item)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Remove"
+                    title="Remove from homepage"
+                    icon={Trash2}
+                    disabled={busy}
+                    className="hover:bg-red-50 hover:text-red-600"
+                    onClick={() => handleDelete(item)}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
 
-      {/* ── Modal ── */}
-      {showModal && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          onClick={(e) => { if (e.target === e.currentTarget) closeModal() }}
-        >
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
-            {/* Modal header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 flex-shrink-0">
-              <h3 className="text-base font-semibold text-slate-900">
-                {editingCategory ? 'Edit Featured Category' : 'Add Featured Category'}
-              </h3>
-              <button
-                onClick={closeModal}
-                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal body */}
-            <div className="p-6 space-y-5 overflow-y-auto flex-1">
-              {/* Category select */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Category <span className="text-red-500">*</span>
-                </label>
-                {editingCategory ? (
-                  <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium">
-                    {selectedCatName}
-                    <span className="ml-2 text-xs text-slate-400 font-normal">(cannot change when editing)</span>
-                  </div>
-                ) : (
-                  <select
-                    value={selectedCategoryId}
-                    onChange={(e) => setSelectedCategoryId(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                  >
-                    <option value="">Choose a category…</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {/* Custom title */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Custom Title <span className="text-slate-400 font-normal">(optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder="Override the category name…"
-                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-
-              {/* Custom description */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Description <span className="text-slate-400 font-normal">(optional)</span>
-                </label>
-                <textarea
-                  value={customDescription}
-                  onChange={(e) => setCustomDescription(e.target.value)}
-                  rows={2}
-                  placeholder="Short description shown under the category…"
-                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                />
-              </div>
-
-              {/* Sort order (edit only) */}
-              {editingCategory && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Sort Order</label>
-                  <input
-                    type="number" min={0}
-                    value={sortOrderInput}
-                    onChange={(e) => setSortOrderInput(Number(e.target.value))}
-                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <p className="text-xs text-slate-400 mt-1">Lower numbers appear first</p>
-                </div>
-              )}
-
-              {/* Image upload */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Category Image <span className="text-slate-400 font-normal">(optional)</span>
-                </label>
-                <CompactImageUpload value={imageUrl} onChange={setImageUrl} />
-              </div>
-
-              {formError && (
-                <div className="flex items-center gap-2 px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  {formError}
-                </div>
-              )}
-            </div>
-
-            {/* Modal footer */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 flex-shrink-0">
-              <button
-                onClick={closeModal}
-                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving || !selectedCategoryId}
-                className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                {editingCategory ? 'Save Changes' : 'Add Category'}
-              </button>
-            </div>
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        locked={saving}
+        size="lg"
+        title={editing ? 'Edit featured category' : 'Add featured category'}
+        description="Optional overrides replace the category's own name, description and image on the homepage only."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closeModal} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} loading={saving} disabled={!form.categoryId}>
+              {editing ? 'Save changes' : 'Add to homepage'}
+            </Button>
           </div>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Category" htmlFor="fc-category" required error={formError ?? undefined}>
+            <select
+              id="fc-category"
+              className={inputClassName}
+              value={form.categoryId}
+              disabled={saving}
+              onChange={(e) => {
+                setForm({ ...form, categoryId: e.target.value })
+                setFormError(null)
+              }}
+            >
+              <option value="">Choose a category…</option>
+              {selectableCategories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                  {cat.isActive === false ? ' (inactive)' : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Custom title" htmlFor="fc-title" hint="Leave empty to use the category name.">
+              <input
+                id="fc-title"
+                type="text"
+                className={inputClassName}
+                value={form.title}
+                disabled={saving}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder="e.g. Scrubs for women"
+              />
+            </Field>
+            <Field label="Custom description" htmlFor="fc-description" hint="Leave empty to use the category description.">
+              <input
+                id="fc-description"
+                type="text"
+                className={inputClassName}
+                value={form.description}
+                disabled={saving}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Short line shown under the title"
+              />
+            </Field>
+          </div>
+
+          <Field label="Image" hint="Leave empty to use the category's own image. Recommended 800×450px.">
+            <ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} placeholder="Drop a category image here or click to browse" />
+          </Field>
         </div>
-      )}
-    </div>
+      </Modal>
+    </Card>
   )
 }

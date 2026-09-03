@@ -1,437 +1,572 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { Search, Plus, Trash2, Check, X, Package, Loader2, Star, StarOff } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Modal,
+  inputClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
 
-interface Product {
+interface ProductImage {
+  url: string
+  isMain?: boolean
+}
+
+interface ProductSummary {
   id: string
   name: string
   sku: string
-  price: number
-  comparePrice?: number
-  category: { name: string }
-  colors: Array<{
-    colorName: string
-    colorCode: string
-    images: Array<{ url: string; isMain: boolean }>
-  }>
-  isActive: boolean
-  isFeatured: boolean
-  totalStock: number
+  price: number | string
+  comparePrice?: number | string | null
+  isActive?: boolean
+  totalStock?: number
+  category?: { name: string } | null
+  colors?: Array<{ images?: ProductImage[] }>
 }
 
 interface FeaturedProduct {
-  id?: string
+  id: string
   productId: string
-  title?: string
-  description?: string
-  badge?: string
+  title?: string | null
+  description?: string | null
+  badge?: string | null
   isActive: boolean
   sortOrder: number
-  product?: Product
+  product?: ProductSummary | null
+}
+
+interface FormState {
+  title: string
+  badge: string
+  description: string
+}
+
+const EMPTY_FORM: FormState = { title: '', badge: '', description: '' }
+const BADGE_SUGGESTIONS = ['New', 'Sale', 'Best seller', 'Limited edition']
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json()
+    return body?.error || body?.message || fallback
+  } catch {
+    return fallback
+  }
+}
+
+function formatPrice(value: number | string | null | undefined) {
+  const n = Number(value)
+  return Number.isFinite(n) ? `${n.toFixed(2)} TND` : '—'
+}
+
+function productImage(product?: ProductSummary | null): string | null {
+  if (!product?.colors) return null
+  for (const color of product.colors) {
+    const main = color.images?.find((img) => img.isMain)
+    if (main?.url) return main.url
+  }
+  return product.colors[0]?.images?.[0]?.url ?? null
+}
+
+/** Full PUT body: the API writes every field it receives, so always send the complete record. */
+function toPutBody(item: FeaturedProduct, overrides: Partial<FeaturedProduct> = {}) {
+  const merged = { ...item, ...overrides }
+  return {
+    productId: merged.productId,
+    title: merged.title || null,
+    description: merged.description || null,
+    badge: merged.badge || null,
+    isActive: merged.isActive,
+    sortOrder: merged.sortOrder,
+  }
+}
+
+function useDebouncedValue<T>(value: T, delay = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(t)
+  }, [value, delay])
+  return debounced
+}
+
+function Thumb({ product, dimmed }: { product?: ProductSummary | null; dimmed?: boolean }) {
+  const src = productImage(product)
+  return (
+    <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={product?.name ?? ''} className={`h-full w-full object-cover ${dimmed ? 'opacity-60' : ''}`} />
+      ) : (
+        <Package className="h-5 w-5 text-slate-400" />
+      )}
+    </div>
+  )
 }
 
 export default function FeaturedProducts() {
-  const [products, setProducts] = useState<Product[]>([])
-  const [featuredProducts, setFeaturedProducts] = useState<FeaturedProduct[]>([])
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [items, setItems] = useState<FeaturedProduct[]>([])
   const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [editingProduct, setEditingProduct] = useState<FeaturedProduct | null>(null)
-  const [showAddModal, setShowAddModal] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchData()
-  }, [])
+  // Add / edit modal
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<FeaturedProduct | null>(null)
+  const [selected, setSelected] = useState<ProductSummary | null>(null)
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
 
-  const fetchData = async () => {
-    setLoading(true)
+  // Product picker
+  const [query, setQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(query, 300)
+  const [results, setResults] = useState<ProductSummary[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
+
+  const fetchData = useCallback(async () => {
     try {
-      // Fetch all products and featured products in parallel
-      const [productsRes, featuredRes] = await Promise.all([
-        fetch('/api/admin/products?limit=100'),
-        fetch('/api/admin/homepage/featured-products')
-      ])
-
-      if (productsRes.ok) {
-        const data = await productsRes.json()
-        setProducts(data.products || [])
-      }
-
-      if (featuredRes.ok) {
-        const featured = await featuredRes.json()
-        setFeaturedProducts(featured || [])
-      }
+      setLoadError(null)
+      const res = await fetch('/api/admin/homepage/featured-products?all=true')
+      if (!res.ok) throw new Error(await readError(res, 'Failed to load featured products'))
+      const data: FeaturedProduct[] = await res.json()
+      setItems([...data].sort((a, b) => a.sortOrder - b.sortOrder))
     } catch (error) {
-      console.error('Error fetching data:', error)
+      setLoadError((error as Error).message)
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const featuredIds = useMemo(() => new Set(items.map((i) => i.productId)), [items])
+
+  // Search products while the add modal is open (empty query shows the most recent products).
+  useEffect(() => {
+    if (!modalOpen || editing) return
+    let cancelled = false
+    const run = async () => {
+      setSearching(true)
+      setSearchError(null)
+      try {
+        const params = new URLSearchParams({ limit: '20', page: '1' })
+        if (debouncedQuery.trim()) params.set('search', debouncedQuery.trim())
+        const res = await fetch(`/api/admin/products?${params.toString()}`)
+        if (!res.ok) throw new Error(await readError(res, 'Failed to search products'))
+        const data = await res.json()
+        if (!cancelled) setResults(data.products || [])
+      } catch (error) {
+        if (!cancelled) setSearchError((error as Error).message)
+      } finally {
+        if (!cancelled) setSearching(false)
+      }
+    }
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [modalOpen, editing, debouncedQuery])
+
+  const openAdd = () => {
+    setEditing(null)
+    setSelected(null)
+    setForm(EMPTY_FORM)
+    setQuery('')
+    setResults([])
+    setModalOpen(true)
   }
 
-  const handleAddFeaturedProduct = async () => {
-    if (!selectedProduct) return
+  const openEdit = (item: FeaturedProduct) => {
+    setEditing(item)
+    setSelected(item.product ?? null)
+    setForm({ title: item.title || '', badge: item.badge || '', description: item.description || '' })
+    setModalOpen(true)
+  }
 
+  const closeModal = () => {
+    if (saving) return
+    setModalOpen(false)
+    setEditing(null)
+    setSelected(null)
+  }
+
+  const handleSave = async () => {
+    if (!editing && !selected) return
+    setSaving(true)
     try {
-      const response = await fetch('/api/admin/homepage/featured-products', {
-        method: 'POST',
+      const url = editing ? `/api/admin/homepage/featured-products?id=${editing.id}` : '/api/admin/homepage/featured-products'
+      const body = editing
+        ? toPutBody(editing, { title: form.title.trim(), badge: form.badge.trim(), description: form.description.trim() })
+        : {
+            productId: selected!.id,
+            title: form.title.trim() || null,
+            badge: form.badge.trim() || null,
+            description: form.description.trim() || null,
+            sortOrder: items.length,
+          }
+      const res = await fetch(url, {
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: selectedProduct.id,
-          title: editingProduct?.title || selectedProduct.name,
-          description: editingProduct?.description,
-          badge: editingProduct?.badge,
-          sortOrder: featuredProducts.length
-        })
+        body: JSON.stringify(body),
       })
-
-      if (response.ok) {
-        await fetchData()
-        setShowAddModal(false)
-        setSelectedProduct(null)
-        setEditingProduct(null)
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Failed to save featured product'))
+      toast.success(editing ? 'Featured product updated' : 'Product added to homepage')
+      setModalOpen(false)
+      setEditing(null)
+      setSelected(null)
+      await fetchData()
     } catch (error) {
-      console.error('Error adding featured product:', error)
-      alert('Failed to add featured product')
+      toast.error('Could not save', (error as Error).message)
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleRemoveFeaturedProduct = async (id: string) => {
-    if (!confirm('Remove this product from featured?')) return
+  const handleRemove = async (item: FeaturedProduct) => {
+    const name = item.title || item.product?.name || 'this product'
+    await confirm({
+      title: 'Remove from homepage?',
+      description: `"${name}" will no longer be featured on the homepage. The product itself is not deleted.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/homepage/featured-products?id=${item.id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error(await readError(res, 'Failed to remove featured product'))
+        toast.success('Removed from homepage')
+        await fetchData()
+      },
+    })
+  }
 
+  const toggleActive = async (item: FeaturedProduct) => {
+    setBusyId(item.id)
     try {
-      const response = await fetch(`/api/admin/homepage/featured-products?id=${id}`, {
-        method: 'DELETE'
+      const res = await fetch(`/api/admin/homepage/featured-products?id=${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toPutBody(item, { isActive: !item.isActive })),
       })
-
-      if (response.ok) {
-        await fetchData()
-      }
+      if (!res.ok) throw new Error(await readError(res, 'Failed to update featured product'))
+      toast.success(item.isActive ? 'Hidden from homepage' : 'Visible on homepage')
+      await fetchData()
     } catch (error) {
-      console.error('Error removing featured product:', error)
-      alert('Failed to remove featured product')
+      toast.error('Could not update', (error as Error).message)
+    } finally {
+      setBusyId(null)
     }
   }
 
-  const toggleProductFeatured = async (product: Product) => {
+  const move = async (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= items.length) return
+    const reordered = [...items]
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    const changed = reordered
+      .map((item, i) => ({ item, sortOrder: i }))
+      .filter(({ item, sortOrder }) => item.sortOrder !== sortOrder)
+    setBusyId(items[index].id)
+    setItems(reordered.map((item, i) => ({ ...item, sortOrder: i })))
     try {
-      // Check if product is already featured
-      const featured = featuredProducts.find(fp => fp.productId === product.id)
-      
-      if (featured) {
-        // Remove from featured
-        await handleRemoveFeaturedProduct(featured.id!)
-      } else {
-        // Add to featured
-        const response = await fetch('/api/admin/homepage/featured-products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            productId: product.id,
-            title: product.name,
-            sortOrder: featuredProducts.length
-          })
-        })
-
-        if (response.ok) {
-          await fetchData()
-        }
-      }
+      const results = await Promise.all(
+        changed.map(({ item, sortOrder }) =>
+          fetch(`/api/admin/homepage/featured-products?id=${item.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(toPutBody(item, { sortOrder })),
+          }),
+        ),
+      )
+      const failed = results.find((r) => !r.ok)
+      if (failed) throw new Error(await readError(failed, 'Failed to reorder'))
     } catch (error) {
-      console.error('Error toggling featured status:', error)
-      alert('Failed to update featured status')
+      toast.error('Could not reorder', (error as Error).message)
+    } finally {
+      setBusyId(null)
+      await fetchData()
     }
   }
 
-  const getProductImage = (product: Product) => {
-    const mainImage = product.colors?.[0]?.images?.find(img => img.isMain)
-    return mainImage?.url || product.colors?.[0]?.images?.[0]?.url || '/placeholder.png'
-  }
-
-  const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.sku.toLowerCase().includes(searchTerm.toLowerCase())
-  )
-
-  const featuredProductIds = new Set(featuredProducts.map(fp => fp.productId))
-
-  if (loading) {
-    return (
-      <div className="p-6 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading products...</p>
-        </div>
-      </div>
-    )
-  }
+  const activeCount = items.filter((i) => i.isActive).length
+  const canSubmit = editing ? true : !!selected
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-semibold text-gray-800">Featured Products</h2>
-          <p className="text-sm text-gray-600 mt-1">
-            {featuredProducts.length} products featured
-          </p>
-        </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Featured Product
-        </button>
-      </div>
+    <Card>
+      <CardHeader
+        title="Featured products"
+        description={
+          loading
+            ? 'Products highlighted on the homepage.'
+            : `${items.length} featured · ${activeCount} visible on the homepage. The storefront shows the first 8 in this order.`
+        }
+        actions={
+          <Button icon={Plus} onClick={openAdd} disabled={loading || !!loadError}>
+            Add product
+          </Button>
+        }
+      />
 
-      {/* Search Bar */}
-      <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-          <input
-            type="text"
-            placeholder="Search products by name or SKU..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+      {loading ? (
+        <LoadingState label="Loading featured products…" className="min-h-[200px]" />
+      ) : loadError ? (
+        <ErrorState title="Could not load featured products" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+      ) : items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-slate-200">
+          <EmptyState
+            icon={Package}
+            title="No featured products yet"
+            description="Feature your best sellers or new arrivals so customers see them first."
+            action={
+              <Button icon={Plus} onClick={openAdd}>
+                Add your first product
+              </Button>
+            }
           />
         </div>
-      </div>
-
-      {/* Featured Products Grid */}
-      {featuredProducts.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-lg font-medium text-gray-800 mb-4">Currently Featured</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {featuredProducts.map((featured) => {
-              const product = featured.product || products.find(p => p.id === featured.productId)
-              if (!product) return null
-
-              return (
-                <div key={featured.id} className="border border-gray-200 rounded-lg p-4 relative">
-                  <button
-                    onClick={() => handleRemoveFeaturedProduct(featured.id!)}
-                    className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                  
-                  {featured.badge && (
-                    <span className="absolute top-2 left-2 px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded">
-                      {featured.badge}
-                    </span>
-                  )}
-                  
-                  <img
-                    src={getProductImage(product)}
-                    alt={product.name}
-                    className="w-full h-32 object-cover rounded-lg mb-3"
-                  />
-                  <h4 className="font-medium text-gray-800 text-sm mb-1">{featured.title || product.name}</h4>
-                  <p className="text-xs text-gray-600 mb-2">{product.sku}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-lg font-semibold text-gray-800">
-                      {Number(product.price).toFixed(2)} TND
-                    </span>
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* All Products List */}
-      <div>
-        <h3 className="text-lg font-medium text-gray-800 mb-4">All Products</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredProducts.map((product) => {
-            const isFeatured = featuredProductIds.has(product.id)
-            
+      ) : (
+        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          {items.map((item, index) => {
+            const product = item.product
+            const name = item.title || product?.name || 'Unknown product'
+            const busy = busyId === item.id
             return (
-              <div
-                key={product.id}
-                className={`border rounded-lg p-4 cursor-pointer transition-all ${
-                  isFeatured 
-                    ? 'border-blue-500 bg-blue-50' 
-                    : 'border-gray-200 hover:border-gray-300'
-                }`}
-                onClick={() => toggleProductFeatured(product)}
-              >
-                <div className="relative">
-                  <img
-                    src={getProductImage(product)}
-                    alt={product.name}
-                    className="w-full h-32 object-cover rounded-lg mb-3"
-                  />
-                  {isFeatured && (
-                    <div className="absolute top-2 right-2 p-2 bg-blue-600 text-white rounded-full">
-                      <Star className="w-3 h-3 fill-current" />
-                    </div>
-                  )}
+              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-slate-50/60'}`}>
+                <div className="flex flex-col">
+                  <button
+                    type="button"
+                    aria-label="Move up"
+                    disabled={busy || index === 0}
+                    onClick={() => move(index, -1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move down"
+                    disabled={busy || index === items.length - 1}
+                    onClick={() => move(index, 1)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
                 </div>
-                
-                <h4 className="font-medium text-gray-800 text-sm mb-1 line-clamp-1">{product.name}</h4>
-                <p className="text-xs text-gray-600 mb-1">{product.sku}</p>
-                <p className="text-xs text-gray-500 mb-2">{product.category.name}</p>
-                
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="text-sm font-semibold text-gray-800">
-                      {Number(product.price).toFixed(2)} TND
-                    </span>
-                    {product.comparePrice && (
-                      <span className="text-xs text-gray-500 line-through ml-2">
-                        {Number(product.comparePrice).toFixed(2)}
-                      </span>
-                    )}
+
+                <Thumb product={product} dimmed={!item.isActive} />
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{name}</p>
+                    {item.badge && <Badge tone="amber">{item.badge}</Badge>}
+                    <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
+                    {product && product.isActive === false && <Badge tone="red">Product inactive</Badge>}
                   </div>
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    product.totalStock > 0 
-                      ? 'bg-green-100 text-green-800' 
-                      : 'bg-red-100 text-red-800'
-                  }`}>
-                    {product.totalStock > 0 ? `${product.totalStock} in stock` : 'Out of stock'}
-                  </span>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    {product ? (
+                      <>
+                        {product.sku}
+                        {product.category?.name ? ` · ${product.category.name}` : ''} · {formatPrice(product.price)}
+                      </>
+                    ) : (
+                      'Product no longer exists'
+                    )}
+                  </p>
                 </div>
-                
-                <button
-                  className={`mt-3 w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
-                    isFeatured
-                      ? 'bg-red-500 text-white hover:bg-red-600'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    toggleProductFeatured(product)
-                  }}
-                >
-                  {isFeatured ? (
-                    <>
-                      <StarOff className="w-4 h-4 inline mr-1" />
-                      Remove from Featured
-                    </>
-                  ) : (
-                    <>
-                      <Star className="w-4 h-4 inline mr-1" />
-                      Add to Featured
-                    </>
-                  )}
-                </button>
-              </div>
+
+                <div className="flex flex-shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    title={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    icon={item.isActive ? Eye : EyeOff}
+                    loading={busy}
+                    onClick={() => toggleActive(item)}
+                  />
+                  <Button variant="ghost" size="sm" aria-label="Edit" title="Edit" icon={Pencil} disabled={busy} onClick={() => openEdit(item)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Remove"
+                    title="Remove from homepage"
+                    icon={Trash2}
+                    disabled={busy}
+                    className="hover:bg-red-50 hover:text-red-600"
+                    onClick={() => handleRemove(item)}
+                  />
+                </div>
+              </li>
             )
           })}
-        </div>
-      </div>
-
-      {/* Add/Edit Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[200] p-4" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">Add Featured Product</h3>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Select Product
-                </label>
-                <select
-                  value={selectedProduct?.id || ''}
-                  onChange={(e) => {
-                    const product = products.find(p => p.id === e.target.value)
-                    setSelectedProduct(product || null)
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select a product</option>
-                  {products.filter(p => !featuredProductIds.has(p.id)).map(product => (
-                    <option key={product.id} value={product.id}>
-                      {product.name} - {product.sku}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedProduct && (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Custom Title (optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={selectedProduct.name}
-                      value={editingProduct?.title || ''}
-                      onChange={(e) => setEditingProduct({
-                        ...editingProduct,
-                        productId: selectedProduct.id,
-                        title: e.target.value,
-                        isActive: true,
-                        sortOrder: 0
-                      })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Badge (optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g., New, Sale, Limited"
-                      value={editingProduct?.badge || ''}
-                      onChange={(e) => setEditingProduct({
-                        ...editingProduct!,
-                        badge: e.target.value
-                      })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Description (optional)
-                    </label>
-                    <textarea
-                      placeholder="Short description..."
-                      value={editingProduct?.description || ''}
-                      onChange={(e) => setEditingProduct({
-                        ...editingProduct!,
-                        description: e.target.value
-                      })}
-                      rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => {
-                  setShowAddModal(false)
-                  setSelectedProduct(null)
-                  setEditingProduct(null)
-                }}
-                className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddFeaturedProduct}
-                disabled={!selectedProduct}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Add to Featured
-              </button>
-            </div>
-          </div>
-        </div>
+        </ul>
       )}
-    </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        locked={saving}
+        size="lg"
+        title={editing ? 'Edit featured product' : 'Add featured product'}
+        description={editing ? undefined : 'Search by name or SKU, pick a product, then optionally customise how it appears.'}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closeModal} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} loading={saving} disabled={!canSubmit}>
+              {editing ? 'Save changes' : 'Add to homepage'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {editing ? (
+            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <Thumb product={editing.product} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-900">{editing.product?.name ?? 'Unknown product'}</p>
+                <p className="text-xs text-slate-500">
+                  {editing.product?.sku} · {formatPrice(editing.product?.price)}
+                </p>
+              </div>
+            </div>
+          ) : selected ? (
+            <div className="flex items-center gap-3 rounded-lg border border-slate-900 bg-slate-50 p-3">
+              <Thumb product={selected} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-900">{selected.name}</p>
+                <p className="text-xs text-slate-500">
+                  {selected.sku} · {formatPrice(selected.price)}
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" icon={X} onClick={() => setSelected(null)} disabled={saving}>
+                Change
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Field label="Product" htmlFor="fp-search" required>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="fp-search"
+                    type="search"
+                    className={`${inputClassName} pl-9`}
+                    placeholder="Search products by name or SKU…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+              </Field>
+              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
+                {searching && results.length === 0 ? (
+                  <LoadingState label="Searching…" className="min-h-[120px]" />
+                ) : searchError ? (
+                  <p className="p-4 text-sm text-red-600">{searchError}</p>
+                ) : results.length === 0 ? (
+                  <p className="p-4 text-sm text-slate-500">
+                    {debouncedQuery.trim() ? `No products match "${debouncedQuery.trim()}".` : 'No products found.'}
+                  </p>
+                ) : (
+                  <ul className={`divide-y divide-slate-100 ${searching ? 'opacity-60' : ''}`}>
+                    {results.map((product) => {
+                      const already = featuredIds.has(product.id)
+                      return (
+                        <li key={product.id}>
+                          <button
+                            type="button"
+                            disabled={already}
+                            onClick={() => setSelected(product)}
+                            className="flex w-full items-center gap-3 p-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Thumb product={product} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-slate-900">{product.name}</p>
+                              <p className="truncate text-xs text-slate-500">
+                                {product.sku}
+                                {product.category?.name ? ` · ${product.category.name}` : ''} · {formatPrice(product.price)}
+                                {typeof product.totalStock === 'number' && product.totalStock <= 0 ? ' · Out of stock' : ''}
+                              </p>
+                            </div>
+                            {already ? (
+                              <Badge tone="slate">
+                                <Check className="h-3 w-3" /> Featured
+                              </Badge>
+                            ) : product.isActive === false ? (
+                              <Badge tone="red">Inactive</Badge>
+                            ) : null}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">Showing up to 20 results. Refine your search to find more.</p>
+            </div>
+          )}
+
+          {(editing || selected) && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Custom title" htmlFor="fp-title" hint="Leave empty to use the product name.">
+                  <input
+                    id="fp-title"
+                    type="text"
+                    className={inputClassName}
+                    value={form.title}
+                    disabled={saving}
+                    placeholder={editing?.product?.name ?? selected?.name ?? ''}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                </Field>
+                <Field label="Badge" htmlFor="fp-badge" hint="Short label shown on the product card.">
+                  <input
+                    id="fp-badge"
+                    type="text"
+                    list="fp-badge-suggestions"
+                    className={inputClassName}
+                    value={form.badge}
+                    disabled={saving}
+                    placeholder="e.g. New, Sale"
+                    onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                  />
+                  <datalist id="fp-badge-suggestions">
+                    {BADGE_SUGGESTIONS.map((b) => (
+                      <option key={b} value={b} />
+                    ))}
+                  </datalist>
+                </Field>
+              </div>
+              <Field label="Description" htmlFor="fp-description" hint="Optional short line shown under the product name.">
+                <textarea
+                  id="fp-description"
+                  rows={2}
+                  className={inputClassName}
+                  value={form.description}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </Field>
+            </>
+          )}
+        </div>
+      </Modal>
+    </Card>
   )
 }

@@ -40,20 +40,18 @@ export async function PUT(
       )
     }
 
-    // Check if another color with same hex code exists
-    if (hexCode.toLowerCase() !== existingColor.hexCode) {
-      const duplicateColor = await prisma.color.findFirst({
-        where: { 
-          hexCode: hexCode.toLowerCase(),
-          id: { not: id }
-        }
-      })
-      if (duplicateColor) {
-        return NextResponse.json(
-          { error: 'Color with this hex code already exists' },
-          { status: 400 }
-        )
+    // Check if another color with same hex code or name exists (both are unique)
+    const duplicateColor = await prisma.color.findFirst({
+      where: {
+        id: { not: id },
+        OR: [{ hexCode: hexCode.toLowerCase() }, { name: name.trim() }]
       }
+    })
+    if (duplicateColor) {
+      return NextResponse.json(
+        { error: duplicateColor.hexCode === hexCode.toLowerCase() ? 'Color with this hex code already exists' : 'Color with this name already exists' },
+        { status: 400 }
+      )
     }
 
     const updatedColor = await prisma.color.update({

@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useRef, DragEvent } from 'react'
-import { Upload, X, Loader2, Image as ImageIcon, Check } from 'lucide-react'
+import { useRef, useState, type DragEvent } from 'react'
+import { AlertCircle, Image as ImageIcon, Loader2, RefreshCw, Upload, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface ImageUploadProps {
   value?: string
@@ -11,85 +12,87 @@ interface ImageUploadProps {
   placeholder?: string
 }
 
-export default function ImageUpload({ 
-  value, 
-  onChange, 
-  onRemove, 
-  className = '', 
-  placeholder = 'Drop image here or click to browse' 
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
+const MAX_SIZE = 5 * 1024 * 1024 // 5MB, matches /api/admin/upload
+
+/**
+ * Single-image uploader used across admin forms.
+ * Uploads to POST /api/admin/upload (multipart, field "file") and calls `onChange(url)`.
+ */
+export default function ImageUpload({
+  value,
+  onChange,
+  onRemove,
+  className = '',
+  placeholder = 'Drop image here or click to browse',
 }: ImageUploadProps) {
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const dragDepth = useRef(0)
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+  const openPicker = () => {
+    if (!uploading) fileInputRef.current?.click()
+  }
+
+  const handleDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault()
+    dragDepth.current++
     setDragOver(true)
   }
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: DragEvent<HTMLElement>) => {
     e.preventDefault()
-    setDragOver(false)
-  }
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setDragOver(false)
-    
-    const files = e.dataTransfer.files
-    if (files.length > 0) {
-      handleFile(files[0])
+    dragDepth.current--
+    if (dragDepth.current <= 0) {
+      dragDepth.current = 0
+      setDragOver(false)
     }
   }
 
-  const handleClick = () => {
-    fileInputRef.current?.click()
+  const handleDragOver = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+  }
+
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragOver(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) handleFile(file)
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      handleFile(file)
-    }
+    if (file) handleFile(file)
+    // Allow re-selecting the same file after an error/removal
+    e.target.value = ''
   }
 
   const handleFile = async (file: File) => {
-    // Validate file type
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
-    if (!allowedTypes.includes(file.type)) {
-      setError('Invalid file type. Only images (JPEG, PNG, GIF, WebP) are allowed.')
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setError('Invalid file type. Only JPEG, PNG, GIF and WebP images are allowed.')
       return
     }
-
-    // Validate file size (5MB max)
-    const maxSize = 5 * 1024 * 1024 // 5MB
-    if (file.size > maxSize) {
-      setError('File too large. Maximum size is 5MB.')
+    if (file.size > MAX_SIZE) {
+      setError(`File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum size is 5 MB.`)
       return
     }
 
     setError('')
     setUploading(true)
-
     try {
       const formData = new FormData()
       formData.append('file', file)
-
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body: formData
-      })
-
-      if (response.ok) {
-        const result = await response.json()
-        onChange(result.url)
-      } else {
-        const errorData = await response.json()
-        setError(errorData.error || 'Failed to upload image')
+      const response = await fetch('/api/admin/upload', { method: 'POST', body: formData })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || !result?.url) {
+        throw new Error(result?.error || `Upload failed (${response.status})`)
       }
-    } catch (error) {
-      setError('Network error. Please try again.')
+      onChange(result.url as string)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error. Please try again.')
     } finally {
       setUploading(false)
     }
@@ -97,96 +100,105 @@ export default function ImageUpload({
 
   const handleRemove = () => {
     onChange('')
-    if (onRemove) onRemove()
+    onRemove?.()
     setError('')
   }
 
+  const input = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept="image/jpeg,image/png,image/gif,image/webp"
+      onChange={handleFileChange}
+      className="hidden"
+      tabIndex={-1}
+    />
+  )
+
   if (value) {
     return (
-      <div className={`relative group ${className}`}>
-        <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-gray-300">
-          <img
-            src={value}
-            alt="Uploaded image"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all duration-200 flex items-center justify-center">
+      <div className={cn('group', className)}>
+        {input}
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={value} alt="Uploaded image" className="h-full w-full object-cover" />
+          {uploading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/70">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
+            </div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 bg-gradient-to-t from-slate-900/70 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <button
-              onClick={handleRemove}
-              className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-2 bg-red-600 text-white rounded-full hover:bg-red-700"
+              type="button"
+              onClick={openPicker}
+              disabled={uploading}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-3 text-xs font-medium text-slate-800 shadow-sm hover:bg-white disabled:opacity-50"
             >
-              <X className="w-4 h-4" />
+              <RefreshCw className="h-3.5 w-3.5" />
+              Replace
+            </button>
+            <button
+              type="button"
+              onClick={handleRemove}
+              disabled={uploading}
+              aria-label="Remove image"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-medium text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
+            >
+              <X className="h-3.5 w-3.5" />
+              Remove
             </button>
           </div>
         </div>
-        <div className="mt-2 text-sm text-green-600 flex items-center">
-          <Check className="w-4 h-4 mr-1" />
-          Image uploaded successfully
-        </div>
+        {error && (
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-red-600">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+            {error}
+          </p>
+        )}
       </div>
     )
   }
 
   return (
     <div className={className}>
-      <div
-        onDragOver={handleDragOver}
+      {input}
+      <button
+        type="button"
+        onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
         onDrop={handleDrop}
-        onClick={handleClick}
-        className={`
-          relative cursor-pointer transition-all duration-200 
-          border-2 border-dashed rounded-lg p-8 text-center
-          ${dragOver 
-            ? 'border-blue-500 bg-blue-50' 
-            : 'border-gray-300 hover:border-gray-400 hover:bg-gray-50'
-          }
-          ${uploading ? 'pointer-events-none opacity-60' : ''}
-        `}
+        onClick={openPicker}
+        disabled={uploading}
+        aria-busy={uploading}
+        className={cn(
+          'flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
+          dragOver ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50',
+          uploading && 'cursor-wait opacity-70',
+          error && 'border-red-300',
+        )}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-        />
-
         {uploading ? (
-          <div className="flex flex-col items-center">
-            <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-2" />
-            <p className="text-sm text-blue-600 font-medium">Uploading image...</p>
-          </div>
+          <>
+            <Loader2 className="mb-2 h-7 w-7 animate-spin text-slate-500" />
+            <p className="text-sm font-medium text-slate-700">Uploading image…</p>
+          </>
         ) : (
           <>
-            <div className="flex flex-col items-center">
-              <div className={`
-                w-16 h-16 rounded-full flex items-center justify-center mb-4
-                ${dragOver ? 'bg-blue-100' : 'bg-gray-100'}
-              `}>
-                {dragOver ? (
-                  <Upload className="w-8 h-8 text-blue-600" />
-                ) : (
-                  <ImageIcon className="w-8 h-8 text-gray-400" />
-                )}
-              </div>
-              
-              <p className="text-gray-700 font-medium mb-1">
-                {dragOver ? 'Drop image here' : placeholder}
-              </p>
-              
-              <p className="text-sm text-gray-500">
-                JPEG, PNG, GIF, WebP up to 5MB
-              </p>
+            <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-400')}>
+              {dragOver ? <Upload className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
             </div>
+            <p className="text-sm font-medium text-slate-800">{dragOver ? 'Drop image to upload' : placeholder}</p>
+            <p className="mt-1 text-xs text-slate-500">JPEG, PNG, GIF or WebP · up to 5 MB</p>
           </>
         )}
-      </div>
+      </button>
 
       {error && (
-        <div className="mt-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">
+        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
           {error}
-        </div>
+        </p>
       )}
     </div>
   )

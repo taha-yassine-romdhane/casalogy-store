@@ -52,3 +52,15 @@ select option {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;  /* Chrome, Safari and Opera */
 }
+
+/* Admin UI kit animations */
+@keyframes admin-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes admin-scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.admin-fade-in { animation: admin-fade-in 180ms ease-out; }
+.admin-scale-in { animation: admin-scale-in 150ms ease-out; }
