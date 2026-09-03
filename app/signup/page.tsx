@@ -4,8 +4,8 @@ import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Mail, Lock, Eye, EyeOff, User, GraduationCap,
-  FileImage, CheckCircle, Phone, MapPin, ChevronDown, ChevronUp
+  Mail, Lock, Eye, EyeOff, User,
+  CheckCircle, Phone, MapPin,
 } from "lucide-react"
 
 interface SignupResponse {
@@ -32,12 +32,8 @@ export default function SignupPage() {
     region: "",
     password: "",
     confirmPassword: "",
-    isStudent: false,
-    faculty: "",
     agreeToTerms: false,
   })
-  const [idFront, setIdFront] = useState<File | null>(null)
-  const [idBack, setIdBack] = useState<File | null>(null)
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target
@@ -63,10 +59,6 @@ export default function SignupPage() {
       Object.entries(formData).forEach(([key, value]) => {
         submitData.append(key, typeof value === 'boolean' ? String(value) : value)
       })
-      if (formData.isStudent) {
-        if (idFront) submitData.append('idFront', idFront)
-        if (idBack) submitData.append('idBack', idBack)
-      }
 
       const response = await fetch('/api/auth/signup', { method: 'POST', body: submitData })
       const data: SignupResponse = await response.json()
@@ -88,19 +80,6 @@ export default function SignupPage() {
     "Tunis","Ariana","Ben Arous","Manouba","Nabeul","Zaghouan","Bizerte",
     "Béja","Jendouba","Le Kef","Siliana","Kairouan","Kasserine","Sidi Bouzid",
     "Sousse","Monastir","Mahdia","Sfax","Gafsa","Tozeur","Kébili","Gabès","Médenine","Tataouine",
-  ]
-
-  const FACULTIES = [
-    { value: "tunis",            label: "Faculty of Medicine – Tunis" },
-    { value: "monastir",         label: "Faculty of Medicine – Monastir" },
-    { value: "sousse",           label: "Faculty of Medicine – Sousse" },
-    { value: "sfax",             label: "Faculty of Medicine – Sfax" },
-    { value: "dental-monastir",  label: "Faculty of Dental Medicine – Monastir" },
-    { value: "pharmacy-monastir",label: "Faculty of Pharmacy – Monastir" },
-    { value: "nursing-tunis",    label: "ESSST – Tunis" },
-    { value: "nursing-sousse",   label: "ESSST – Sousse" },
-    { value: "nursing-sfax",     label: "ESSST – Sfax" },
-    { value: "other",            label: "Other Medical Institution" },
   ]
 
   // Input class helper
@@ -181,64 +160,6 @@ export default function SignupPage() {
                     <input name="email" type="email" value={formData.email} onChange={handleInputChange}
                       className={`${inputCls} pl-10`} placeholder="yourname@example.com" required autoComplete="email" />
                   </div>
-                </div>
-
-                {/* Student toggle */}
-                <div className={`rounded-xl border-2 p-4 transition-colors cursor-pointer ${formData.isStudent ? 'border-[#282828] bg-gray-50' : 'border-gray-200'}`}
-                  onClick={() => setFormData(p => ({ ...p, isStudent: !p.isStudent }))}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <GraduationCap className="w-5 h-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-sm text-[#282828]">I'm a medical student</p>
-                        <p className="text-xs text-gray-500 mt-0.5">Unlock 15% student discount</p>
-                      </div>
-                    </div>
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${formData.isStudent ? 'border-[#282828] bg-[#282828]' : 'border-gray-300'}`}>
-                      {formData.isStudent && <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
-                    </div>
-                  </div>
-
-                  {/* Student fields */}
-                  {formData.isStudent && (
-                    <div className="mt-4 pt-4 border-t border-gray-200 space-y-3" onClick={e => e.stopPropagation()}>
-                      <select name="faculty" value={formData.faculty} onChange={handleInputChange}
-                        className={`${inputCls} px-4`} required={formData.isStudent}>
-                        <option value="">Select your medical faculty…</option>
-                        {FACULTIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-                      </select>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        {[
-                          { key: 'idFront', label: 'ID card — front', file: idFront, setter: setIdFront },
-                          { key: 'idBack',  label: 'ID card — back',  file: idBack,  setter: setIdBack  },
-                        ].map(({ key, label, file, setter }) => (
-                          <label key={key} className="block cursor-pointer">
-                            <input type="file" accept="image/*" className="hidden"
-                              onChange={e => setter(e.target.files?.[0] || null)} />
-                            <div className={`border-2 border-dashed rounded-xl p-3 text-center transition-colors ${file ? 'border-green-400 bg-green-50' : 'border-gray-200 hover:border-gray-400'}`}>
-                              {file ? (
-                                <div className="flex flex-col items-center gap-1">
-                                  <CheckCircle className="w-5 h-5 text-green-500" />
-                                  <span className="text-[10px] text-green-700 truncate w-full px-1">{file.name}</span>
-                                </div>
-                              ) : (
-                                <div className="flex flex-col items-center gap-1">
-                                  <FileImage className="w-5 h-5 text-gray-400" />
-                                  <p className="text-[10px] text-gray-500">{label}</p>
-                                </div>
-                              )}
-                            </div>
-                          </label>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-                        You can skip this and verify later from your account settings.
-                      </p>
-                    </div>
-                  )}
                 </div>
 
                 <button type="button" onClick={() => setStep(2)}

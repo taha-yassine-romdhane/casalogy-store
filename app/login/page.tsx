@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, Package, Tag } from "lucide-react"
+import { Mail, Lock, Eye, EyeOff, ShieldCheck, Package } from "lucide-react"
 
 interface LoginResponse {
   success: boolean
@@ -13,8 +13,6 @@ interface LoginResponse {
     firstName: string
     lastName: string
     role: 'CLIENT' | 'ADMIN'
-    isStudent: boolean
-    studentVerified: boolean
   }
   error?: string
 }
@@ -79,7 +77,6 @@ export default function LoginPage() {
 
           <div className="space-y-5">
             {[
-              { icon: Tag,         text: '15% student discount after verification' },
               { icon: Package,     text: 'Track all your orders in one place'       },
               { icon: ShieldCheck, text: 'Saved details for faster checkout'        },
             ].map(({ icon: Icon, text }) => (
@@ -225,13 +222,6 @@ export default function LoginPage() {
             Create a free account
           </Link>
 
-          {/* Student note */}
-          <div className="mt-5 px-4 py-3 bg-blue-50 rounded-xl flex items-center gap-3">
-            <span className="text-xl">🎓</span>
-            <p className="text-xs text-blue-700 leading-snug">
-              <span className="font-semibold">Medical students</span> — get 15% off after verifying your student ID.
-            </p>
-          </div>
         </div>
       </div>
     </div>
