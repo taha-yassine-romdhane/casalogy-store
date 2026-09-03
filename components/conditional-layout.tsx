@@ -52,7 +52,7 @@ export function ConditionalLayout({ children }: ConditionalLayoutProps) {
               <h3 className="font-bold text-lg mb-4">ABOUT</h3>
               <ul className="space-y-2 text-sm">
                 <li><a href="/about" className="hover:opacity-70 transition-opacity">Our Story</a></li>
-                <li><a href="/student-discount" className="hover:opacity-70 transition-opacity">Student Discount</a></li>
+                <li><a href="/community" className="hover:opacity-70 transition-opacity">Community</a></li>
               </ul>
             </div>
             <div>

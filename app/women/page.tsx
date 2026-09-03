@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Heart, Filter, Grid3X3, List, Star, ShoppingCart, Shirt, Stethoscope, Thermometer, Cloud, Footprints, Package, Loader2, Play, Users } from 'lucide-react'
+import { Heart, Star, ShoppingCart, Shirt, Stethoscope, Thermometer, Cloud, Footprints, Package, Loader2, Play, Users } from 'lucide-react'
+import { FilterControls } from '@/components/category/filter-controls'
 
 interface ProductColor {
   name: string
@@ -152,79 +153,17 @@ export default function WomenPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Mobile Only Hero Section */}
-      <section className="md:hidden relative">
-        <div className="relative">
-          {heroData && heroData.mediaType === 'image' ? (
-            (() => {
-              const images = heroData.mediaUrls && heroData.mediaUrls.length > 0 ? heroData.mediaUrls : [heroData.mediaUrl].filter(Boolean)
-              
-              if (images.length > 0) {
-                return images.map((image: string, index: number) => (
-                  <div
-                    key={index}
-                    className={`relative ${
-                      index === currentImageIndex ? 'block' : 'hidden'
-                    }`}
-                  >
-                    <Image
-                      src={image}
-                      alt={`Women's medical wear hero image ${index + 1}`}
-                      width={1920}
-                      height={1080}
-                      className="w-full h-auto object-contain"
-                      sizes="100vw"
-                      quality={95}
-                      priority={index === 0}
-                    />
-                    {/* Mobile Shop Now Button */}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Link
-                        href="#products"
-                        className="px-6 py-2.5 bg-[#282828] text-white font-medium text-sm hover:bg-gray-800 transition-colors shadow-lg rounded"
-                      >
-                        SHOP NOW
-                      </Link>
-                    </div>
-                  </div>
-                ))
-              }
-              return null
-            })()
-          ) : (
-            <div className="aspect-video bg-gradient-to-br from-pink-50 to-purple-50 flex items-center justify-center">
-              <Link
-                href="#products"
-                className="px-6 py-2.5 bg-[#282828] text-white font-medium text-sm hover:bg-gray-800 transition-colors shadow-lg rounded"
-              >
-                SHOP NOW
-              </Link>
-            </div>
-          )}
-          
-          {/* Mobile Carousel Indicators */}
-          {heroData && heroData.mediaType === 'image' && (() => {
-            const images = heroData.mediaUrls && heroData.mediaUrls.length > 0 ? heroData.mediaUrls : [heroData.mediaUrl].filter(Boolean)
-            const hasMultipleImages = images.length > 1
-            
-            return hasMultipleImages ? (
-              <div className="flex justify-center gap-2 py-3 bg-white">
-                {images.map((_: string, index: number) => (
-                  <button
-                    key={index}
-                    onClick={() => setCurrentImageIndex(index)}
-                    className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                      index === currentImageIndex 
-                        ? 'bg-black w-8' 
-                        : 'bg-black/40 hover:bg-black/60'
-                    }`}
-                    aria-label={`Go to image ${index + 1}`}
-                  />
-                ))}
-              </div>
-            ) : null
-          })()}
-        </div>
+      {/* Mobile Only Hero Section - Compact */}
+      <section className="md:hidden bg-[#282828] px-6 py-6 text-center">
+        <h1 className="text-2xl font-bold text-white">
+          Women's Medical <span className="text-blue-400">Wear</span>
+        </h1>
+        <Link
+          href="#products"
+          className="inline-block mt-3 px-5 py-2 bg-white text-[#282828] font-medium text-sm rounded hover:bg-gray-100 transition-colors"
+        >
+          SHOP NOW
+        </Link>
       </section>
 
       {/* Desktop Only Hero Section */}
@@ -373,86 +312,20 @@ export default function WomenPage() {
 
 
       {/* Filters and Sort */}
-      <section className="py-6 sm:py-8 bg-white border-b border-gray-200">
-        <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-          <div className="flex flex-col gap-4">
-            {/* Filters Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex items-center flex-shrink-0">
-                <Filter className="w-5 h-5 text-gray-600 mr-2" />
-                <span className="font-medium text-gray-700">Filters:</span>
-              </div>
-              
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 flex-1">
-                <select
-                  value={filterColor}
-                  onChange={(e) => setFilterColor(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                >
-                  <option value="">All Colors</option>
-                  {allColors.map(color => (
-                    <option key={color.name} value={color.name}>{color.name}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={filterSize}
-                  onChange={(e) => setFilterSize(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                >
-                  <option value="">All Sizes</option>
-                  {allSizes.map(size => (
-                    <option key={size} value={size}>{size}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Sort and View Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="font-medium text-gray-700 hidden sm:inline">Sort:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Highest Rated</option>
-                  <option value="newest">Newest</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between sm:justify-end gap-4">
-                <div className="flex border border-gray-300 rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`p-2 ${viewMode === 'grid' ? 'bg-[#282828] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                    aria-label="Grid view"
-                  >
-                    <Grid3X3 className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`p-2 ${viewMode === 'list' ? 'bg-[#282828] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                    aria-label="List view"
-                  >
-                    <List className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-gray-600">
-              Showing {filteredProducts.length} of {products.length} women's products
-            </p>
-          </div>
-        </div>
-      </section>
+      <FilterControls
+        colors={allColors}
+        sizes={allSizes}
+        filterColor={filterColor}
+        filterSize={filterSize}
+        sortBy={sortBy}
+        viewMode={viewMode}
+        totalCount={products.length}
+        filteredCount={filteredProducts.length}
+        onColorChange={setFilterColor}
+        onSizeChange={setFilterSize}
+        onSortChange={setSortBy}
+        onViewModeChange={setViewMode}
+      />
 
       {/* Products Grid */}
       <section id="products" className="py-12">

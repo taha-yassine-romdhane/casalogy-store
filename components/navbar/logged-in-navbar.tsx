@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { useCart } from "@/contexts/cart-context"
 import { useRouter } from "next/navigation"
 import CartDropdown from "@/components/cart/cart-dropdown"
+import { CategoryNavDesktop, CategoryNavMobile } from "./category-nav"
 
 interface LoggedInNavbarProps {
   user: {
@@ -21,67 +22,74 @@ export function LoggedInNavbar({ user }: LoggedInNavbarProps) {
   const router = useRouter()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false)
   const { itemCount, isOpen, openCart, closeCart } = useCart()
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
-  // Prevent scrolling when mobile menu is open
   useEffect(() => {
     if (isMobileMenuOpen) {
       document.body.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = 'unset'
     }
-    
-    // Cleanup on unmount
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
+    return () => { document.body.style.overflow = 'unset' }
   }, [isMobileMenuOpen])
 
-  const handleLinkClick = () => {
-    setIsMobileMenuOpen(false)
-  }
-
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsUserDropdownOpen(false)
       }
     }
-
     if (isUserDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside)
       return () => document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [isUserDropdownOpen])
 
+  const handleLinkClick = () => setIsMobileMenuOpen(false)
+
+  const handleSearchOpen = () => {
+    setIsSearchOpen(true)
+    setTimeout(() => searchInputRef.current?.focus(), 50)
+  }
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = searchQuery.trim()
+    if (q.length >= 2) {
+      setIsSearchOpen(false)
+      setSearchQuery("")
+      router.push(`/search?q=${encodeURIComponent(q)}`)
+    }
+  }
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' })
       window.location.href = '/'
-    } catch (error) {
-      console.error('Logout error:', error)
+    } catch {
       window.location.href = '/'
     }
   }
 
-  const getUserInitials = () => {
-    return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
-  }
+  const getUserInitials = () =>
+    `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
 
   return (
     <>
       {/* Top Banner */}
       <div className="bg-[#282828] text-white text-center py-2 text-sm">
-        <p>Free Shipping on Orders Over 200 TND | Student Discount Available</p>
+        <p>Free Shipping on Orders Over 200 TND</p>
       </div>
-      
+
       <nav className="sticky top-0 z-50 bg-white border-b border-gray-200">
         <div className="max-w-[1920px] mx-auto">
+          {/* Main bar */}
           <div className="flex items-center justify-between h-[72px] px-4 lg:px-8">
-            {/* Left Navigation */}
+            {/* Left */}
             <div className="flex items-center flex-1">
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -89,40 +97,30 @@ export function LoggedInNavbar({ user }: LoggedInNavbarProps) {
               >
                 <Menu className="w-6 h-6 text-[#282828]" />
               </button>
-              
               <div className="hidden lg:flex items-center space-x-8">
-                <Link href="/women" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  WOMEN
-                </Link>
-                <Link href="/men" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  MEN
-                </Link>
-                <Link href="/hijebi-scrubs" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  HIJEBI
-                </Link>
-                <Link href="/new-arrivals" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  NEW
-                </Link>
+                <Link href="/women" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">WOMEN</Link>
+                <Link href="/men" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">MEN</Link>
+                <Link href="/hijebi-scrubs" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">HIJEBI</Link>
+                <Link href="/new-arrivals" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">NEW</Link>
               </div>
             </div>
 
             {/* Center Logo */}
             <Link href="/" className="flex items-center">
-              <span className="text-3xl font-black text-[#282828] tracking-wide" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>CASALOGY</span>
+              <span className="text-3xl font-black text-[#282828] tracking-wide" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                CASALOGY
+              </span>
             </Link>
 
-            {/* Right Navigation */}
+            {/* Right */}
             <div className="flex items-center justify-end flex-1 space-x-4">
-              <button 
-                onClick={() => setIsSearchOpen(!isSearchOpen)}
-                className="p-2 hover:opacity-70 transition-opacity"
-              >
+              <button onClick={isSearchOpen ? () => { setIsSearchOpen(false); setSearchQuery("") } : handleSearchOpen} className="p-2 hover:opacity-70 transition-opacity">
                 <Search className="w-5 h-5 text-[#282828]" />
               </button>
-              
+
               {/* User Dropdown */}
               <div className="relative" ref={dropdownRef}>
-                <button 
+                <button
                   onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
                   className="hidden lg:flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
                 >
@@ -130,77 +128,38 @@ export function LoggedInNavbar({ user }: LoggedInNavbarProps) {
                     {getUserInitials()}
                   </div>
                   <div className="text-left">
-                    <div className="text-sm font-medium text-[#282828]">
-                      {user.firstName} {user.lastName}
-                    </div>
-                    <div className="text-xs text-gray-600 truncate max-w-32">
-                      {user.email}
-                    </div>
+                    <div className="text-sm font-medium text-[#282828]">{user.firstName} {user.lastName}</div>
+                    <div className="text-xs text-gray-600 truncate max-w-32">{user.email}</div>
                   </div>
-                  <ChevronDown className={cn(
-                    "w-4 h-4 text-gray-600 transition-transform",
-                    isUserDropdownOpen && "rotate-180"
-                  )} />
+                  <ChevronDown className={cn("w-4 h-4 text-gray-600 transition-transform", isUserDropdownOpen && "rotate-180")} />
                 </button>
 
-                {/* Dropdown Menu */}
                 {isUserDropdownOpen && (
                   <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
                     <div className="px-4 py-2 border-b border-gray-200">
-                      <div className="font-medium text-[#282828]">
-                        {user.firstName} {user.lastName}
-                      </div>
-                      <div className="text-sm text-gray-600 truncate">
-                        {user.email}
-                      </div>
+                      <div className="font-medium text-[#282828]">{user.firstName} {user.lastName}</div>
+                      <div className="text-sm text-gray-600 truncate">{user.email}</div>
                     </div>
-                    
-                    <Link 
-                      href="/profile" 
-                      className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                      onClick={() => setIsUserDropdownOpen(false)}
-                    >
-                      <User className="w-4 h-4" />
-                      My Profile
+                    <Link href="/profile" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" onClick={() => setIsUserDropdownOpen(false)}>
+                      <User className="w-4 h-4" /> My Profile
                     </Link>
-                    
-                    <Link
-                      href="/orders"
-                      className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                      onClick={() => setIsUserDropdownOpen(false)}
-                    >
-                      <Package className="w-4 h-4" />
-                      My Orders
+                    <Link href="/orders" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" onClick={() => setIsUserDropdownOpen(false)}>
+                      <Package className="w-4 h-4" /> My Orders
                     </Link>
-
                     {user.role === 'ADMIN' && (
-                      <Link
-                        href="/admin/dashboard"
-                        className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                        onClick={() => setIsUserDropdownOpen(false)}
-                      >
-                        <Settings className="w-4 h-4" />
-                        Admin Dashboard
+                      <Link href="/admin/dashboard" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" onClick={() => setIsUserDropdownOpen(false)}>
+                        <Settings className="w-4 h-4" /> Admin Dashboard
                       </Link>
                     )}
-
-                    <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      Logout
+                    <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors">
+                      <LogOut className="w-4 h-4" /> Logout
                     </button>
                   </div>
                 )}
               </div>
 
               <div className="relative">
-                <button 
-                  onClick={openCart}
-                  data-cart-button
-                  className="relative p-2 hover:opacity-70 transition-opacity"
-                >
+                <button onClick={openCart} data-cart-button className="relative p-2 hover:opacity-70 transition-opacity">
                   <ShoppingBag className="w-5 h-5 text-[#282828]" />
                   {itemCount > 0 && (
                     <span className="absolute -top-1 -right-1 bg-[#282828] text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
@@ -213,148 +172,81 @@ export function LoggedInNavbar({ user }: LoggedInNavbarProps) {
             </div>
           </div>
 
-          {/* Secondary Navigation */}
-          <div className="hidden lg:block border-t border-gray-200">
-            <div className="flex items-center justify-center space-x-12 py-4">
-              <Link href="/scrubs" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Scrubs
-              </Link>
-              <Link href="/lab-coats" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Lab Coats
-              </Link>
-              <Link href="/underscrubs" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Underscrubs
-              </Link>
-              <Link href="/outerwear" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Outerwear
-              </Link>
-              <Link href="/footwear" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Footwear
-              </Link>
-              <Link href="/accessories" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Accessories
-              </Link>
-              <Link href="/size-guide" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Size Guide
-              </Link>
-            </div>
-          </div>
-
-          {/* Search Bar */}
-          {isSearchOpen && (
-            <div className="border-t border-gray-200 p-4">
-              <div className="relative max-w-md mx-auto">
-                <input
-                  type="text"
-                  placeholder="Search medical wear..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
-                />
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <button 
-                  onClick={() => setIsSearchOpen(false)}
-                  className="absolute right-2 top-1/2 transform -translate-y-1/2 p-1"
-                >
-                  <X className="w-4 h-4 text-gray-400" />
-                </button>
-              </div>
-            </div>
-          )}
+          {/* Desktop secondary nav with dropdowns */}
+          <CategoryNavDesktop />
         </div>
+
+        {/* Search Bar */}
+        {isSearchOpen && (
+          <div className="border-t border-gray-200 p-4 z-40 bg-white">
+            <form onSubmit={handleSearchSubmit} className="relative max-w-2xl mx-auto">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for scrubs, lab coats, colors…"
+                className="w-full pl-11 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-[#282828] focus:bg-white transition-all"
+              />
+              <button type="button" onClick={() => { setIsSearchOpen(false); setSearchQuery("") }} className="absolute right-3 top-1/2 -translate-y-1/2">
+                <X className="w-4 h-4 text-gray-400 hover:text-gray-600 transition-colors" />
+              </button>
+            </form>
+            <p className="text-xs text-gray-400 mt-2 text-center">Press Enter to search</p>
+          </div>
+        )}
 
         {/* Mobile Menu */}
         <div className={cn(
           "lg:hidden fixed inset-0 bg-white z-50 transform transition-transform duration-300 flex flex-col",
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}>
-          <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
+          <div className="flex items-center justify-between px-4 py-4 border-b border-gray-200 flex-shrink-0">
             <span className="text-xl font-bold text-[#282828]">CASALOGY</span>
-            <button 
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="p-2"
-            >
+            <button onClick={() => setIsMobileMenuOpen(false)} className="p-2">
               <X className="w-6 h-6 text-[#282828]" />
             </button>
           </div>
-          
+
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="flex flex-col space-y-4 p-4">
-            {/* User Info */}
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <div className="w-10 h-10 bg-[#282828] text-white rounded-full flex items-center justify-center text-sm font-medium">
+            {/* User info */}
+            <div className="flex items-center gap-3 px-4 py-4 bg-gray-50 border-b border-gray-200">
+              <div className="w-10 h-10 bg-[#282828] text-white rounded-full flex items-center justify-center text-sm font-medium flex-shrink-0">
                 {getUserInitials()}
               </div>
-              <div>
-                <div className="font-medium text-[#282828]">
-                  {user.firstName} {user.lastName}
-                </div>
-                <div className="text-sm text-gray-600">
-                  {user.email}
-                </div>
+              <div className="min-w-0">
+                <div className="font-medium text-[#282828] truncate">{user.firstName} {user.lastName}</div>
+                <div className="text-sm text-gray-600 truncate">{user.email}</div>
               </div>
             </div>
 
-            <Link href="/women" className="flex items-center py-3 text-[#282828] font-medium" onClick={handleLinkClick}>
-              WOMEN
-            </Link>
-            <Link href="/men" className="flex items-center py-3 text-[#282828] font-medium" onClick={handleLinkClick}>
-              MEN
-            </Link>
-            <Link href="/new-arrivals" className="flex items-center py-3 text-[#282828] font-medium" onClick={handleLinkClick}>
-              NEW ARRIVALS
-            </Link>
-            
-            {/* Category Links */}
-            <div className="border-t border-gray-200 pt-4">
-              <Link href="/scrubs" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Scrubs
-              </Link>
-              <Link href="/lab-coats" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Lab Coats
-              </Link>
-              <Link href="/underscrubs" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Underscrubs
-              </Link>
-              <Link href="/outerwear" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Outerwear
-              </Link>
-              <Link href="/footwear" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Footwear
-              </Link>
-              <Link href="/hijebi-scrubs" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Hijebi Scrubs
-              </Link>
-              <Link href="/accessories" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Accessories
-              </Link>
-              <Link href="/size-guide" className="flex items-center py-2 text-[#282828]" onClick={handleLinkClick}>
-                Size Guide
-              </Link>
+            {/* Top links */}
+            <div className="border-b border-gray-200">
+              <Link href="/women" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide" onClick={handleLinkClick}>WOMEN</Link>
+              <Link href="/men" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide border-t border-gray-100" onClick={handleLinkClick}>MEN</Link>
+              <Link href="/new-arrivals" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide border-t border-gray-100" onClick={handleLinkClick}>NEW ARRIVALS</Link>
             </div>
-            
-            {/* User Links */}
-            <div className="border-t border-gray-200 pt-4">
-            <Link href="/profile" className="flex items-center py-3 text-[#282828]" onClick={handleLinkClick}>
-              <User className="w-5 h-5 mr-3" />
-              My Profile
-            </Link>
-            <Link href="/orders" className="flex items-center py-3 text-[#282828]" onClick={handleLinkClick}>
-              <Package className="w-5 h-5 mr-3" />
-              My Orders
-            </Link>
-            {user.role === 'ADMIN' && (
-              <Link href="/admin/dashboard" className="flex items-center py-3 text-[#282828]" onClick={handleLinkClick}>
-                <Settings className="w-5 h-5 mr-3" />
-                Admin Dashboard
+
+            {/* Dynamic category accordion */}
+            <CategoryNavMobile onLinkClick={handleLinkClick} />
+
+            {/* User links */}
+            <div className="border-t border-gray-200 divide-y divide-gray-100">
+              <Link href="/profile" className="flex items-center gap-3 px-4 py-3.5 text-[#282828]" onClick={handleLinkClick}>
+                <User className="w-5 h-5" /> My Profile
               </Link>
-            )}
-            <button
-              onClick={handleLogout}
-              className="flex items-center py-3 text-red-600"
-            >
-              <LogOut className="w-5 h-5 mr-3" />
-              Logout
-            </button>
-            </div>
+              <Link href="/orders" className="flex items-center gap-3 px-4 py-3.5 text-[#282828]" onClick={handleLinkClick}>
+                <Package className="w-5 h-5" /> My Orders
+              </Link>
+              {user.role === 'ADMIN' && (
+                <Link href="/admin/dashboard" className="flex items-center gap-3 px-4 py-3.5 text-[#282828]" onClick={handleLinkClick}>
+                  <Settings className="w-5 h-5" /> Admin Dashboard
+                </Link>
+              )}
+              <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3.5 text-red-600 w-full">
+                <LogOut className="w-5 h-5" /> Logout
+              </button>
             </div>
           </div>
         </div>

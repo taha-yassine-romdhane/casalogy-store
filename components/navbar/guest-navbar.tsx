@@ -2,45 +2,59 @@
 
 import Link from "next/link"
 import { ShoppingBag, Search, Menu, X, User } from "lucide-react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/contexts/cart-context"
 import CartDropdown from "@/components/cart/cart-dropdown"
+import { CategoryNavDesktop, CategoryNavMobile } from "./category-nav"
 
 export function GuestNavbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const router = useRouter()
   const { itemCount, isOpen, openCart, closeCart } = useCart()
 
-  // Prevent scrolling when mobile menu is open
   useEffect(() => {
     if (isMobileMenuOpen) {
       document.body.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = 'unset'
     }
-    
-    // Cleanup on unmount
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
+    return () => { document.body.style.overflow = 'unset' }
   }, [isMobileMenuOpen])
 
-  const handleLinkClick = () => {
-    setIsMobileMenuOpen(false)
+  const handleLinkClick = () => setIsMobileMenuOpen(false)
+
+  const handleSearchOpen = () => {
+    setIsSearchOpen(true)
+    setTimeout(() => searchInputRef.current?.focus(), 50)
+  }
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = searchQuery.trim()
+    if (q.length >= 2) {
+      setIsSearchOpen(false)
+      setSearchQuery("")
+      router.push(`/search?q=${encodeURIComponent(q)}`)
+    }
   }
 
   return (
     <>
       {/* Top Banner */}
       <div className="bg-[#282828] text-white text-center py-2 text-sm">
-        <p>Free Shipping on Orders Over 200 TND | Student Discount Available</p>
+        <p>Free Shipping on Orders Over 200 TND</p>
       </div>
-      
+
       <nav className="sticky top-0 z-50 bg-white border-b border-gray-200">
         <div className="max-w-[1920px] mx-auto">
+          {/* Main bar */}
           <div className="flex items-center justify-between h-[72px] px-4 lg:px-8">
-            {/* Left Navigation */}
+            {/* Left */}
             <div className="flex items-center flex-1">
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -48,47 +62,34 @@ export function GuestNavbar() {
               >
                 <Menu className="w-6 h-6 text-[#282828]" />
               </button>
-              
               <div className="hidden lg:flex items-center space-x-8">
-                <Link href="/women" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  WOMEN
-                </Link>
-                <Link href="/men" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  MEN
-                </Link>
-                <Link href="/hijebi-scrubs" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  HIJEBI
-                </Link>
-                <Link href="/new-arrivals" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">
-                  NEW
-                </Link>
+                <Link href="/women" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">WOMEN</Link>
+                <Link href="/men" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">MEN</Link>
+                <Link href="/hijebi-scrubs" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">HIJEBI</Link>
+                <Link href="/new-arrivals" className="text-[#282828] font-medium hover:opacity-70 transition-opacity">NEW</Link>
               </div>
             </div>
 
             {/* Center Logo */}
             <Link href="/" className="flex items-center">
-              <span className="text-3xl font-black text-[#282828] tracking-wide" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>CASALOGY</span>
+              <span className="text-3xl font-black text-[#282828] tracking-wide" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                CASALOGY
+              </span>
             </Link>
 
-            {/* Right Navigation */}
+            {/* Right */}
             <div className="flex items-center justify-end flex-1 space-x-4">
-              <button 
-                onClick={() => setIsSearchOpen(!isSearchOpen)}
-                className="p-2 hover:opacity-70 transition-opacity"
-              >
+              <button onClick={isSearchOpen ? () => setIsSearchOpen(false) : handleSearchOpen} className="p-2 hover:opacity-70 transition-opacity">
                 <Search className="w-5 h-5 text-[#282828]" />
               </button>
-              
               <Link href="/login" className="hidden lg:flex items-center px-4 py-2 text-[#282828] font-medium hover:opacity-70 transition-opacity">
                 Login
               </Link>
-
+              <Link href="/signup" className="hidden lg:flex items-center px-4 py-2 bg-[#282828] text-white text-sm font-medium rounded-full hover:bg-gray-800 transition-colors">
+                Sign Up
+              </Link>
               <div className="relative">
-                <button 
-                  onClick={openCart}
-                  data-cart-button
-                  className="relative p-2 hover:opacity-70 transition-opacity"
-                >
+                <button onClick={openCart} data-cart-button className="relative p-2 hover:opacity-70 transition-opacity">
                   <ShoppingBag className="w-5 h-5 text-[#282828]" />
                   {itemCount > 0 && (
                     <span className="absolute -top-1 -right-1 bg-[#282828] text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
@@ -101,53 +102,30 @@ export function GuestNavbar() {
             </div>
           </div>
 
-          {/* Secondary Navigation */}
-          <div className="hidden lg:block border-t border-gray-200">
-            <div className="flex items-center justify-center space-x-12 py-4">
-              <Link href="/scrubs" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Scrubs
-              </Link>
-              <Link href="/lab-coats" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Lab Coats
-              </Link>
-              <Link href="/underscrubs" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Underscrubs
-              </Link>
-              <Link href="/outerwear" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Outerwear
-              </Link>
-              <Link href="/footwear" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Footwear
-              </Link>
-              <Link href="/accessories" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Accessories
-              </Link>
-              <Link href="/size-guide" className="text-sm text-[#282828] hover:opacity-70 transition-opacity">
-                Size Guide
-              </Link>
-            </div>
-          </div>
+          {/* Desktop secondary nav with dropdowns */}
+          <CategoryNavDesktop />
         </div>
 
         {/* Search Overlay */}
         {isSearchOpen && (
-          <div className="absolute top-full left-0 right-0 bg-white border-b shadow-lg p-4">
-            <div className="max-w-2xl mx-auto">
+          <div className="absolute top-full left-0 right-0 bg-white border-b shadow-lg p-4 z-40">
+            <form onSubmit={handleSearchSubmit} className="max-w-2xl mx-auto">
               <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
+                  ref={searchInputRef}
                   type="text"
-                  placeholder="Search for scrubs, lab coats, and more..."
-                  className="w-full px-4 py-3 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
-                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search for scrubs, lab coats, colors…"
+                  className="w-full pl-11 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-[#282828] focus:bg-white transition-all"
                 />
-                <button 
-                  onClick={() => setIsSearchOpen(false)}
-                  className="absolute right-3 top-3"
-                >
-                  <X className="w-5 h-5 text-gray-500" />
+                <button type="button" onClick={() => { setIsSearchOpen(false); setSearchQuery("") }} className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <X className="w-5 h-5 text-gray-400 hover:text-gray-600 transition-colors" />
                 </button>
               </div>
-            </div>
+              <p className="text-xs text-gray-400 mt-2 text-center">Press Enter to search</p>
+            </form>
           </div>
         )}
 
@@ -156,42 +134,45 @@ export function GuestNavbar() {
           "lg:hidden fixed inset-0 bg-white z-50 transform transition-transform duration-300 flex flex-col",
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}>
-          <div className="flex items-center justify-between p-4 border-b border-gray-300 flex-shrink-0">
+          <div className="flex items-center justify-between px-4 py-4 border-b border-gray-200 flex-shrink-0">
             <span className="text-xl font-bold text-[#282828]">Menu</span>
-            <button
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="p-2"
-            >
+            <button onClick={() => setIsMobileMenuOpen(false)} className="p-2">
               <X className="w-6 h-6 text-[#282828]" />
             </button>
           </div>
+
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="p-4 space-y-4">
-              <Link href="/women" className="block py-3 text-lg font-medium border-b text-[#282828]" onClick={handleLinkClick}>
-                WOMEN
+            {/* Top links */}
+            <div className="border-b border-gray-200">
+              <Link href="/women" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide" onClick={handleLinkClick}>WOMEN</Link>
+              <Link href="/men" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide border-t border-gray-100" onClick={handleLinkClick}>MEN</Link>
+              <Link href="/new-arrivals" className="block px-4 py-3.5 text-[#282828] font-semibold tracking-wide border-t border-gray-100" onClick={handleLinkClick}>NEW ARRIVALS</Link>
+            </div>
+
+            {/* Dynamic category accordion */}
+            <CategoryNavMobile onLinkClick={handleLinkClick} />
+
+            {/* Account section */}
+            <div className="border-t border-gray-200 p-4 space-y-3">
+              <Link
+                href="/login"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-[#282828] hover:bg-gray-50 transition-colors"
+                onClick={handleLinkClick}
+              >
+                <User className="w-5 h-5" />
+                <span className="font-medium">Login</span>
               </Link>
-              <Link href="/men" className="block py-3 text-lg font-medium border-b text-[#282828]" onClick={handleLinkClick}>
-                MEN
+              <Link
+                href="/signup"
+                className="flex items-center justify-center gap-2 w-full px-4 py-3 bg-[#282828] text-white rounded-xl font-semibold text-sm hover:bg-gray-800 transition-colors"
+                onClick={handleLinkClick}
+              >
+                <User className="w-4 h-4" />
+                Create Free Account
               </Link>
-              <Link href="/new-arrivals" className="block py-3 text-lg font-medium border-b text-[#282828]" onClick={handleLinkClick}>
-                NEW
-              </Link>
-              <div className="pt-4 space-y-3 border-t border-gray-300">
-                <Link href="/scrubs" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Scrubs</Link>
-                <Link href="/lab-coats" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Lab Coats</Link>
-                <Link href="/underscrubs" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Underscrubs</Link>
-                <Link href="/outerwear" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Outerwear</Link>
-                <Link href="/footwear" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Footwear</Link>
-                <Link href="/hijebi-scrubs" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Hijebi Scrubs</Link>
-                <Link href="/accessories" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Accessories</Link>
-                <Link href="/size-guide" className="block py-2 text-[#282828]" onClick={handleLinkClick}>Size Guide</Link>
-              </div>
-              <div className="pt-6 border-t border-gray-300">
-                <Link href="/login" className="flex items-center py-3 text-[#282828]" onClick={handleLinkClick}>
-                  <User className="w-5 h-5 mr-3" />
-                  Login
-                </Link>
-              </div>
+              <p className="text-center text-xs text-gray-400">
+                15% off for medical students 🎓
+              </p>
             </div>
           </div>
         </div>

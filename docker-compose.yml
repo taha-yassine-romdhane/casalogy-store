@@ -1,4 +1,23 @@
 services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:17-alpine
+    container_name: casalogy-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - casalogy-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # Next.js Application
   app:
     build:
@@ -14,15 +33,14 @@ services:
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       UPLOAD_DIR: ${UPLOAD_DIR}
-    ports:
-      - "127.0.0.1:3000:3000"
-    # Allow container to access host PostgreSQL
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    expose:
+      - "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - casalogy-network
     volumes:
-      # Mount host uploads directory to container
       - ./public/uploads:/app/public/uploads:rw
     restart: unless-stopped
     healthcheck:
@@ -40,10 +58,25 @@ services:
       - "443:443"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./ssl:/etc/nginx/ssl:ro
       - ./public/uploads:/var/www/uploads:rw
+      - certbot-webroot:/var/www/certbot:rw
+      - certbot-certs:/etc/letsencrypt:ro
     depends_on:
       - app
+    networks:
+      - casalogy-network
+    restart: unless-stopped
+
+  # Certbot for Let's Encrypt SSL
+  certbot:
+    image: certbot/certbot:latest
+    container_name: casalogy-certbot
+    volumes:
+      - certbot-webroot:/var/www/certbot:rw
+      - certbot-certs:/etc/letsencrypt:rw
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done;'"
+    depends_on:
+      - nginx
     networks:
       - casalogy-network
     restart: unless-stopped
@@ -51,3 +84,8 @@ services:
 networks:
   casalogy-network:
     driver: bridge
+
+volumes:
+  postgres-data:
+  certbot-webroot:
+  certbot-certs:

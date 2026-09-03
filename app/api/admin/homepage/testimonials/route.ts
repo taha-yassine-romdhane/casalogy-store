@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
         content: data.content,
         rating: data.rating || 5,
         socialMediaSource: data.socialMediaSource,
+        screenshotUrl: data.screenshotUrl || null,
         isActive: true,
         sortOrder: data.sortOrder || 0
       }
@@ -60,6 +61,7 @@ export async function PUT(request: NextRequest) {
         content: data.content,
         rating: data.rating,
         socialMediaSource: data.socialMediaSource,
+        screenshotUrl: data.screenshotUrl !== undefined ? data.screenshotUrl : undefined,
         isActive: data.isActive,
         sortOrder: data.sortOrder
       }

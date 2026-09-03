@@ -15,34 +15,16 @@ const nextConfig: NextConfig = {
   },
   
   images: {
-    // Allow images from any hostname (useful for uploads and external sources)
+    // /public/uploads is bind-mounted into the app container at runtime,
+    // and sharp is installed — the optimizer can serve uploads correctly.
     remotePatterns: [
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '3000',
-        pathname: '/uploads/**',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '3000',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'casalogystore.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
+      { protocol: 'https', hostname: '**' },
+      { protocol: 'http', hostname: '**' },
     ],
-    // Image optimization settings
-    formats: ['image/webp', 'image/avif'],
-    minimumCacheTTL: 60 * 60 * 24, // 1 day
-    deviceSizes: [640, 768, 1024, 1280, 1600],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [64, 128, 256, 384, 512],
+    formats: ['image/webp'],
+    minimumCacheTTL: 2592000, // 30 days
   },
 };
 

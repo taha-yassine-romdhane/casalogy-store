@@ -27,19 +27,31 @@ export async function GET(request: NextRequest) {
 
     // Build where clause
     const where: any = {}
-    
+    const andConditions: any[] = []
+
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { sku: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } }
-      ]
+      andConditions.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { sku: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } }
+        ]
+      })
     }
-    
+
     if (category) {
-      where.categoryId = category
+      andConditions.push({
+        OR: [
+          { categoryId: category },
+          { categories: { some: { categoryId: category } } }
+        ]
+      })
     }
-    
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions
+    }
+
     if (isActive !== null && isActive !== '') {
       where.isActive = isActive === 'true'
     }
@@ -51,6 +63,11 @@ export async function GET(request: NextRequest) {
         include: {
           category: {
             select: { name: true }
+          },
+          categories: {
+            include: {
+              category: { select: { id: true, name: true, slug: true } }
+            }
           },
           colors: {
             include: {
@@ -87,6 +104,7 @@ export async function GET(request: NextRequest) {
         price: product.price,
         comparePrice: product.comparePrice,
         category: product.category,
+        categories: product.categories?.map((pc: any) => pc.category) || [],
         colors: product.colors, // Include colors data with images
         isActive: product.isActive,
         isFeatured: product.isFeatured,
@@ -138,6 +156,7 @@ export async function POST(request: NextRequest) {
       price,
       comparePrice,
       categoryId,
+      categoryIds,
       fabricType,
       gender,
       pocketCount,
@@ -148,6 +167,11 @@ export async function POST(request: NextRequest) {
       colors,
       variants
     } = body
+
+    const allCategoryIds: string[] = Array.isArray(categoryIds) && categoryIds.length > 0
+      ? Array.from(new Set(categoryIds.filter((c: any) => typeof c === 'string' && c.trim() !== '')))
+      : (categoryId ? [categoryId] : [])
+    const primaryCategoryId = allCategoryIds[0] || categoryId
 
     // Validate required fields
     if (!name || name.trim() === '') {
@@ -164,7 +188,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!categoryId || categoryId.trim() === '') {
+    if (!primaryCategoryId || primaryCategoryId.trim() === '') {
       return NextResponse.json(
         { error: 'Category is required', field: 'categoryId' },
         { status: 400 }
@@ -205,8 +229,8 @@ export async function POST(request: NextRequest) {
     if (!finalSku || finalSku.trim() === '') {
       // Generate SKU based on category and timestamp
       const timestamp = Date.now().toString(36).toUpperCase()
-      const categoryPrefix = (await prisma.category.findUnique({ 
-        where: { id: categoryId } 
+      const categoryPrefix = (await prisma.category.findUnique({
+        where: { id: primaryCategoryId }
       }))?.name.substring(0, 3).toUpperCase() || 'PRD'
       finalSku = `${categoryPrefix}-${timestamp}`
     }
@@ -248,7 +272,10 @@ export async function POST(request: NextRequest) {
         sku: finalSku,
         price: parseFloat(price),
         comparePrice: comparePrice ? parseFloat(comparePrice) : null,
-        categoryId,
+        categoryId: primaryCategoryId,
+        categories: {
+          create: allCategoryIds.map((cid: string) => ({ categoryId: cid }))
+        },
         fabricType,
         gender,
         pocketCount,
@@ -271,20 +298,28 @@ export async function POST(request: NextRequest) {
     })
 
     // Create variants separately with proper product and color references
+    // Dedupe by sizeId per color so we never violate the (product, color, size) unique constraint
     if (variants && variants.length > 0) {
       for (const color of product.colors) {
-        const colorVariants = variants.filter((v: any) => 
+        const colorVariants = variants.filter((v: any) =>
           v.colorName === color.colorName || v.colorId === colors?.find((c: any) => c.colorName === color.colorName)?.id
         )
-        
-        if (colorVariants.length > 0) {
+
+        const seenSizeIds = new Set<string>()
+        const uniqueColorVariants = colorVariants.filter((v: any) => {
+          if (!v.sizeId || seenSizeIds.has(v.sizeId)) return false
+          seenSizeIds.add(v.sizeId)
+          return true
+        })
+
+        if (uniqueColorVariants.length > 0) {
           // Generate unique SKUs for each variant
-          const variantsWithSku = colorVariants.map((variant: any, index: number) => {
+          const variantsWithSku = uniqueColorVariants.map((variant: any, index: number) => {
             // Generate unique SKU: ProductSKU-ColorCode-Timestamp-Index
             const timestamp = Date.now()
             const colorCode = color.colorName.substring(0, 2).toUpperCase()
             const uniqueSku = `${finalSku}-${colorCode}-${timestamp}-${index}`
-            
+
             return {
               productId: product.id,
               colorId: color.id,
@@ -295,9 +330,10 @@ export async function POST(request: NextRequest) {
               barcode: variant.barcode || null
             }
           })
-          
+
           await prisma.productVariant.createMany({
-            data: variantsWithSku
+            data: variantsWithSku,
+            skipDuplicates: true
           })
         }
       }
@@ -327,6 +363,7 @@ export async function POST(request: NextRequest) {
       where: { id: product.id },
       include: {
         category: true,
+        categories: { include: { category: true } },
         colors: {
           include: {
             variants: true,

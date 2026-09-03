@@ -7,10 +7,11 @@ import Image from 'next/image'
 import { Plus, Minus, Trash2, ArrowLeft, ShoppingBag, Truck, Pencil, X, Check } from 'lucide-react'
 
 export default function CartPage() {
-  const { items, itemCount, totalAmount, updateQuantity, updateCustomization, removeItem, clearCart } = useCart()
+  const { items, itemCount, totalAmount, customizationTotal, updateQuantity, updateCustomization, removeItem, clearCart } = useCart()
   const [editingCustomization, setEditingCustomization] = useState<string | null>(null)
   const [customizationText, setCustomizationText] = useState('')
 
+  const productsSubtotal = totalAmount - customizationTotal
   const shippingCost = totalAmount >= 200 ? 0 : 8
   const finalTotal = totalAmount + shippingCost
 
@@ -202,11 +203,16 @@ export default function CartPage() {
                         <div className="flex items-center justify-between sm:justify-end gap-4 w-full">
                           <div className="text-right">
                             <div className="text-lg font-bold text-[#282828]">
-                              {(item.price * item.quantity).toFixed(2)} TND
+                              {((item.price + (item.customizationPrice || 0)) * item.quantity).toFixed(2)} TND
                             </div>
                             <div className="text-sm text-gray-600">
                               {item.price} TND each
                             </div>
+                            {item.customizationPrice ? (
+                              <div className="text-xs text-blue-600">
+                                +{item.customizationPrice.toFixed(2)} TND personalisation
+                              </div>
+                            ) : null}
                           </div>
                           <button
                             onClick={() => removeItem(item.id)}
@@ -242,9 +248,19 @@ export default function CartPage() {
               <div className="space-y-4">
                 <div className="flex justify-between">
                   <span className="text-[#282828] font-medium">Subtotal ({itemCount} items)</span>
-                  <span className="font-semibold text-[#282828]">{totalAmount.toFixed(2)} TND</span>
+                  <span className="font-semibold text-[#282828]">{productsSubtotal.toFixed(2)} TND</span>
                 </div>
-                
+
+                {customizationTotal > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-blue-600 font-medium flex items-center gap-1">
+                      <Pencil className="w-4 h-4" />
+                      Personalisation
+                    </span>
+                    <span className="font-semibold text-blue-600">+{customizationTotal.toFixed(2)} TND</span>
+                  </div>
+                )}
+
                 <div className="flex justify-between">
                   <span className="text-[#282828] font-medium flex items-center">
                     <Truck className="w-4 h-4 mr-2" />
@@ -254,7 +270,7 @@ export default function CartPage() {
                     {shippingCost === 0 ? 'Free' : `${shippingCost.toFixed(2)} TND`}
                   </span>
                 </div>
-                
+
                 <div className="border-t border-gray-200 pt-4">
                   <div className="flex justify-between text-xl">
                     <span className="font-bold text-[#282828]">Total</span>

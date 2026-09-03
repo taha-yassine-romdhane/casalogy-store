@@ -97,7 +97,7 @@ export function FeaturedProducts() {
               Top picks from medical students across Tunisia
             </p>
           </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="animate-pulse">
                 <div className="aspect-[3/4] bg-gray-200 rounded-lg mb-4"></div>
@@ -120,16 +120,16 @@ export function FeaturedProducts() {
   return (
     <section className="py-20 bg-gray-50">
       <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl lg:text-5xl font-bold text-[#282828] mb-4">
+        <div className="text-center mb-10 sm:mb-16 px-4">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#282828] mb-3 sm:mb-4 leading-tight">
             Best Sellers
           </h2>
-          <p className="text-lg text-gray-600">
+          <p className="text-base sm:text-lg text-gray-500">
             Top picks from medical students across Tunisia
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8">
           {featuredProducts.slice(0, 8).map((featured) => {
             const product = featured.product
             return (
@@ -155,14 +155,23 @@ export function FeaturedProducts() {
                   </Link>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm text-gray-600">{product.category.name}</p>
+                  <p className="text-sm text-gray-500">{product.category.name}</p>
                   <Link href={`/products/${product.slug}`}>
-                    <h3 className="font-medium text-[#282828] hover:underline line-clamp-2 cursor-pointer">
+                    <h3 className="font-semibold text-[#282828] hover:underline line-clamp-2 cursor-pointer">
                       {featured.title || product.name}
                     </h3>
                   </Link>
+                  {/* Star rating */}
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <svg key={star} className={`w-3.5 h-3.5 ${star <= 4 ? 'text-amber-400' : 'text-gray-200'}`} fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    ))}
+                    <span className="text-xs text-gray-400 ml-0.5">4.8</span>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <p className="font-bold text-lg text-gray-900 animate-pulse hover:animate-bounce transition-all duration-300">
+                    <p className="font-bold text-lg text-gray-900">
                       {Number(product.price).toFixed(2)} TND
                     </p>
                     {product.comparePrice && (

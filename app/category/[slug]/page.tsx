@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Shirt, Filter, Grid3X3, List, Heart, ShoppingCart, Loader2, ArrowLeft } from 'lucide-react'
+import { Shirt, Heart, ShoppingCart, Loader2, ArrowLeft } from 'lucide-react'
+import { FilterControls } from '@/components/category/filter-controls'
 
 interface ProductColor {
   name: string
@@ -41,6 +42,7 @@ interface Category {
   name: string
   slug: string
   description?: string
+  image?: string | null
 }
 
 export default function CategoryPage() {
@@ -169,113 +171,74 @@ export default function CategoryPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-gray-100 to-white py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 lg:px-8">
-          <div className="text-center">
+      {category?.image ? (
+        <section className="relative h-64 sm:h-80 lg:h-96 overflow-hidden">
+          <Image
+            src={category.image}
+            alt={category.name}
+            fill
+            className="object-cover"
+            sizes="100vw"
+            priority
+          />
+          <div className="absolute inset-0 bg-black/45" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-6 transition-colors"
+              className="inline-flex items-center gap-2 text-white/80 hover:text-white mb-4 transition-colors text-sm"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Home
             </Link>
-            <h1 className="text-4xl lg:text-5xl font-bold text-[#282828] mb-4">
-              {category?.name || 'Category'}
+            <h1 className="text-4xl lg:text-5xl font-bold text-white mb-3 drop-shadow-lg">
+              {category.name}
             </h1>
-            {category?.description && (
-              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            {category.description && (
+              <p className="text-lg text-white/90 max-w-2xl drop-shadow">
                 {category.description}
               </p>
             )}
           </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="bg-gradient-to-br from-gray-100 to-white py-16 lg:py-24">
+          <div className="max-w-7xl mx-auto px-4 lg:px-8">
+            <div className="text-center">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-6 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to Home
+              </Link>
+              <h1 className="text-4xl lg:text-5xl font-bold text-[#282828] mb-4">
+                {category?.name || 'Category'}
+              </h1>
+              {category?.description && (
+                <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                  {category.description}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Filters and Sort */}
-      <section className="py-6 sm:py-8 bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 lg:px-8">
-          <div className="flex flex-col gap-4">
-            {/* Filters Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex items-center flex-shrink-0">
-                <Filter className="w-5 h-5 text-gray-600 mr-2" />
-                <span className="font-medium text-gray-700">Filters:</span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 flex-1">
-                {allColors.length > 0 && (
-                  <select
-                    value={filterColor}
-                    onChange={(e) => setFilterColor(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                  >
-                    <option value="">All Colors</option>
-                    {allColors.map(color => (
-                      <option key={color.name} value={color.name}>{color.name}</option>
-                    ))}
-                  </select>
-                )}
-
-                {allSizes.length > 0 && (
-                  <select
-                    value={filterSize}
-                    onChange={(e) => setFilterSize(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                  >
-                    <option value="">All Sizes</option>
-                    {allSizes.map(size => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </div>
-
-            {/* Sort and View Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="font-medium text-gray-700 hidden sm:inline">Sort:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 text-sm"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Highest Rated</option>
-                  <option value="newest">Newest</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between sm:justify-end gap-4">
-                <div className="flex border border-gray-300 rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`p-2 ${viewMode === 'grid' ? 'bg-[#282828] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                    aria-label="Grid view"
-                  >
-                    <Grid3X3 className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`p-2 ${viewMode === 'list' ? 'bg-[#282828] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                    aria-label="List view"
-                  >
-                    <List className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-gray-600">
-              Showing {sortedProducts.length} of {products.length} products
-            </p>
-          </div>
-        </div>
-      </section>
+      <FilterControls
+        colors={allColors}
+        sizes={allSizes}
+        filterColor={filterColor}
+        filterSize={filterSize}
+        sortBy={sortBy}
+        viewMode={viewMode}
+        totalCount={products.length}
+        filteredCount={sortedProducts.length}
+        onColorChange={setFilterColor}
+        onSizeChange={setFilterSize}
+        onSortChange={setSortBy}
+        onViewModeChange={setViewMode}
+      />
 
       {/* Products Grid */}
       <section id="products" className="py-12">

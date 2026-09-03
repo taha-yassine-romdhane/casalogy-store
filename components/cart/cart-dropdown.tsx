@@ -77,17 +77,15 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
         <div className="fixed inset-0 bg-gray-900/75 backdrop-blur-sm z-40" onClick={onClose} />
       )}
       
-      {/* Desktop Dropdown / Mobile Slide-in */}
+      {/* Desktop Dropdown */}
       <div
         ref={dropdownRef}
         className={`
-          /* Desktop styles */
           hidden lg:block
-          ${isOpen ? 'lg:block' : 'lg:hidden'}
-          absolute top-full right-0 w-96 mt-2 rounded-lg
-          max-h-[80vh] bg-white shadow-xl border border-gray-200
-          transform transition-all duration-200 z-[60]
-          ${isOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}
+          absolute top-full right-0 w-96 mt-2 rounded-xl
+          max-h-[80vh] bg-white shadow-2xl border border-gray-100
+          transform transition-all duration-200 ease-out z-[60]
+          ${isOpen ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-2 pointer-events-none'}
         `}
       >
         {/* Desktop Content */}
@@ -159,11 +157,14 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                       {item.customization && (
                         <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">
                           <Pencil className="w-3 h-3" />
-                          <span className="truncate max-w-[120px]">Customized</span>
+                          <span className="truncate max-w-[120px]">Personalised</span>
+                          {item.customizationPrice ? (
+                            <span>+{item.customizationPrice.toFixed(2)} TND</span>
+                          ) : null}
                         </div>
                       )}
                       <div className="text-sm font-semibold text-gray-900 mt-1">
-                        {item.price} TND
+                        {(item.price + (item.customizationPrice || 0)).toFixed(2)} TND
                       </div>
 
                       {/* Quantity Controls */}
@@ -197,7 +198,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                     {/* Item Total */}
                     <div className="text-right flex-shrink-0">
                       <div className="font-semibold text-gray-900">
-                        {(item.price * item.quantity).toFixed(2)} TND
+                        {((item.price + (item.customizationPrice || 0)) * item.quantity).toFixed(2)} TND
                       </div>
                     </div>
                   </div>
@@ -250,14 +251,18 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
       <div
         className={`
           lg:hidden fixed inset-x-0 bottom-0 top-auto z-50
-          max-h-[90vh] bg-white rounded-t-2xl
-          transform transition-transform duration-300 ease-out
-          ${isOpen ? 'translate-y-0' : 'translate-y-full'}
+          max-h-[90vh] bg-white rounded-t-2xl shadow-2xl
+          transform transition-all duration-300 ease-out
+          ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}
         `}
-        style={{ display: typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'none' : 'block' }}
       >
+        {/* Drag handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 bg-gray-200 rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-gray-600" />
             <h3 className="font-semibold text-gray-900">
@@ -323,11 +328,14 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                     {item.customization && (
                       <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">
                         <Pencil className="w-3 h-3" />
-                        <span className="truncate max-w-[120px]">Customized</span>
+                        <span className="truncate max-w-[120px]">Personalised</span>
+                        {item.customizationPrice ? (
+                          <span>+{item.customizationPrice.toFixed(2)} TND</span>
+                        ) : null}
                       </div>
                     )}
                     <div className="text-sm font-semibold text-gray-900 mt-1">
-                      {item.price} TND
+                      {(item.price + (item.customizationPrice || 0)).toFixed(2)} TND
                     </div>
 
                     {/* Quantity Controls */}
@@ -361,7 +369,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                   {/* Item Total */}
                   <div className="text-right flex-shrink-0">
                     <div className="font-semibold text-gray-900">
-                      {(item.price * item.quantity).toFixed(2)} TND
+                      {((item.price + (item.customizationPrice || 0)) * item.quantity).toFixed(2)} TND
                     </div>
                   </div>
                 </div>

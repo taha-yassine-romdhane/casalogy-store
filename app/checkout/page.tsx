@@ -27,7 +27,7 @@ const tunisianGovernorates = [
 ]
 
 export default function CheckoutPage() {
-  const { items, totalAmount, itemCount, clearCart } = useCart()
+  const { items, totalAmount, customizationTotal, itemCount, clearCart } = useCart()
   const { user } = useAuth()
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
@@ -729,8 +729,18 @@ const shippingCost = totalAmount >= 200 ? 0 : 8
               <div className="border-t border-gray-200 pt-4 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-[#282828] font-medium">Subtotal ({itemCount} items)</span>
-                  <span className="font-semibold text-[#282828]">{totalAmount.toFixed(2)} TND</span>
+                  <span className="font-semibold text-[#282828]">{(totalAmount - customizationTotal).toFixed(2)} TND</span>
                 </div>
+
+                {customizationTotal > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-blue-600 font-medium flex items-center gap-1">
+                      <Pencil className="w-4 h-4" />
+                      Personalisation
+                    </span>
+                    <span className="font-semibold text-blue-600">+{customizationTotal.toFixed(2)} TND</span>
+                  </div>
+                )}
 
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm">

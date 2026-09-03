@@ -23,11 +23,21 @@ export async function GET(
       )
     }
 
-    // Fetch products in the category
+    // If this is a parent category, also include products from child categories
+    const childCategories = await prisma.category.findMany({
+      where: { parentId: category.id, isActive: true },
+      select: { id: true },
+    })
+    const categoryIds = [category.id, ...childCategories.map(c => c.id)]
+
+    // Fetch products in the category (primary categoryId OR many-to-many)
     const products = await prisma.product.findMany({
       where: {
-        categoryId: category.id,
-        isActive: true
+        isActive: true,
+        OR: [
+          { categoryId: { in: categoryIds } },
+          { categories: { some: { categoryId: { in: categoryIds } } } }
+        ]
       },
       include: {
         colors: {
@@ -112,7 +122,8 @@ export async function GET(
         id: category.id,
         name: category.name,
         slug: category.slug,
-        description: category.description
+        description: category.description,
+        image: category.image
       },
       products: transformedProducts,
       total: transformedProducts.length

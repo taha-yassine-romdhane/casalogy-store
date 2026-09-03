@@ -26,6 +26,7 @@ export async function GET(
       where: { id },
       include: {
         category: true,
+        categories: { include: { category: true } },
         colors: {
           include: {
             variants: {
@@ -81,6 +82,7 @@ export async function PUT(
       price,
       comparePrice,
       categoryId,
+      categoryIds,
       fabricType,
       gender,
       pocketCount,
@@ -91,6 +93,11 @@ export async function PUT(
       colors,
       variants
     } = body
+
+    const allCategoryIds: string[] = Array.isArray(categoryIds) && categoryIds.length > 0
+      ? Array.from(new Set(categoryIds.filter((c: any) => typeof c === 'string' && c.trim() !== '')))
+      : (categoryId ? [categoryId] : [])
+    const primaryCategoryId = allCategoryIds[0] || categoryId
 
     // Validate required fields
     if (!name || name.trim() === '') {
@@ -107,7 +114,7 @@ export async function PUT(
       )
     }
 
-    if (!categoryId || categoryId.trim() === '') {
+    if (!primaryCategoryId || primaryCategoryId.trim() === '') {
       return NextResponse.json(
         { error: 'Category is required', field: 'categoryId' },
         { status: 400 }
@@ -217,7 +224,7 @@ export async function PUT(
           sku: finalSku,
           price: parseFloat(price),
           comparePrice: comparePrice ? parseFloat(comparePrice) : null,
-          categoryId,
+          categoryId: primaryCategoryId,
           fabricType,
           gender,
           pocketCount,
@@ -227,6 +234,15 @@ export async function PUT(
           metaDescription
         }
       })
+
+      // Sync many-to-many categories: delete old, insert new
+      await tx.productCategory.deleteMany({ where: { productId: id } })
+      if (allCategoryIds.length > 0) {
+        await tx.productCategory.createMany({
+          data: allCategoryIds.map((cid: string) => ({ productId: id, categoryId: cid })),
+          skipDuplicates: true
+        })
+      }
 
       // Delete existing colors, variants, and images (they will be recreated)
       await tx.productImage.deleteMany({
@@ -257,6 +273,7 @@ export async function PUT(
         })
 
         // Recreate variants with unique SKUs
+        // Dedupe by sizeId per color so we never violate the (product, color, size) unique constraint
         if (variants && variants.length > 0) {
           const timestamp = Date.now()
           let variantIndex = 0
@@ -266,9 +283,16 @@ export async function PUT(
               v.colorName === color.colorName
             )
 
-            if (colorVariants.length > 0) {
+            const seenSizeIds = new Set<string>()
+            const uniqueColorVariants = colorVariants.filter((v: any) => {
+              if (!v.sizeId || seenSizeIds.has(v.sizeId)) return false
+              seenSizeIds.add(v.sizeId)
+              return true
+            })
+
+            if (uniqueColorVariants.length > 0) {
               await tx.productVariant.createMany({
-                data: colorVariants.map((variant: any) => {
+                data: uniqueColorVariants.map((variant: any) => {
                   // Generate unique SKU with timestamp and index
                   const colorCode = color.colorName.substring(0, 2).toUpperCase()
                   const sizeName = variant.sizeName || 'VAR'
@@ -283,7 +307,8 @@ export async function PUT(
                     price: variant.price ? parseFloat(variant.price) : null,
                     barcode: variant.barcode || null
                   }
-                })
+                }),
+                skipDuplicates: true
               })
             }
           }
@@ -320,6 +345,7 @@ export async function PUT(
       where: { id },
       include: {
         category: true,
+        categories: { include: { category: true } },
         colors: {
           include: {
             variants: {

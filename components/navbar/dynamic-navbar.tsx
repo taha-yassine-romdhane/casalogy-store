@@ -13,7 +13,7 @@ export function DynamicNavbar() {
       <>
         {/* Top Banner */}
         <div className="bg-[#282828] text-white text-center py-2 text-sm">
-          <p>Free Shipping on Orders Over 200 TND | Student Discount Available</p>
+          <p>Free Shipping on Orders Over 200 TND</p>
         </div>
         
         <nav className="sticky top-0 z-50 bg-white border-b border-gray-200">

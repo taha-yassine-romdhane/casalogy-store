@@ -15,12 +15,14 @@ export interface CartItem {
   image?: string
   maxQuantity: number
   customization?: string // Customer's personalization request (logo, modifications, etc.)
+  customizationPrice?: number // Extra fee: logo 5 TND + text personalisation 7 TND
 }
 
 interface CartContextType {
   items: CartItem[]
   itemCount: number
   totalAmount: number
+  customizationTotal: number
   addItem: (item: Omit<CartItem, 'id'>) => void
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
@@ -67,7 +69,8 @@ export function CartProvider({ children }: CartProviderProps) {
   }, [items])
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
-  const totalAmount = items.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+  const customizationTotal = items.reduce((sum, item) => sum + ((item.customizationPrice || 0) * item.quantity), 0)
+  const totalAmount = items.reduce((sum, item) => sum + (item.price * item.quantity), 0) + customizationTotal
 
   const addItem = (newItem: Omit<CartItem, 'id'>) => {
     // Items with customization are always unique
@@ -157,6 +160,7 @@ export function CartProvider({ children }: CartProviderProps) {
     items,
     itemCount,
     totalAmount,
+    customizationTotal,
     addItem,
     removeItem,
     updateQuantity,

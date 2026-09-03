@@ -78,8 +78,9 @@ model Category {
   parent      Category? @relation("CategoryHierarchy", fields: [parentId], references: [id])
   children    Category[] @relation("CategoryHierarchy")
   products    Product[]
+  productCategories ProductCategory[]
   featuredCategories FeaturedCategory[]
-  
+
   @@map("categories")
 }
 
@@ -150,6 +151,7 @@ model Product {
   // Relations
   categoryId    String
   category      Category      @relation(fields: [categoryId], references: [id])
+  categories    ProductCategory[]
   colors        ProductColor[]
   variants      ProductVariant[]
   images        ProductImage[]
@@ -159,6 +161,19 @@ model Product {
   featuredProducts FeaturedProduct[]
 
   @@map("products")
+}
+
+model ProductCategory {
+  productId  String
+  categoryId String
+
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now())
+
+  @@id([productId, categoryId])
+  @@map("product_categories")
 }
 
 model ProductColor {
@@ -444,12 +459,13 @@ model Testimonial {
   content           String
   rating            Int       @default(5) // 1-5 stars
   socialMediaSource String?   // "facebook", "instagram", "whatsapp", "tiktok", "messenger"
+  screenshotUrl     String?   // Optional screenshot from social media
   isActive          Boolean   @default(true)
   sortOrder         Int       @default(0)
-  
+
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
-  
+
   @@map("testimonials")
 }
 
@@ -540,4 +556,50 @@ model PromoCode {
 enum DiscountType {
   PERCENTAGE
   FIXED
+}
+
+// Community Page Management
+model CommunitySection {
+  id            String    @id @default(cuid())
+  type          String    // "HERO" | "EVENT" | "GALLERY" | "TEXT" | "HIGHLIGHT"
+  title         String
+  subtitle      String?
+  description   String?
+  imageUrl      String?
+  imageUrls     Json?     // Array of URLs for gallery sections
+  eventDate     DateTime?
+  eventLocation String?
+  buttonText    String?
+  buttonLink    String?
+  isActive      Boolean   @default(true)
+  sortOrder     Int       @default(0)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("community_sections")
+}
+
+// Logo Management (for product personalization)
+model Logo {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("logos")
+}
+
+// Key-value store for admin-configurable settings
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
 }

@@ -4,25 +4,25 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   try {
-    // Find the scrubs category
-    const scrubsCategory = await prisma.category.findFirst({
+    // Find all scrubs-related categories
+    const scrubsCategories = await prisma.category.findMany({
       where: {
-        slug: 'scrubs'
-      }
+        slug: { contains: 'scrubs' },
+        isActive: true
+      },
+      select: { id: true }
     })
 
-    if (!scrubsCategory) {
-      return NextResponse.json(
-        { error: 'Scrubs category not found' },
-        { status: 404 }
-      )
-    }
+    const scrubsCategoryIds = scrubsCategories.map(c => c.id)
 
-    // Fetch products in the scrubs category
+    // Fetch products across all scrubs categories
     const products = await prisma.product.findMany({
       where: {
-        categoryId: scrubsCategory.id,
-        isActive: true
+        isActive: true,
+        OR: [
+          { categoryId: { in: scrubsCategoryIds } },
+          { categories: { some: { categoryId: { in: scrubsCategoryIds } } } }
+        ]
       },
       include: {
         colors: {
