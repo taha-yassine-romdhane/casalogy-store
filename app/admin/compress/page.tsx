@@ -80,20 +80,20 @@ function dl(dataUrl: string, filename: string) {
 function StatusBadge({ item }: { item: BulkItem }) {
   const large = item.image.size > LARGE_KB * 1024
   if (item.status === 'replaced') return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-pine bg-[#edf7f2] border border-[#cae1d6] rounded-full px-2 py-0.5">
       <CheckCircle2 className="w-3 h-3" /> Replaced
     </span>
   )
   if (item.status === 'ready') {
     const saving = Math.round((1 - item.result!.compressedSize / item.result!.originalSize) * 100)
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">
+      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-pine bg-[#edf7f2] border border-[#cae1d6] rounded-full px-2 py-0.5">
         <CheckCircle2 className="w-3 h-3" /> -{saving}% ready
       </span>
     )
   }
   if (item.status === 'compressing') return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-pine bg-[#edf7f2] border border-[#cae1d6] rounded-full px-2 py-0.5">
       <Loader2 className="w-3 h-3 animate-spin" /> Compressing
     </span>
   )
@@ -220,25 +220,25 @@ function PlatformCompressor() {
   return (
     <div className="space-y-5">
       {/* ── Settings + Scan ── */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <h2 className="text-base font-semibold text-gray-800 mb-5">Settings</h2>
+      <div className="bg-white rounded-2xl border border-line p-6">
+        <h2 className="text-base font-semibold text-ink mb-5">Settings</h2>
         <div className="flex flex-wrap items-end gap-6">
           <div className="min-w-[160px]">
-            <label className="block text-sm font-medium text-gray-600 mb-2">
-              Quality — <span className="font-bold text-gray-900">{quality}%</span>
+            <label className="block text-sm font-medium text-muted mb-2">
+              Quality — <span className="font-bold text-ink">{quality}%</span>
             </label>
             <input type="range" min={10} max={100} value={quality}
               onChange={e => setQuality(+e.target.value)} className="w-full accent-indigo-600" />
-            <div className="flex justify-between text-[11px] text-gray-400 mt-1"><span>Smaller file</span><span>Sharper</span></div>
+            <div className="flex justify-between text-[11px] text-subtle mt-1"><span>Smaller file</span><span>Sharper</span></div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-2">Max dimension (px)</label>
+            <label className="block text-sm font-medium text-muted mb-2">Max dimension (px)</label>
             <input type="number" value={maxDim} min={400} max={6000}
               onChange={e => setMaxDim(+e.target.value)}
-              className="w-28 px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+              className="w-28 px-3 py-2 border border-line rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pine" />
           </div>
           <button onClick={scan} disabled={scanning}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-semibold hover:bg-gray-800 disabled:opacity-50 transition-colors ml-auto">
+            className="flex items-center gap-2 px-5 py-2.5 bg-ink text-white rounded-xl text-sm font-semibold hover:bg-char disabled:opacity-50 transition-colors ml-auto">
             {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScanSearch className="w-4 h-4" />}
             {scanning ? 'Scanning…' : 'Scan Images'}
           </button>
@@ -252,9 +252,9 @@ function PlatformCompressor() {
 
       {/* ── Empty state ── */}
       {!scanning && items.length === 0 && !scanError && (
-        <div className="bg-white rounded-2xl border border-dashed border-gray-200 py-20 flex flex-col items-center gap-3 text-gray-400">
-          <Database className="w-10 h-10 text-gray-300" />
-          <p className="font-medium text-gray-500">Click "Scan Images" to detect unoptimised platform images</p>
+        <div className="bg-white rounded-2xl border border-dashed border-line py-20 flex flex-col items-center gap-3 text-subtle">
+          <Database className="w-10 h-10 text-subtle" />
+          <p className="font-medium text-muted">Click "Scan Images" to detect unoptimised platform images</p>
           <p className="text-sm">Images &gt; {LARGE_KB} KB are flagged automatically</p>
         </div>
       )}
@@ -264,60 +264,60 @@ function PlatformCompressor() {
           {/* ── Stats row ── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { label: 'Total images', value: items.length, color: 'text-gray-900' },
+              { label: 'Total images', value: items.length, color: 'text-ink' },
               { label: `Large (>${LARGE_KB} KB)`, value: largeCount, color: 'text-amber-600' },
-              { label: 'Compressed & ready', value: readyItems.length, color: 'text-blue-600' },
-              { label: 'Replaced on server', value: replacedItems.length, color: 'text-emerald-600' },
+              { label: 'Compressed & ready', value: readyItems.length, color: 'text-pine' },
+              { label: 'Replaced on server', value: replacedItems.length, color: 'text-pine' },
             ].map(s => (
-              <div key={s.label} className="bg-white rounded-xl border border-gray-100 px-4 py-3">
-                <p className="text-xs text-gray-400 mb-1">{s.label}</p>
+              <div key={s.label} className="bg-white rounded-xl border border-line px-4 py-3">
+                <p className="text-xs text-subtle mb-1">{s.label}</p>
                 <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
               </div>
             ))}
           </div>
 
           {/* ── Toolbar ── */}
-          <div className="bg-white rounded-2xl border border-gray-100 px-4 py-3 flex flex-wrap items-center gap-3">
+          <div className="bg-white rounded-2xl border border-line px-4 py-3 flex flex-wrap items-center gap-3">
             <div className="flex gap-2 flex-wrap">
               <button onClick={selectLarge}
                 className="text-xs px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-medium hover:bg-amber-100 transition-colors">
                 ⚠ Select Large ({largeCount})
               </button>
               <button onClick={() => selectAll(true)}
-                className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+                className="text-xs px-3 py-1.5 rounded-lg border border-line text-muted hover:bg-mist transition-colors">
                 All
               </button>
               <button onClick={() => selectAll(false)}
-                className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+                className="text-xs px-3 py-1.5 rounded-lg border border-line text-muted hover:bg-mist transition-colors">
                 None
               </button>
               <button onClick={() => { setShowAll(v => !v); setPage(1) }}
-                className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+                className="text-xs px-3 py-1.5 rounded-lg border border-line text-muted hover:bg-mist transition-colors">
                 {showAll ? 'Show large only' : 'Show all'}
               </button>
             </div>
 
             <div className="ml-auto flex items-center gap-2">
               {/* View toggle */}
-              <div className="flex border border-gray-200 rounded-lg overflow-hidden">
-                <button onClick={() => setView('grid')} className={`p-2 transition-colors ${view === 'grid' ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+              <div className="flex border border-line rounded-lg overflow-hidden">
+                <button onClick={() => setView('grid')} className={`p-2 transition-colors ${view === 'grid' ? 'bg-ink text-white' : 'text-muted hover:bg-mist'}`}>
                   <LayoutGrid className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={() => setView('list')} className={`p-2 transition-colors ${view === 'list' ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+                <button onClick={() => setView('list')} className={`p-2 transition-colors ${view === 'list' ? 'bg-ink text-white' : 'text-muted hover:bg-mist'}`}>
                   <List className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               {/* Primary actions */}
               <button onClick={runCompress} disabled={running || selected.length === 0}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-40 transition-colors">
+                className="flex items-center gap-2 px-4 py-2 bg-pine text-white text-sm font-semibold rounded-xl hover:bg-pine disabled:opacity-40 transition-colors">
                 {running && phase === 'compress' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ZoomIn className="w-3.5 h-3.5" />}
                 Compress ({selected.length})
               </button>
 
               {readyItems.length > 0 && !running && (
                 <button onClick={runReplace}
-                  className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 transition-colors">
+                  className="flex items-center gap-2 px-4 py-2 bg-pine text-white text-sm font-semibold rounded-xl hover:bg-pine transition-colors">
                   <CloudUpload className="w-3.5 h-3.5" />
                   Replace on Server ({readyItems.length})
                 </button>
@@ -325,7 +325,7 @@ function PlatformCompressor() {
 
               {running && (
                 <button onClick={() => { abortRef.current = true }}
-                  className="flex items-center gap-2 px-3 py-2 border border-gray-200 text-gray-600 text-sm rounded-xl hover:bg-gray-50 transition-colors">
+                  className="flex items-center gap-2 px-3 py-2 border border-line text-muted text-sm rounded-xl hover:bg-mist transition-colors">
                   <X className="w-3.5 h-3.5" /> Stop
                 </button>
               )}
@@ -334,14 +334,14 @@ function PlatformCompressor() {
 
           {/* ── Progress bar ── */}
           {running && (
-            <div className="bg-white rounded-xl border border-gray-100 px-5 py-4 space-y-2">
+            <div className="bg-white rounded-xl border border-line px-5 py-4 space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="font-medium text-gray-700">
+                <span className="font-medium text-ink">
                   {phase === 'compress' ? 'Compressing images…' : 'Replacing on server…'}
                 </span>
-                <span className="font-bold text-gray-900">{progress.done}/{progress.total} — {progressPct}%</span>
+                <span className="font-bold text-ink">{progress.done}/{progress.total} — {progressPct}%</span>
               </div>
-              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-mist rounded-full overflow-hidden">
                 <div className="h-full rounded-full transition-all duration-300"
                   style={{ width: `${progressPct}%`, background: phase === 'compress' ? '#6366f1' : '#10b981' }} />
               </div>
@@ -350,9 +350,9 @@ function PlatformCompressor() {
 
           {/* ── Replaced summary ── */}
           {replacedItems.length > 0 && !running && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-3 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-              <p className="text-sm text-emerald-800">
+            <div className="bg-[#edf7f2] border border-[#cae1d6] rounded-xl px-5 py-3 flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-pine flex-shrink-0" />
+              <p className="text-sm text-ink">
                 <span className="font-semibold">{replacedItems.length} images replaced on server.</span>
                 {' '}Total disk space saved: <span className="font-semibold">{fmt(totalSaved)}</span>.
                 {' '}Changes are live immediately.
@@ -371,28 +371,28 @@ function PlatformCompressor() {
                     key={item.image.id}
                     onClick={() => item.status !== 'uploading' && item.status !== 'compressing' && item.status !== 'replaced' && toggle(item.image.id)}
                     className={`relative bg-white rounded-2xl border-2 overflow-hidden cursor-pointer transition-all group
-                      ${item.selected && item.status !== 'replaced' ? 'border-indigo-400 ring-2 ring-indigo-100' : ''}
-                      ${item.status === 'replaced' ? 'border-emerald-400 ring-2 ring-emerald-50' : ''}
+                      ${item.selected && item.status !== 'replaced' ? 'border-pine ring-2 ring-pine' : ''}
+                      ${item.status === 'replaced' ? 'border-pine ring-2 ring-pine' : ''}
                       ${item.status === 'error' ? 'border-red-300' : ''}
-                      ${!isActive ? 'border-gray-100 hover:border-gray-300' : ''}
+                      ${!isActive ? 'border-line hover:border-field' : ''}
                     `}
                   >
                     {/* Thumbnail */}
-                    <div className="aspect-square bg-gray-50 relative overflow-hidden">
+                    <div className="aspect-square bg-mist relative overflow-hidden">
                       <img src={item.image.url} alt={item.image.originalName}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
 
                       {/* Overlay on compressing/uploading */}
                       {(item.status === 'compressing' || item.status === 'uploading') && (
                         <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                          <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+                          <Loader2 className="w-6 h-6 animate-spin text-pine" />
                         </div>
                       )}
 
                       {/* Replaced overlay */}
                       {item.status === 'replaced' && (
                         <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
-                          <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                          <CheckCircle2 className="w-8 h-8 text-pine" />
                         </div>
                       )}
 
@@ -400,7 +400,7 @@ function PlatformCompressor() {
                       {item.status !== 'replaced' && (
                         <div className="absolute top-2 left-2">
                           {item.selected
-                            ? <CheckSquare className="w-4 h-4 text-indigo-600 drop-shadow" />
+                            ? <CheckSquare className="w-4 h-4 text-pine drop-shadow" />
                             : <Square className="w-4 h-4 text-white drop-shadow opacity-70 group-hover:opacity-100" />}
                         </div>
                       )}
@@ -415,13 +415,13 @@ function PlatformCompressor() {
 
                     {/* Info */}
                     <div className="p-2">
-                      <p className="text-[11px] font-medium text-gray-700 truncate leading-tight">{item.image.originalName}</p>
+                      <p className="text-[11px] font-medium text-ink truncate leading-tight">{item.image.originalName}</p>
                       <div className="flex items-center justify-between mt-1">
-                        <span className={`text-[10px] font-semibold ${large ? 'text-amber-600' : 'text-gray-400'}`}>
+                        <span className={`text-[10px] font-semibold ${large ? 'text-amber-600' : 'text-subtle'}`}>
                           {fmt(item.image.size)}
                         </span>
                         {item.result && item.status !== 'idle' && (
-                          <span className="text-[10px] text-blue-600 font-semibold">→ {fmt(item.result.compressedSize)}</span>
+                          <span className="text-[10px] text-pine font-semibold">→ {fmt(item.result.compressedSize)}</span>
                         )}
                       </div>
                       <div className="mt-1.5"><StatusBadge item={item} /></div>
@@ -432,41 +432,41 @@ function PlatformCompressor() {
             </div>
           ) : (
             /* List view */
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-50">
+            <div className="bg-white rounded-2xl border border-line overflow-hidden divide-y divide-line">
               {pageItems.map(item => {
                 const large = item.image.size > LARGE_KB * 1024
                 const saving = item.result ? Math.round((1 - item.result.compressedSize / item.result.originalSize) * 100) : 0
                 return (
                   <div key={item.image.id}
-                    className={`flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors ${item.selected && item.status !== 'replaced' ? 'bg-indigo-50/40' : ''}`}
+                    className={`flex items-center gap-3 px-4 py-3 hover:bg-mist cursor-pointer transition-colors ${item.selected && item.status !== 'replaced' ? 'bg-[#edf7f2]/40' : ''}`}
                     onClick={() => item.status !== 'uploading' && item.status !== 'compressing' && item.status !== 'replaced' && toggle(item.image.id)}
                   >
                     <button className="flex-shrink-0" onClick={e => { e.stopPropagation(); toggle(item.image.id) }}>
                       {item.status === 'replaced'
-                        ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        ? <CheckCircle2 className="w-4 h-4 text-pine" />
                         : item.selected
-                          ? <CheckSquare className="w-4 h-4 text-indigo-600" />
-                          : <Square className="w-4 h-4 text-gray-300" />}
+                          ? <CheckSquare className="w-4 h-4 text-pine" />
+                          : <Square className="w-4 h-4 text-subtle" />}
                     </button>
-                    <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 relative">
+                    <div className="w-10 h-10 rounded-lg overflow-hidden bg-mist flex-shrink-0 relative">
                       <img src={item.image.url} alt={item.image.originalName} className="w-full h-full object-cover" loading="lazy" />
                       {(item.status === 'compressing' || item.status === 'uploading') && (
                         <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                          <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                          <Loader2 className="w-4 h-4 animate-spin text-pine" />
                         </div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-800 truncate">{item.image.originalName}</p>
-                      <p className="text-xs text-gray-400 truncate">{item.image.usedIn[0] ?? 'Unused'}</p>
+                      <p className="text-sm font-medium text-ink truncate">{item.image.originalName}</p>
+                      <p className="text-xs text-subtle truncate">{item.image.usedIn[0] ?? 'Unused'}</p>
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className={`text-xs font-semibold ${large ? 'text-amber-600' : 'text-gray-400'}`}>{fmt(item.image.size)}</span>
-                      {item.result && <span className="text-xs text-blue-600 font-semibold">→ {fmt(item.result.compressedSize)} (-{saving}%)</span>}
+                      <span className={`text-xs font-semibold ${large ? 'text-amber-600' : 'text-subtle'}`}>{fmt(item.image.size)}</span>
+                      {item.result && <span className="text-xs text-pine font-semibold">→ {fmt(item.result.compressedSize)} (-{saving}%)</span>}
                       <StatusBadge item={item} />
                       {item.result && (item.status === 'ready' || item.status === 'replaced') && (
                         <button onClick={e => { e.stopPropagation(); dl(item.result!.compressedDataUrl, item.image.filename) }}
-                          className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors" title="Download">
+                          className="p-1.5 rounded-lg bg-mist text-muted hover:bg-stone transition-colors" title="Download">
                           <Download className="w-3 h-3" />
                         </button>
                       )}
@@ -480,12 +480,12 @@ function PlatformCompressor() {
           {/* ── Pagination ── */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted">
                 {displayed.length} images · page {safePage} of {totalPages}
               </p>
               <div className="flex items-center gap-2">
                 <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={safePage === 1}
-                  className="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 transition-colors">
+                  className="p-2 rounded-xl border border-line text-muted hover:bg-mist disabled:opacity-40 transition-colors">
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 {/* Page number pills */}
@@ -498,14 +498,14 @@ function PlatformCompressor() {
                   }, [])
                   .map((n, i) =>
                     n === '…'
-                      ? <span key={`ellipsis-${i}`} className="px-2 text-gray-400 text-sm">…</span>
+                      ? <span key={`ellipsis-${i}`} className="px-2 text-subtle text-sm">…</span>
                       : <button key={n} onClick={() => setPage(n as number)}
-                          className={`w-9 h-9 rounded-xl text-sm font-medium transition-colors ${safePage === n ? 'bg-gray-900 text-white' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                          className={`w-9 h-9 rounded-xl text-sm font-medium transition-colors ${safePage === n ? 'bg-ink text-white' : 'border border-line text-muted hover:bg-mist'}`}>
                           {n}
                         </button>
                   )}
                 <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={safePage === totalPages}
-                  className="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 transition-colors">
+                  className="p-2 rounded-xl border border-line text-muted hover:bg-mist disabled:opacity-40 transition-colors">
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -557,40 +557,40 @@ function SingleCompressor() {
         <div onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
           onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f) }}
           onClick={() => inputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-20 text-center cursor-pointer transition-colors ${dragging ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+          className={`border-2 border-dashed rounded-2xl p-20 text-center cursor-pointer transition-colors ${dragging ? 'border-pine bg-[#edf7f2]' : 'border-line hover:border-field bg-white'}`}>
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} />
-          <ImageIcon className="w-14 h-14 text-gray-300 mx-auto mb-4" />
-          <p className="text-lg font-medium text-gray-600 mb-1">Drop an image here or click to browse</p>
-          <p className="text-sm text-gray-400">JPG, PNG, WebP — up to 20 MB</p>
+          <ImageIcon className="w-14 h-14 text-subtle mx-auto mb-4" />
+          <p className="text-lg font-medium text-muted mb-1">Drop an image here or click to browse</p>
+          <p className="text-sm text-subtle">JPG, PNG, WebP — up to 20 MB</p>
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-2xl border border-gray-200 p-6">
+          <div className="bg-white rounded-2xl border border-line p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="font-semibold text-gray-800">Settings</h2>
-              <button onClick={reset} className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /> Remove</button>
+              <h2 className="font-semibold text-ink">Settings</h2>
+              <button onClick={reset} className="flex items-center gap-1.5 text-sm text-subtle hover:text-muted"><X className="w-4 h-4" /> Remove</button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-600 mb-2">Quality — <span className="font-bold text-gray-900">{quality}%</span></label>
+                <label className="block text-sm font-medium text-muted mb-2">Quality — <span className="font-bold text-ink">{quality}%</span></label>
                 <input type="range" min={10} max={100} value={quality} onChange={e => setQuality(+e.target.value)} className="w-full accent-indigo-600" />
-                <div className="flex justify-between text-[11px] text-gray-400 mt-1"><span>Smaller</span><span>Sharper</span></div>
+                <div className="flex justify-between text-[11px] text-subtle mt-1"><span>Smaller</span><span>Sharper</span></div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-600 mb-2">Max dimension (px)</label>
+                <label className="block text-sm font-medium text-muted mb-2">Max dimension (px)</label>
                 <input type="number" value={maxDim} min={100} max={8000} onChange={e => setMaxDim(+e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  className="w-full px-3 py-2 border border-line rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pine" />
               </div>
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={compress} disabled={compressing}
-                className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+                className="flex items-center gap-2 px-5 py-2.5 bg-pine text-white rounded-xl text-sm font-semibold hover:bg-pine disabled:opacity-50 transition-colors">
                 {compressing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ZoomIn className="w-4 h-4" />}
                 {compressing ? 'Compressing…' : 'Compress'}
               </button>
               {result && (
                 <button onClick={() => dl(result.compressedDataUrl, outName)}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors">
+                  className="flex items-center gap-2 px-5 py-2.5 bg-pine text-white rounded-xl text-sm font-semibold hover:bg-pine transition-colors">
                   <Download className="w-4 h-4" /> Download ({fmt(result.compressedSize)})
                 </button>
               )}
@@ -600,34 +600,34 @@ function SingleCompressor() {
           {result && (
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: 'Original', value: fmt(result.originalSize), cls: 'text-gray-900' },
-                { label: 'Compressed', value: fmt(result.compressedSize), cls: 'text-indigo-600' },
-                { label: 'Saved', value: savings > 0 ? `-${savings}%` : '0%', cls: savings > 0 ? 'text-emerald-600' : 'text-gray-400' },
+                { label: 'Original', value: fmt(result.originalSize), cls: 'text-ink' },
+                { label: 'Compressed', value: fmt(result.compressedSize), cls: 'text-pine' },
+                { label: 'Saved', value: savings > 0 ? `-${savings}%` : '0%', cls: savings > 0 ? 'text-pine' : 'text-subtle' },
               ].map(s => (
-                <div key={s.label} className="bg-white rounded-xl border border-gray-100 p-4 text-center">
-                  <p className="text-xs text-gray-400 mb-1">{s.label}</p>
+                <div key={s.label} className="bg-white rounded-xl border border-line p-4 text-center">
+                  <p className="text-xs text-subtle mb-1">{s.label}</p>
                   <p className={`text-xl font-bold ${s.cls}`}>{s.value}</p>
                 </div>
               ))}
             </div>
           )}
 
-          <div className="bg-white rounded-2xl border border-gray-100 p-6">
+          <div className="bg-white rounded-2xl border border-line p-6">
             {result && (
               <div className="flex gap-2 mb-4">
                 {(['original', 'compressed'] as const).map(v => (
                   <button key={v} onClick={() => setTab(v)}
-                    className={`px-4 py-2 text-sm font-medium rounded-xl capitalize transition-colors ${tab === v ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                    className={`px-4 py-2 text-sm font-medium rounded-xl capitalize transition-colors ${tab === v ? 'bg-pine text-white' : 'bg-mist text-muted hover:bg-stone'}`}>
                     {v}
                   </button>
                 ))}
               </div>
             )}
-            <div className="flex items-center justify-center bg-gray-50 rounded-xl min-h-[280px] overflow-hidden">
+            <div className="flex items-center justify-center bg-mist rounded-xl min-h-[280px] overflow-hidden">
               {tab === 'original' && previewUrl && <img src={previewUrl} alt="Original" className="max-w-full max-h-[480px] object-contain" />}
               {tab === 'compressed' && result && <img src={result.compressedDataUrl} alt="Compressed" className="max-w-full max-h-[480px] object-contain" />}
             </div>
-            {result && <p className="text-xs text-gray-400 text-center mt-2">{result.width} × {result.height} px</p>}
+            {result && <p className="text-xs text-subtle text-center mt-2">{result.width} × {result.height} px</p>}
           </div>
         </>
       )}
@@ -640,24 +640,24 @@ export default function ImageCompressPage() {
   const [tab, setTab] = useState<'platform' | 'single'>('platform')
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 lg:p-8">
+    <div className="min-h-screen bg-mist p-6 lg:p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Image Optimiser</h1>
-          <p className="text-gray-500 text-sm">
-            Compress images and <span className="font-medium text-gray-700">replace them directly on the server</span> — no manual re-upload needed.
+          <h1 className="text-2xl font-bold text-ink mb-1">Image Optimiser</h1>
+          <p className="text-muted text-sm">
+            Compress images and <span className="font-medium text-ink">replace them directly on the server</span> — no manual re-upload needed.
           </p>
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 p-1 bg-white border border-gray-200 rounded-2xl mb-8 w-fit shadow-sm">
+        <div className="flex gap-1 p-1 bg-white border border-line rounded-2xl mb-8 w-fit shadow-sm">
           {([
             { key: 'platform', label: 'Platform Images', icon: Database },
             { key: 'single',   label: 'Single Image',    icon: ImageIcon  },
           ] as const).map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setTab(key)}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${tab === key ? 'bg-gray-900 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${tab === key ? 'bg-ink text-white shadow-sm' : 'text-muted hover:text-ink'}`}>
               <Icon className="w-4 h-4" /> {label}
             </button>
           ))}

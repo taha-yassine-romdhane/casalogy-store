@@ -217,7 +217,7 @@ export default function CategoriesPage() {
       <Card className="mb-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               value={searchInput}
@@ -243,9 +243,9 @@ export default function CategoriesPage() {
             </Button>
           )}
         </div>
-        <p className="mt-3 text-sm text-slate-500">
-          Showing <span className="font-medium text-slate-700">{filtered.length}</span> of{' '}
-          <span className="font-medium text-slate-700">{categories.length}</span> categories
+        <p className="mt-3 text-sm text-muted">
+          Showing <span className="font-medium text-ink">{filtered.length}</span> of{' '}
+          <span className="font-medium text-ink">{categories.length}</span> categories
         </p>
       </Card>
 
@@ -262,7 +262,7 @@ export default function CategoriesPage() {
               <th className={`${thClassName} text-right`}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-0">
@@ -293,10 +293,10 @@ export default function CategoriesPage() {
               </tr>
             ) : (
               filtered.map((category) => (
-                <tr key={category.id} className="transition-colors hover:bg-slate-50">
+                <tr key={category.id} className="transition-colors hover:bg-[#f6f7f4]">
                   <td className={tdClassName}>
                     <div className="flex items-center gap-3">
-                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-slate-400">
+                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-mist text-subtle">
                         {category.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={category.image} alt="" className="h-full w-full object-cover" />
@@ -305,9 +305,9 @@ export default function CategoriesPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-900">{category.name}</p>
+                        <p className="font-medium text-ink">{category.name}</p>
                         {category.description && (
-                          <p className="max-w-xs truncate text-xs text-slate-500" title={category.description}>
+                          <p className="max-w-xs truncate text-xs text-muted" title={category.description}>
                             {category.description}
                           </p>
                         )}
@@ -315,18 +315,18 @@ export default function CategoriesPage() {
                     </div>
                   </td>
                   <td className={tdClassName}>
-                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{category.slug}</code>
+                    <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-xs text-muted">{category.slug}</code>
                   </td>
                   <td className={`${tdClassName} text-right`}>
                     <Badge tone={(category.productCount ?? 0) > 0 ? 'blue' : 'slate'}>
                       {category.productCount ?? 0} product{(category.productCount ?? 0) === 1 ? '' : 's'}
                     </Badge>
                   </td>
-                  <td className={`${tdClassName} text-right tabular-nums text-slate-500`}>{category.sortOrder}</td>
+                  <td className={`${tdClassName} text-right tabular-nums text-muted`}>{category.sortOrder}</td>
                   <td className={tdClassName}>
                     <Badge tone={category.isActive ? 'green' : 'slate'}>{category.isActive ? 'Active' : 'Inactive'}</Badge>
                   </td>
-                  <td className={`${tdClassName} whitespace-nowrap text-slate-500`}>{formatDate(category.createdAt)}</td>
+                  <td className={`${tdClassName} whitespace-nowrap text-muted`}>{formatDate(category.createdAt)}</td>
                   <td className={`${tdClassName} text-right`}>
                     <div className="flex items-center justify-end gap-1">
                       <Button
@@ -554,7 +554,7 @@ function CategoryFormModal({
 
         <Field label="Image" htmlFor="category-image" hint="Paste an image URL or upload a file (JPG, PNG, GIF, WebP up to 5 MB).">
           <div className="flex items-start gap-3">
-            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-slate-400">
+            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-mist text-subtle">
               {form.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={form.image} alt="" className="h-full w-full object-cover" />
@@ -620,14 +620,14 @@ function CategoryFormModal({
           <Field label="Visibility" htmlFor="category-active">
             <label
               htmlFor="category-active"
-              className="flex h-10 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700"
+              className="flex h-10 cursor-pointer items-center gap-3 rounded-lg border border-field bg-white px-3 text-sm text-ink"
             >
               <input
                 id="category-active"
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => update('isActive', e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
                 disabled={busy}
               />
               {form.isActive ? 'Active — visible in store' : 'Inactive — hidden'}

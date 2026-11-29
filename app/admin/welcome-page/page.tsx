@@ -160,7 +160,7 @@ function StorefrontNote({ children }: { children: React.ReactNode }) {
 }
 
 function OrderButtons({ index, count, disabled, onMove }: { index: number; count: number; disabled?: boolean; onMove: (dir: -1 | 1) => void }) {
-  const cls = 'rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30'
+  const cls = 'rounded p-1 text-subtle hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:opacity-30'
   return (
     <div className="flex flex-col">
       <button type="button" aria-label="Move up" className={cls} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
@@ -291,20 +291,20 @@ function HeroMediaUploader({
       {!isVideo && form.images.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {form.images.map((url, index) => (
-            <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+            <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-lg border border-line bg-mist">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={`Hero image ${index + 1}`} className="aspect-video w-full object-cover" />
-              <span className="absolute left-2 top-2 rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
+              <span className="absolute left-2 top-2 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
                 {index === 0 ? 'Main' : `#${index + 1}`}
               </span>
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-slate-900/70 to-transparent p-1.5">
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-ink/70 to-transparent p-1.5">
                 <div className="flex gap-1">
                   <button
                     type="button"
                     aria-label="Move earlier"
                     disabled={disabled || index === 0}
                     onClick={() => moveImage(index, -1)}
-                    className="rounded bg-white/90 p-1 text-slate-700 hover:bg-white disabled:opacity-40"
+                    className="rounded bg-white/90 p-1 text-ink hover:bg-white disabled:opacity-40"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                   </button>
@@ -313,7 +313,7 @@ function HeroMediaUploader({
                     aria-label="Move later"
                     disabled={disabled || index === form.images.length - 1}
                     onClick={() => moveImage(index, 1)}
-                    className="rounded bg-white/90 p-1 text-slate-700 hover:bg-white disabled:opacity-40"
+                    className="rounded bg-white/90 p-1 text-ink hover:bg-white disabled:opacity-40"
                   >
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
@@ -334,7 +334,7 @@ function HeroMediaUploader({
       )}
 
       {isVideo && form.videoUrl && (
-        <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-900">
+        <div className="relative overflow-hidden rounded-lg border border-line bg-ink">
           <video src={form.videoUrl} controls className="aspect-video w-full" />
           <button
             type="button"
@@ -372,7 +372,7 @@ function HeroMediaUploader({
           }}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors',
-            dragOver ? 'border-slate-500 bg-slate-50' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50',
+            dragOver ? 'border-ink bg-[#f6f7f4]' : 'border-field hover:border-field hover:bg-[#f6f7f4]',
             (uploading || disabled) && 'pointer-events-none opacity-60',
           )}
         >
@@ -388,13 +388,13 @@ function HeroMediaUploader({
             <LoadingState label={isVideo ? 'Uploading video…' : 'Uploading images…'} className="min-h-0 gap-2" />
           ) : (
             <>
-              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-mist text-muted">
                 {isVideo ? <Video className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
               </div>
-              <p className="text-sm font-medium text-slate-700">
+              <p className="text-sm font-medium text-ink">
                 {isVideo ? 'Drop a video here or click to browse' : `Drop images here or click to browse (${form.images.length}/${HERO_MAX_IMAGES})`}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted">
                 {isVideo ? 'MP4 or WebM, up to 50MB' : 'JPEG, PNG, GIF or WebP, up to 5MB each. Multiple images play as a slideshow.'}
               </p>
             </>
@@ -520,7 +520,7 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
 
           <div>
             <span className={labelClassName}>Background media</span>
-            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="radiogroup" aria-label="Media type">
+            <div className="inline-flex rounded-lg border border-field bg-white p-0.5" role="radiogroup" aria-label="Media type">
               {(['image', 'video'] as const).map((type) => (
                 <button
                   key={type}
@@ -531,7 +531,7 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
                   onClick={() => update({ mediaType: type })}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    form.mediaType === type ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
+                    form.mediaType === type ? 'bg-ink text-white' : 'text-muted hover:bg-mist',
                   )}
                 >
                   {type === 'image' ? <ImageIcon className="h-4 w-4" /> : <Video className="h-4 w-4" />}
@@ -539,7 +539,7 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-slate-500">Recommended 1920×1080px. Switching type keeps the other media until you save.</p>
+            <p className="mt-1 text-xs text-muted">Recommended 1920×1080px. Switching type keeps the other media until you save.</p>
           </div>
 
           <div>
@@ -839,7 +839,7 @@ function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => voi
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className={cn(labelClassName, 'mb-0')}>
-                Features <span className="font-normal text-slate-400">({form.features.length}/{ABOUT_MAX_FEATURES})</span>
+                Features <span className="font-normal text-subtle">({form.features.length}/{ABOUT_MAX_FEATURES})</span>
               </span>
               <Button
                 variant="secondary"
@@ -857,7 +857,7 @@ function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => voi
               </Button>
             </div>
             {form.features.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200">
+              <div className="rounded-lg border border-dashed border-line">
                 <EmptyState icon={CheckCircle2} title="No features yet" description="Add a few short benefits, e.g. premium fabrics or fast delivery." className="py-8" />
               </div>
             ) : (
@@ -866,7 +866,7 @@ function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => voi
                   const Icon = ABOUT_ICONS[feature.icon] ?? Shield
                   const err = featureErrors[feature.key]
                   return (
-                    <li key={feature.key} className={cn('flex gap-3 rounded-lg border p-3', err ? 'border-red-300' : 'border-slate-200')}>
+                    <li key={feature.key} className={cn('flex gap-3 rounded-lg border p-3', err ? 'border-red-300' : 'border-line')}>
                       <OrderButtons index={index} count={form.features.length} disabled={saving} onMove={(dir) => moveFeature(index, dir)} />
                       <div className="flex-1 space-y-3">
                         <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
@@ -875,7 +875,7 @@ function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => voi
                               Icon
                             </label>
                             <div className="flex items-center gap-2">
-                              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-mist text-ink">
                                 <Icon className="h-4 w-4" />
                               </span>
                               <select
@@ -990,7 +990,7 @@ function Stars({ value, onChange, disabled }: { value: number; onChange?: (v: nu
     return (
       <span className="inline-flex" aria-label={`${value} out of 5 stars`}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Star key={n} className={cn('h-4 w-4', n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300')} />
+          <Star key={n} className={cn('h-4 w-4', n <= value ? 'fill-amber-400 text-amber-400' : 'text-subtle')} />
         ))}
       </span>
     )
@@ -1006,9 +1006,9 @@ function Stars({ value, onChange, disabled }: { value: number; onChange?: (v: nu
           aria-label={`${n} star${n > 1 ? 's' : ''}`}
           disabled={disabled}
           onClick={() => onChange(n)}
-          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50"
+          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50"
         >
-          <Star className={cn('h-6 w-6 transition-colors', n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300 hover:text-amber-300')} />
+          <Star className={cn('h-6 w-6 transition-colors', n <= value ? 'fill-amber-400 text-amber-400' : 'text-subtle hover:text-amber-300')} />
         </button>
       ))}
     </div>
@@ -1175,7 +1175,7 @@ function TestimonialsEditor() {
       ) : loadError ? (
         <ErrorState title="Could not load testimonials" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200">
+        <div className="rounded-lg border border-dashed border-line">
           <EmptyState
             icon={MessageCircle}
             title="No testimonials yet"
@@ -1188,20 +1188,20 @@ function TestimonialsEditor() {
           />
         </div>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {items.map((item, index) => {
             const source = SOCIAL_SOURCES.find((s) => s.value === item.socialMediaSource)
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={cn('flex items-start gap-3 p-3 sm:gap-4', !item.isActive && 'bg-slate-50/60')}>
+              <li key={item.id} className={cn('flex items-start gap-3 p-3 sm:gap-4', !item.isActive && 'bg-[#f6f7f4]/60')}>
                 <OrderButtons index={index} count={items.length} disabled={busy} onMove={(dir) => move(index, dir)} />
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold uppercase text-white">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold uppercase text-white">
                   {item.name.trim().charAt(0) || '?'}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className={cn('text-sm font-medium', item.isActive ? 'text-slate-900' : 'text-slate-500')}>{item.name}</p>
-                    <span className="text-xs text-slate-500">{item.role}</span>
+                    <p className={cn('text-sm font-medium', item.isActive ? 'text-ink' : 'text-muted')}>{item.name}</p>
+                    <span className="text-xs text-muted">{item.role}</span>
                     <Stars value={item.rating} />
                     {source && (
                       <Badge tone="sky">
@@ -1211,7 +1211,7 @@ function TestimonialsEditor() {
                     )}
                     <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-slate-600">&ldquo;{item.content}&rdquo;</p>
+                  <p className="mt-1 line-clamp-2 text-sm text-muted">&ldquo;{item.content}&rdquo;</p>
                 </div>
                 <div className="flex flex-shrink-0 items-center gap-1">
                   <Button
@@ -1328,7 +1328,7 @@ export default function HomepageEditorPage() {
             href="/"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+            className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-field bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-[#f6f7f4] focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2"
           >
             <ExternalLink className="h-4 w-4" />
             View live site
@@ -1338,7 +1338,7 @@ export default function HomepageEditorPage() {
 
       <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav aria-label="Homepage sections" className="lg:sticky lg:top-6 lg:self-start">
-          <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm lg:flex-col lg:overflow-visible">
+          <div className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1.5 shadow-sm lg:flex-col lg:overflow-visible">
             {SECTIONS.map((section) => {
               const isActive = active === section.id
               const isDirty = !!dirty[section.id]
@@ -1350,13 +1350,13 @@ export default function HomepageEditorPage() {
                   onClick={() => setActive(section.id)}
                   className={cn(
                     'flex flex-shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors',
-                    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                    isActive ? 'bg-ink text-white' : 'text-muted hover:bg-mist hover:text-ink',
                   )}
                 >
                   <section.icon className="h-4 w-4 flex-shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{section.label}</span>
-                    <span className={cn('hidden text-xs font-normal lg:block', isActive ? 'text-slate-300' : 'text-slate-400')}>{section.description}</span>
+                    <span className={cn('hidden text-xs font-normal lg:block', isActive ? 'text-subtle' : 'text-subtle')}>{section.description}</span>
                   </span>
                   {isDirty && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-amber-400" aria-label="Unsaved changes" title="Unsaved changes" />}
                 </button>

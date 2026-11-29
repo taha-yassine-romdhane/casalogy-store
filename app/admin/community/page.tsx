@@ -28,11 +28,11 @@ interface CommunitySection {
 }
 
 const TYPE_META: Record<SectionType, { label: string; icon: React.ReactNode; color: string }> = {
-  HERO:      { label: 'Hero Banner',  icon: <LayoutTemplate className="w-4 h-4" />, color: 'bg-blue-100 text-blue-700' },
+  HERO:      { label: 'Hero Banner',  icon: <LayoutTemplate className="w-4 h-4" />, color: 'bg-[#e6f0ec] text-pine' },
   EVENT:     { label: 'Event',        icon: <Calendar className="w-4 h-4" />,       color: 'bg-orange-100 text-orange-700' },
   GALLERY:   { label: 'Photo Gallery',icon: <ImageIcon className="w-4 h-4" />,      color: 'bg-purple-100 text-purple-700' },
-  TEXT:      { label: 'Text Section', icon: <Type className="w-4 h-4" />,           color: 'bg-gray-100 text-gray-700' },
-  HIGHLIGHT: { label: 'Highlight',    icon: <Star className="w-4 h-4" />,           color: 'bg-green-100 text-green-700' },
+  TEXT:      { label: 'Text Section', icon: <Type className="w-4 h-4" />,           color: 'bg-mist text-ink' },
+  HIGHLIGHT: { label: 'Highlight',    icon: <Star className="w-4 h-4" />,           color: 'bg-[#e6f0ec] text-pine' },
 }
 
 const EMPTY_FORM = {
@@ -201,7 +201,7 @@ export default function CommunityAdminPage() {
     <div className="p-6 max-w-5xl mx-auto">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg text-white text-sm transition-all ${toast.ok ? 'bg-green-600' : 'bg-red-600'}`}>
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg text-white text-sm transition-all ${toast.ok ? 'bg-pine' : 'bg-red-600'}`}>
           {toast.ok ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
           {toast.msg}
         </div>
@@ -210,12 +210,12 @@ export default function CommunityAdminPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Community Page</h1>
-          <p className="text-slate-500 mt-1">Manage sections, events and photos shown on the community page.</p>
+          <h1 className="text-2xl font-bold text-ink">Community Page</h1>
+          <p className="text-muted mt-1">Manage sections, events and photos shown on the community page.</p>
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors"
         >
           <Plus className="w-4 h-4" /> Add Section
         </button>
@@ -223,13 +223,13 @@ export default function CommunityAdminPage() {
 
       {/* Sections list */}
       {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-slate-400" /></div>
+        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-subtle" /></div>
       ) : sections.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed border-slate-200 rounded-xl">
-          <Megaphone className="w-14 h-14 text-slate-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-slate-500 mb-2">No sections yet</h3>
-          <p className="text-slate-400 text-sm mb-4">Start building your community page by adding a section.</p>
-          <button onClick={openCreate} className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition-colors text-sm">
+        <div className="text-center py-20 border-2 border-dashed border-line rounded-xl">
+          <Megaphone className="w-14 h-14 text-subtle mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-muted mb-2">No sections yet</h3>
+          <p className="text-subtle text-sm mb-4">Start building your community page by adding a section.</p>
+          <button onClick={openCreate} className="inline-flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors text-sm">
             <Plus className="w-4 h-4" /> Add First Section
           </button>
         </div>
@@ -240,7 +240,7 @@ export default function CommunityAdminPage() {
             return (
               <div key={s.id} className={`bg-white border rounded-xl p-4 flex items-center gap-4 transition-all ${!s.isActive ? 'opacity-50' : ''}`}>
                 {/* Thumbnail */}
-                <div className="w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center">
+                <div className="w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden bg-mist flex items-center justify-center">
                   {s.imageUrl ? (
                     <div className="relative w-full h-full">
                       <Image src={s.imageUrl} alt={s.title} fill className="object-cover" />
@@ -250,7 +250,7 @@ export default function CommunityAdminPage() {
                       <Image src={s.imageUrls[0]} alt={s.title} fill className="object-cover" />
                     </div>
                   ) : (
-                    <span className="text-slate-400">{meta.icon}</span>
+                    <span className="text-subtle">{meta.icon}</span>
                   )}
                 </div>
 
@@ -260,10 +260,10 @@ export default function CommunityAdminPage() {
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${meta.color}`}>
                       {meta.icon} {meta.label}
                     </span>
-                    {!s.isActive && <span className="text-xs text-slate-400">Hidden</span>}
+                    {!s.isActive && <span className="text-xs text-subtle">Hidden</span>}
                   </div>
-                  <p className="font-semibold text-slate-800 truncate">{s.title}</p>
-                  {s.subtitle && <p className="text-sm text-slate-500 truncate">{s.subtitle}</p>}
+                  <p className="font-semibold text-ink truncate">{s.title}</p>
+                  {s.subtitle && <p className="text-sm text-muted truncate">{s.subtitle}</p>}
                   {s.eventDate && (
                     <p className="text-xs text-orange-600 mt-0.5">
                       {new Date(s.eventDate).toLocaleDateString('en-US', { dateStyle: 'medium' })}
@@ -271,23 +271,23 @@ export default function CommunityAdminPage() {
                     </p>
                   )}
                   {isGallery && s.imageUrls && (
-                    <p className="text-xs text-slate-400">{s.imageUrls.length} photo{s.imageUrls.length !== 1 ? 's' : ''}</p>
+                    <p className="text-xs text-subtle">{s.imageUrls.length} photo{s.imageUrls.length !== 1 ? 's' : ''}</p>
                   )}
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-1 flex-shrink-0">
-                  <button onClick={() => handleReorder(s.id, 'up')} disabled={idx === 0} className="p-1.5 rounded hover:bg-slate-100 disabled:opacity-30 transition-colors">
-                    <ChevronUp className="w-4 h-4 text-slate-500" />
+                  <button onClick={() => handleReorder(s.id, 'up')} disabled={idx === 0} className="p-1.5 rounded hover:bg-mist disabled:opacity-30 transition-colors">
+                    <ChevronUp className="w-4 h-4 text-muted" />
                   </button>
-                  <button onClick={() => handleReorder(s.id, 'down')} disabled={idx === sections.length - 1} className="p-1.5 rounded hover:bg-slate-100 disabled:opacity-30 transition-colors">
-                    <ChevronDown className="w-4 h-4 text-slate-500" />
+                  <button onClick={() => handleReorder(s.id, 'down')} disabled={idx === sections.length - 1} className="p-1.5 rounded hover:bg-mist disabled:opacity-30 transition-colors">
+                    <ChevronDown className="w-4 h-4 text-muted" />
                   </button>
-                  <button onClick={() => handleToggleActive(s)} className="p-1.5 rounded hover:bg-slate-100 transition-colors" title={s.isActive ? 'Hide' : 'Show'}>
-                    {s.isActive ? <Eye className="w-4 h-4 text-slate-500" /> : <EyeOff className="w-4 h-4 text-slate-400" />}
+                  <button onClick={() => handleToggleActive(s)} className="p-1.5 rounded hover:bg-mist transition-colors" title={s.isActive ? 'Hide' : 'Show'}>
+                    {s.isActive ? <Eye className="w-4 h-4 text-muted" /> : <EyeOff className="w-4 h-4 text-subtle" />}
                   </button>
-                  <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-blue-50 transition-colors">
-                    <Edit className="w-4 h-4 text-blue-600" />
+                  <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-[#edf7f2] transition-colors">
+                    <Edit className="w-4 h-4 text-pine" />
                   </button>
                   <button onClick={() => setDeleteConfirm(s.id)} className="p-1.5 rounded hover:bg-red-50 transition-colors">
                     <Trash2 className="w-4 h-4 text-red-600" />
@@ -304,16 +304,16 @@ export default function CommunityAdminPage() {
         <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
             <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-semibold text-ink">
                 {editingId ? 'Edit Section' : 'Add Section'}
               </h2>
-              <button onClick={closeForm} className="p-1 hover:bg-slate-100 rounded"><X className="w-5 h-5 text-slate-500" /></button>
+              <button onClick={closeForm} className="p-1 hover:bg-mist rounded"><X className="w-5 h-5 text-muted" /></button>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               {/* Section Type */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Section Type</label>
+                <label className="block text-sm font-medium text-ink mb-2">Section Type</label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {(Object.keys(TYPE_META) as SectionType[]).map(t => (
                     <button
@@ -321,7 +321,7 @@ export default function CommunityAdminPage() {
                       type="button"
                       onClick={() => setForm(f => ({ ...f, type: t }))}
                       className={`flex flex-col items-center gap-1 px-2 py-3 rounded-lg border-2 text-xs font-medium transition-all ${
-                        form.type === t ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-600 hover:border-slate-400'
+                        form.type === t ? 'border-ink bg-ink text-white' : 'border-line text-muted hover:border-field'
                       }`}
                     >
                       {TYPE_META[t].icon}
@@ -333,37 +333,37 @@ export default function CommunityAdminPage() {
 
               {/* Title */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
+                <label className="block text-sm font-medium text-ink mb-1">Title *</label>
                 <input
                   value={form.title}
                   onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
                   placeholder="Section title"
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                  className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                 />
               </div>
 
               {/* Subtitle */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Subtitle</label>
+                <label className="block text-sm font-medium text-ink mb-1">Subtitle</label>
                 <input
                   value={form.subtitle}
                   onChange={e => setForm(f => ({ ...f, subtitle: e.target.value }))}
                   placeholder="Short subtitle or tagline"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                  className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                 />
               </div>
 
               {/* Description */}
               {form.type !== 'HERO' && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                  <label className="block text-sm font-medium text-ink mb-1">Description</label>
                   <textarea
                     value={form.description}
                     onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                     placeholder="Full description or body text"
                     rows={3}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm resize-none"
+                    className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm resize-none"
                   />
                 </div>
               )}
@@ -372,21 +372,21 @@ export default function CommunityAdminPage() {
               {isEvent && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Event Date</label>
+                    <label className="block text-sm font-medium text-ink mb-1">Event Date</label>
                     <input
                       type="date"
                       value={form.eventDate}
                       onChange={e => setForm(f => ({ ...f, eventDate: e.target.value }))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Location</label>
+                    <label className="block text-sm font-medium text-ink mb-1">Location</label>
                     <input
                       value={form.eventLocation}
                       onChange={e => setForm(f => ({ ...f, eventLocation: e.target.value }))}
                       placeholder="e.g. Tunis, Tunisia"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                     />
                   </div>
                 </div>
@@ -396,21 +396,21 @@ export default function CommunityAdminPage() {
               {['HERO', 'EVENT', 'HIGHLIGHT'].includes(form.type) && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Button Text</label>
+                    <label className="block text-sm font-medium text-ink mb-1">Button Text</label>
                     <input
                       value={form.buttonText}
                       onChange={e => setForm(f => ({ ...f, buttonText: e.target.value }))}
                       placeholder="e.g. Learn More"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Button Link</label>
+                    <label className="block text-sm font-medium text-ink mb-1">Button Link</label>
                     <input
                       value={form.buttonLink}
                       onChange={e => setForm(f => ({ ...f, buttonLink: e.target.value }))}
                       placeholder="e.g. /products"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                     />
                   </div>
                 </div>
@@ -419,12 +419,12 @@ export default function CommunityAdminPage() {
               {/* Single image upload */}
               {needsImage && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label className="block text-sm font-medium text-ink mb-1">
                     {form.type === 'HERO' ? 'Background Image' : 'Cover Image'}
                   </label>
                   <div
                     onClick={() => imageRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 rounded-xl p-4 cursor-pointer hover:border-slate-400 transition-colors text-center"
+                    className="border-2 border-dashed border-field rounded-xl p-4 cursor-pointer hover:border-field transition-colors text-center"
                   >
                     {imagePreview ? (
                       <div className="relative h-40 rounded-lg overflow-hidden">
@@ -432,8 +432,8 @@ export default function CommunityAdminPage() {
                       </div>
                     ) : (
                       <div className="py-6">
-                        <ImageIcon className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                        <p className="text-sm text-slate-500">Click to upload image</p>
+                        <ImageIcon className="w-8 h-8 text-subtle mx-auto mb-2" />
+                        <p className="text-sm text-muted">Click to upload image</p>
                       </div>
                     )}
                   </div>
@@ -444,10 +444,10 @@ export default function CommunityAdminPage() {
               {/* Gallery upload */}
               {isGallery && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Photos</label>
+                  <label className="block text-sm font-medium text-ink mb-1">Photos</label>
                   <div
                     onClick={() => galleryRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 rounded-xl p-4 cursor-pointer hover:border-slate-400 transition-colors"
+                    className="border-2 border-dashed border-field rounded-xl p-4 cursor-pointer hover:border-field transition-colors"
                   >
                     {galleryPreviews.length > 0 ? (
                       <div className="grid grid-cols-4 gap-2">
@@ -459,8 +459,8 @@ export default function CommunityAdminPage() {
                       </div>
                     ) : (
                       <div className="text-center py-6">
-                        <ImageIcon className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                        <p className="text-sm text-slate-500">Click to select multiple photos</p>
+                        <ImageIcon className="w-8 h-8 text-subtle mx-auto mb-2" />
+                        <p className="text-sm text-muted">Click to select multiple photos</p>
                       </div>
                     )}
                   </div>
@@ -470,13 +470,13 @@ export default function CommunityAdminPage() {
 
               {/* Actions */}
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeForm} className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 text-sm">
+                <button type="button" onClick={closeForm} className="flex-1 px-4 py-2 border border-field text-ink rounded-lg hover:bg-[#f6f7f4] text-sm">
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 text-sm disabled:opacity-50"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char text-sm disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                   {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Section'}
@@ -491,10 +491,10 @@ export default function CommunityAdminPage() {
       {deleteConfirm && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
-            <h2 className="text-lg font-semibold text-slate-900 mb-2">Delete Section?</h2>
-            <p className="text-slate-500 text-sm mb-6">This section will be permanently removed from the community page.</p>
+            <h2 className="text-lg font-semibold text-ink mb-2">Delete Section?</h2>
+            <p className="text-muted text-sm mb-6">This section will be permanently removed from the community page.</p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm">Cancel</button>
+              <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 border border-field text-ink rounded-lg text-sm">Cancel</button>
               <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">Delete</button>
             </div>
           </div>

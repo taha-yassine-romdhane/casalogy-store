@@ -142,14 +142,14 @@ export default function LogosPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Logo Management</h1>
-          <p className="text-slate-500 mt-1">
+          <h1 className="text-2xl font-bold text-ink">Logo Management</h1>
+          <p className="text-muted mt-1">
             Upload logos that customers can choose from when personalizing products.
           </p>
         </div>
         <button
           onClick={() => setShowUploadForm(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors"
         >
           <Plus className="w-4 h-4" />
           Upload Logo
@@ -158,7 +158,7 @@ export default function LogosPage() {
 
       {/* Notifications */}
       {success && (
-        <div className="flex items-center gap-2 mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg">
+        <div className="flex items-center gap-2 mb-4 p-3 bg-[#edf7f2] border border-[#cae1d6] text-pine rounded-lg">
           <Check className="w-4 h-4" />
           {success}
         </div>
@@ -175,30 +175,30 @@ export default function LogosPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-slate-900">Upload New Logo</h2>
-              <button onClick={resetUploadForm} className="p-1 hover:bg-slate-100 rounded">
-                <X className="w-5 h-5 text-slate-500" />
+              <h2 className="text-lg font-semibold text-ink">Upload New Logo</h2>
+              <button onClick={resetUploadForm} className="p-1 hover:bg-mist rounded">
+                <X className="w-5 h-5 text-muted" />
               </button>
             </div>
 
             <form onSubmit={handleUpload} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Logo Name</label>
+                <label className="block text-sm font-medium text-ink mb-1">Logo Name</label>
                 <input
                   type="text"
                   value={logoName}
                   onChange={e => setLogoName(e.target.value)}
                   placeholder="e.g. Casalogy Logo, Hospital Logo"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm"
+                  className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Logo File</label>
+                <label className="block text-sm font-medium text-ink mb-1">Logo File</label>
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center cursor-pointer hover:border-slate-400 transition-colors"
+                  className="border-2 border-dashed border-field rounded-lg p-6 text-center cursor-pointer hover:border-field transition-colors"
                 >
                   {previewUrl ? (
                     <div className="relative w-32 h-32 mx-auto">
@@ -206,9 +206,9 @@ export default function LogosPage() {
                     </div>
                   ) : (
                     <>
-                      <ImageIcon className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-                      <p className="text-sm text-slate-500">Click to select an image</p>
-                      <p className="text-xs text-slate-400 mt-1">PNG, JPG, SVG up to 5MB</p>
+                      <ImageIcon className="w-10 h-10 text-subtle mx-auto mb-2" />
+                      <p className="text-sm text-muted">Click to select an image</p>
+                      <p className="text-xs text-subtle mt-1">PNG, JPG, SVG up to 5MB</p>
                     </>
                   )}
                 </div>
@@ -227,14 +227,14 @@ export default function LogosPage() {
                 <button
                   type="button"
                   onClick={resetUploadForm}
-                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm"
+                  className="flex-1 px-4 py-2 border border-field text-ink rounded-lg hover:bg-[#f6f7f4] transition-colors text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploading || !selectedFile || !logoName.trim()}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   {uploading ? 'Uploading...' : 'Upload'}
@@ -248,16 +248,16 @@ export default function LogosPage() {
       {/* Logos Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+          <Loader2 className="w-8 h-8 animate-spin text-subtle" />
         </div>
       ) : logos.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed border-slate-200 rounded-xl">
-          <ImageIcon className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-slate-500 mb-2">No logos yet</h3>
-          <p className="text-slate-400 text-sm mb-4">Upload logos for customers to use in product personalization.</p>
+        <div className="text-center py-20 border-2 border-dashed border-line rounded-xl">
+          <ImageIcon className="w-16 h-16 text-subtle mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-muted mb-2">No logos yet</h3>
+          <p className="text-subtle text-sm mb-4">Upload logos for customers to use in product personalization.</p>
           <button
             onClick={() => setShowUploadForm(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Upload First Logo
@@ -269,20 +269,20 @@ export default function LogosPage() {
             <div
               key={logo.id}
               className={`relative bg-white border rounded-xl overflow-hidden group transition-all ${
-                logo.isActive ? 'border-slate-200' : 'border-slate-200 opacity-50'
+                logo.isActive ? 'border-line' : 'border-line opacity-50'
               }`}
             >
               {/* Logo Image */}
-              <div className="aspect-square bg-slate-50 flex items-center justify-center p-4">
+              <div className="aspect-square bg-[#f6f7f4] flex items-center justify-center p-4">
                 <div className="relative w-full h-full">
                   <Image src={logo.url} alt={logo.name} fill className="object-contain" />
                 </div>
               </div>
 
               {/* Name */}
-              <div className="p-3 border-t border-slate-100">
-                <p className="text-sm font-medium text-slate-700 truncate">{logo.name}</p>
-                <p className="text-xs text-slate-400 mt-0.5">
+              <div className="p-3 border-t border-line">
+                <p className="text-sm font-medium text-ink truncate">{logo.name}</p>
+                <p className="text-xs text-subtle mt-0.5">
                   {logo.isActive ? 'Visible to customers' : 'Hidden'}
                 </p>
               </div>
@@ -292,12 +292,12 @@ export default function LogosPage() {
                 <button
                   onClick={() => handleToggleActive(logo)}
                   title={logo.isActive ? 'Hide from customers' : 'Show to customers'}
-                  className="p-2 bg-white rounded-lg hover:bg-slate-100 transition-colors"
+                  className="p-2 bg-white rounded-lg hover:bg-mist transition-colors"
                 >
                   {logo.isActive ? (
-                    <EyeOff className="w-4 h-4 text-slate-700" />
+                    <EyeOff className="w-4 h-4 text-ink" />
                   ) : (
-                    <Eye className="w-4 h-4 text-slate-700" />
+                    <Eye className="w-4 h-4 text-ink" />
                   )}
                 </button>
                 <button
@@ -310,7 +310,7 @@ export default function LogosPage() {
 
               {/* Inactive badge */}
               {!logo.isActive && (
-                <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-slate-700 text-white text-xs rounded">
+                <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-char text-white text-xs rounded">
                   Hidden
                 </div>
               )}
@@ -323,14 +323,14 @@ export default function LogosPage() {
       {deleteConfirm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
-            <h2 className="text-lg font-semibold text-slate-900 mb-2">Delete Logo?</h2>
-            <p className="text-slate-500 text-sm mb-6">
+            <h2 className="text-lg font-semibold text-ink mb-2">Delete Logo?</h2>
+            <p className="text-muted text-sm mb-6">
               This logo will be permanently removed and will no longer appear in the personalization section.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setDeleteConfirm(null)}
-                className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm"
+                className="flex-1 px-4 py-2 border border-field text-ink rounded-lg hover:bg-[#f6f7f4] transition-colors text-sm"
               >
                 Cancel
               </button>

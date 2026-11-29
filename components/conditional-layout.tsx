@@ -34,8 +34,10 @@ export function ConditionalLayout({ children }: ConditionalLayoutProps) {
   return (
     <>
       <SiteHeader />
-      <main className="min-h-screen">{children}</main>
-      <SiteFooter />
+      <main className="page-clip min-h-screen">{children}</main>
+      <div className="page-clip">
+        <SiteFooter />
+      </div>
       <Toaster />
       {/* Announcement shown once per visitor, on whichever page they land */}
       {!['/login', '/signup', '/cart'].includes(pathname) && <WelcomePopup />}

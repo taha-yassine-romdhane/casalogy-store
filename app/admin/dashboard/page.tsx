@@ -78,7 +78,7 @@ const quickActions = [
 ]
 
 const quickActionClassName =
-  'inline-flex h-10 w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2'
+  'inline-flex h-10 w-full items-center gap-2 rounded-lg border border-field bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-[#f6f7f4] focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2'
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -211,11 +211,11 @@ export default function AdminDashboard() {
           <CardHeader
             title="Recent activity"
             description="Latest orders and contact messages"
-            className="mb-0 border-b border-slate-200 px-5 py-4 sm:px-6"
+            className="mb-0 border-b border-line px-5 py-4 sm:px-6"
             actions={
               <Link
                 href="/admin/orders"
-                className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
+                className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"
               >
                 All orders
                 <ArrowRight className="h-4 w-4" />
@@ -234,14 +234,14 @@ export default function AdminDashboard() {
               }
             />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {stats.recentActivity.map((item) => {
                 const Icon = item.kind === 'order' ? ShoppingCart : Mail
                 return (
                   <li key={item.id}>
                     <Link
                       href={item.href}
-                      className="flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 sm:px-6"
+                      className="flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-[#f6f7f4] sm:px-6"
                     >
                       <div
                         className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
@@ -252,16 +252,16 @@ export default function AdminDashboard() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-medium text-slate-900">{item.title}</p>
+                          <p className="truncate text-sm font-medium text-ink">{item.title}</p>
                           {item.highlight && (
                             <Badge tone={item.kind === 'order' ? 'amber' : 'red'}>
                               {item.kind === 'order' ? 'Pending' : 'Unread'}
                             </Badge>
                           )}
                         </div>
-                        <p className="truncate text-sm text-slate-500">{item.detail}</p>
+                        <p className="truncate text-sm text-muted">{item.detail}</p>
                       </div>
-                      <span className="flex-shrink-0 whitespace-nowrap text-xs text-slate-400">{formatDateTime(item.time)}</span>
+                      <span className="flex-shrink-0 whitespace-nowrap text-xs text-subtle">{formatDateTime(item.time)}</span>
                     </Link>
                   </li>
                 )
@@ -273,8 +273,8 @@ export default function AdminDashboard() {
         {/* Needs attention + quick actions */}
         <div className="space-y-6">
           <Card padded={false}>
-            <CardHeader title="Needs attention" className="mb-0 border-b border-slate-200 px-5 py-4" />
-            <ul className="divide-y divide-slate-100">
+            <CardHeader title="Needs attention" className="mb-0 border-b border-line px-5 py-4" />
+            <ul className="divide-y divide-line">
               {attentionItems.map((item) => {
                 const Icon = item.icon
                 const active = item.value > 0
@@ -282,7 +282,7 @@ export default function AdminDashboard() {
                   <li key={item.key}>
                     <Link
                       href={item.href}
-                      className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50"
+                      className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[#f6f7f4]"
                     >
                       <div
                         className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${
@@ -290,21 +290,21 @@ export default function AdminDashboard() {
                             ? item.color === 'amber'
                               ? 'bg-amber-50 text-amber-600'
                               : item.color === 'blue'
-                                ? 'bg-blue-50 text-blue-600'
+                                ? 'bg-[#edf7f2] text-pine'
                                 : 'bg-violet-50 text-violet-600'
-                            : 'bg-slate-100 text-slate-400'
+                            : 'bg-mist text-subtle'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-slate-900">{item.label}</p>
-                        <p className="text-xs text-slate-500">{active ? 'Requires review' : 'All clear'}</p>
+                        <p className="text-sm font-medium text-ink">{item.label}</p>
+                        <p className="text-xs text-muted">{active ? 'Requires review' : 'All clear'}</p>
                       </div>
-                      <span className={`text-lg font-bold tabular-nums ${active ? 'text-slate-900' : 'text-slate-400'}`}>
+                      <span className={`text-lg font-bold tabular-nums ${active ? 'text-ink' : 'text-subtle'}`}>
                         {item.value}
                       </span>
-                      <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-300" />
+                      <ChevronRight className="h-4 w-4 flex-shrink-0 text-subtle" />
                     </Link>
                   </li>
                 )
@@ -319,7 +319,7 @@ export default function AdminDashboard() {
                 const Icon = action.icon
                 return (
                   <Link key={action.href} href={action.href} className={quickActionClassName}>
-                    <Icon className="h-4 w-4 text-slate-500" />
+                    <Icon className="h-4 w-4 text-muted" />
                     {action.label}
                   </Link>
                 )

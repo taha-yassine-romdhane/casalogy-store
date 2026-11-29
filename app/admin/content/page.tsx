@@ -210,7 +210,7 @@ export default function ContentPagesManagement() {
       <Card className="mb-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               value={searchTerm}
@@ -250,9 +250,9 @@ export default function ContentPagesManagement() {
             )}
           </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Showing <span className="font-medium text-slate-700">{filteredPages.length}</span> of{' '}
-          <span className="font-medium text-slate-700">{pages.length}</span> pages
+        <p className="mt-3 text-xs text-muted">
+          Showing <span className="font-medium text-ink">{filteredPages.length}</span> of{' '}
+          <span className="font-medium text-ink">{pages.length}</span> pages
         </p>
       </Card>
 
@@ -269,7 +269,7 @@ export default function ContentPagesManagement() {
               <th className={`${thClassName} text-right`}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {filteredPages.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-0">
@@ -295,15 +295,15 @@ export default function ContentPagesManagement() {
               </tr>
             ) : (
               filteredPages.map((page) => (
-                <tr key={page.id} className="hover:bg-slate-50">
+                <tr key={page.id} className="hover:bg-[#f6f7f4]">
                   <td className={tdClassName}>
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-mist text-muted">
                         <FileText className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900">{page.title}</p>
-                        <p className="truncate text-xs text-slate-500">/{page.slug}</p>
+                        <p className="truncate font-medium text-ink">{page.title}</p>
+                        <p className="truncate text-xs text-muted">/{page.slug}</p>
                       </div>
                     </div>
                   </td>
@@ -381,7 +381,7 @@ export default function ContentPagesManagement() {
 
           <Field label="Slug" htmlFor="cp-slug" required error={errors.slug} hint="Used in the URL. Lowercase letters, numbers and hyphens.">
             <div className="flex">
-              <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm text-slate-500">
+              <span className="inline-flex items-center rounded-l-lg border border-r-0 border-field bg-[#f6f7f4] px-3 text-sm text-muted">
                 /
               </span>
               <input

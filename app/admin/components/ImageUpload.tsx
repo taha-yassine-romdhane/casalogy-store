@@ -119,20 +119,20 @@ export default function ImageUpload({
     return (
       <div className={cn('group', className)}>
         {input}
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-mist">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={value} alt="Uploaded image" className="h-full w-full object-cover" />
           {uploading && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/70">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
+              <Loader2 className="h-6 w-6 animate-spin text-muted" />
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 bg-gradient-to-t from-slate-900/70 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 bg-gradient-to-t from-ink/70 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <button
               type="button"
               onClick={openPicker}
               disabled={uploading}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-3 text-xs font-medium text-slate-800 shadow-sm hover:bg-white disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-3 text-xs font-medium text-ink shadow-sm hover:bg-white disabled:opacity-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Replace
@@ -172,24 +172,24 @@ export default function ImageUpload({
         disabled={uploading}
         aria-busy={uploading}
         className={cn(
-          'flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
-          dragOver ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50',
+          'flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pine',
+          dragOver ? 'border-ink bg-mist' : 'border-field bg-white hover:border-field hover:bg-[#f6f7f4]',
           uploading && 'cursor-wait opacity-70',
           error && 'border-red-300',
         )}
       >
         {uploading ? (
           <>
-            <Loader2 className="mb-2 h-7 w-7 animate-spin text-slate-500" />
-            <p className="text-sm font-medium text-slate-700">Uploading image…</p>
+            <Loader2 className="mb-2 h-7 w-7 animate-spin text-muted" />
+            <p className="text-sm font-medium text-ink">Uploading image…</p>
           </>
         ) : (
           <>
-            <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-400')}>
+            <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-ink text-white' : 'bg-mist text-subtle')}>
               {dragOver ? <Upload className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
             </div>
-            <p className="text-sm font-medium text-slate-800">{dragOver ? 'Drop image to upload' : placeholder}</p>
-            <p className="mt-1 text-xs text-slate-500">JPEG, PNG, GIF or WebP · up to 5 MB</p>
+            <p className="text-sm font-medium text-ink">{dragOver ? 'Drop image to upload' : placeholder}</p>
+            <p className="mt-1 text-xs text-muted">JPEG, PNG, GIF or WebP · up to 5 MB</p>
           </>
         )}
       </button>

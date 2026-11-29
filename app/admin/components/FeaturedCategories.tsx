@@ -270,7 +270,7 @@ export default function FeaturedCategories() {
       ) : loadError ? (
         <ErrorState title="Could not load featured categories" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200">
+        <div className="rounded-lg border border-dashed border-line">
           <EmptyState
             icon={LayoutGrid}
             title="No featured categories yet"
@@ -283,20 +283,20 @@ export default function FeaturedCategories() {
           />
         </div>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {items.map((item, index) => {
             const image = item.imageUrl || item.category?.image
             const name = item.title || item.category?.name || 'Untitled'
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-slate-50/60'}`}>
+              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
                 <div className="flex flex-col">
                   <button
                     type="button"
                     aria-label="Move up"
                     disabled={busy || index === 0}
                     onClick={() => move(index, -1)}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="rounded p-1 text-subtle hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -305,30 +305,30 @@ export default function FeaturedCategories() {
                     aria-label="Move down"
                     disabled={busy || index === items.length - 1}
                     onClick={() => move(index, 1)}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="rounded p-1 text-subtle hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="flex h-14 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100">
+                <div className="flex h-14 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-mist">
                   {image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={image} alt={name} className={`h-full w-full object-cover ${item.isActive ? '' : 'opacity-60'}`} />
                   ) : (
-                    <ImageIcon className="h-5 w-5 text-slate-400" />
+                    <ImageIcon className="h-5 w-5 text-subtle" />
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{name}</p>
+                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-ink' : 'text-muted'}`}>{name}</p>
                     {item.title && item.category?.name && (
-                      <span className="truncate text-xs text-slate-400">({item.category.name})</span>
+                      <span className="truncate text-xs text-subtle">({item.category.name})</span>
                     )}
                     <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
                   </div>
-                  <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                  <p className="mt-0.5 line-clamp-1 text-xs text-muted">
                     {item.description || item.category?.description || 'No description'}
                   </p>
                 </div>

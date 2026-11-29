@@ -47,9 +47,10 @@ export function SiteHeader() {
 
   // Lock page scroll behind the mobile menu
   useEffect(() => {
-    document.body.style.overflow = isMobileMenuOpen ? "hidden" : "unset"
+    // '' (not "unset") hands control back to the stylesheet, which blocks sideways scrolling
+    document.body.style.overflow = isMobileMenuOpen ? "hidden" : ""
     return () => {
-      document.body.style.overflow = "unset"
+      document.body.style.overflow = ""
     }
   }, [isMobileMenuOpen])
 

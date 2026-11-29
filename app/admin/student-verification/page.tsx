@@ -87,7 +87,7 @@ function useDebouncedValue<T>(value: T, delay = 300) {
 
 function Avatar({ student }: { student: { firstName: string; lastName: string } }) {
   return (
-    <div aria-hidden className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
+    <div aria-hidden className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white">
       {initials(student)}
     </div>
   )
@@ -96,7 +96,7 @@ function Avatar({ student }: { student: { firstName: string; lastName: string } 
 function IdThumbnail({ src, label, onClick }: { src: string | null; label: string; onClick?: () => void }) {
   if (!src) {
     return (
-      <div className="flex h-20 w-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400">
+      <div className="flex h-20 w-28 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-field bg-[#f6f7f4] text-subtle">
         <ImageOff className="h-4 w-4" />
         <span className="text-[11px]">{label} missing</span>
       </div>
@@ -107,14 +107,14 @@ function IdThumbnail({ src, label, onClick }: { src: string | null; label: strin
       type="button"
       onClick={onClick}
       aria-label={`View student ID ${label.toLowerCase()}`}
-      className="group relative h-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+      className="group relative h-20 w-28 overflow-hidden rounded-lg border border-line bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-pine"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={`Student ID ${label.toLowerCase()}`} className="h-full w-full object-cover" />
-      <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white opacity-0 transition group-hover:bg-slate-900/50 group-hover:opacity-100">
+      <span className="absolute inset-0 flex items-center justify-center bg-ink/0 text-white opacity-0 transition group-hover:bg-ink/50 group-hover:opacity-100">
         <Eye className="h-5 w-5" />
       </span>
-      <span className="absolute bottom-1 left-1 rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] font-medium text-white">{label}</span>
+      <span className="absolute bottom-1 left-1 rounded bg-ink/70 px-1.5 py-0.5 text-[10px] font-medium text-white">{label}</span>
     </button>
   )
 }
@@ -290,7 +290,7 @@ export default function StudentVerificationPage() {
       {/* Toolbar: tabs + search */}
       <Card className="mb-4" padded={false}>
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" aria-label="Verification status" className="inline-flex rounded-lg bg-slate-100 p-1">
+          <div role="tablist" aria-label="Verification status" className="inline-flex rounded-lg bg-mist p-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -299,13 +299,13 @@ export default function StudentVerificationPage() {
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
                 className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  tab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  tab === t.key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
                 }`}
               >
                 {t.label}
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-xs ${
-                    tab === t.key && t.key === 'pending' && t.count > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+                    tab === t.key && t.key === 'pending' && t.count > 0 ? 'bg-amber-100 text-amber-800' : 'bg-stone text-ink'
                   }`}
                 >
                   {t.count}
@@ -315,7 +315,7 @@ export default function StudentVerificationPage() {
           </div>
           <div className="flex items-center gap-2 sm:w-80">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
               <input
                 id="sv-search"
                 type="search"
@@ -346,7 +346,7 @@ export default function StudentVerificationPage() {
                 <th className={`${thClassName} text-right`}>Decision</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-line bg-white">
               {filteredPending.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="p-0">
@@ -377,20 +377,20 @@ export default function StudentVerificationPage() {
                   const busy = processingId === s.id
                   const anyBusy = processingId !== null
                   return (
-                    <tr key={s.id} className="transition-colors hover:bg-slate-50">
+                    <tr key={s.id} className="transition-colors hover:bg-[#f6f7f4]">
                       <td className={tdClassName}>
                         <div className="flex items-center gap-3">
                           <Avatar student={s} />
                           <div className="min-w-0">
-                            <p className="font-medium text-slate-900">{fullName(s)}</p>
-                            <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                            <p className="font-medium text-ink">{fullName(s)}</p>
+                            <p className="flex items-center gap-1 truncate text-xs text-muted">
                               <Mail className="h-3 w-3" />
                               {s.email || '—'}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className={tdClassName}>{s.faculty || <span className="text-slate-400">Not provided</span>}</td>
+                      <td className={tdClassName}>{s.faculty || <span className="text-subtle">Not provided</span>}</td>
                       <td className={tdClassName}>
                         <div className="flex items-center gap-2">
                           <IdThumbnail src={s.studentIdFront} label="Front" onClick={() => setPreview(s)} />
@@ -435,7 +435,7 @@ export default function StudentVerificationPage() {
                 <th className={`${thClassName} text-right`}>Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-line bg-white">
               {filteredVerified.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="p-0">
@@ -455,20 +455,20 @@ export default function StudentVerificationPage() {
                 </tr>
               ) : (
                 filteredVerified.map((s) => (
-                  <tr key={s.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={s.id} className="transition-colors hover:bg-[#f6f7f4]">
                     <td className={tdClassName}>
                       <div className="flex items-center gap-3">
                         <Avatar student={s} />
                         <div className="min-w-0">
-                          <p className="font-medium text-slate-900">{fullName(s)}</p>
-                          <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                          <p className="font-medium text-ink">{fullName(s)}</p>
+                          <p className="flex items-center gap-1 truncate text-xs text-muted">
                             <Mail className="h-3 w-3" />
                             {s.email || '—'}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className={tdClassName}>{s.faculty || <span className="text-slate-400">Not provided</span>}</td>
+                    <td className={tdClassName}>{s.faculty || <span className="text-subtle">Not provided</span>}</td>
                     <td className={`${tdClassName} whitespace-nowrap`}>{formatDateTime(s.studentVerifiedAt)}</td>
                     <td className={`${tdClassName} text-right`}>
                       <Badge tone="green">
@@ -482,7 +482,7 @@ export default function StudentVerificationPage() {
             </tbody>
           </table>
           {verified.length >= 10 && (
-            <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
+            <p className="border-t border-line px-4 py-3 text-xs text-muted">
               Showing the 10 most recently verified students. Use the Customers page to browse all student accounts.
             </p>
           )}
@@ -500,7 +500,7 @@ export default function StudentVerificationPage() {
         footer={
           preview && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">Applied {formatDateTime(preview.createdAt)}</p>
+              <p className="text-xs text-muted">Applied {formatDateTime(preview.createdAt)}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" icon={X} loading={processingId === preview.id} onClick={() => reject(preview)} className="text-red-600 hover:bg-red-50">
                   Reject
@@ -520,14 +520,14 @@ export default function StudentVerificationPage() {
               const label = side === 'front' ? 'Front side' : 'Back side'
               return (
                 <div key={side} className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
                   {src ? (
-                    <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-slate-200 bg-slate-50" title="Open full size in a new tab">
+                    <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-line bg-[#f6f7f4]" title="Open full size in a new tab">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={src} alt={`Student ID ${label.toLowerCase()}`} className="h-auto w-full object-contain" />
                     </a>
                   ) : (
-                    <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400">
+                    <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-field bg-[#f6f7f4] text-subtle">
                       <ImageOff className="h-6 w-6" />
                       <p className="text-sm">Not uploaded</p>
                     </div>

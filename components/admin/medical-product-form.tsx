@@ -187,9 +187,9 @@ function sizesForCategory(availableSizes: Size[], category: string): Size[] {
   })
 }
 
-const sectionClassName = 'rounded-xl border border-slate-200 bg-white p-4 sm:p-5'
-const sectionTitleClassName = 'flex items-center gap-2 text-base font-semibold text-slate-900'
-const toolbarButtonClassName = 'rounded-md p-2 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900'
+const sectionClassName = 'rounded-xl border border-line bg-white p-4 sm:p-5'
+const sectionTitleClassName = 'flex items-center gap-2 text-base font-semibold text-ink'
+const toolbarButtonClassName = 'rounded-md p-2 text-muted transition-colors hover:bg-stone hover:text-ink'
 const smallButtonClassName =
   'inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 
@@ -654,7 +654,7 @@ export function MedicalProductForm({
             key={`${lineIndex}-img-${match.index}`}
             src={match[2]}
             alt={match[1] || 'Description image'}
-            className="mx-1 inline-block h-auto max-h-20 max-w-full rounded border border-slate-200"
+            className="mx-1 inline-block h-auto max-h-20 max-w-full rounded border border-line"
           />,
         )
         lastIndex = imageRegex.lastIndex
@@ -698,7 +698,7 @@ export function MedicalProductForm({
               href={urlMatch[1]}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 underline hover:text-blue-800"
+              className="text-pine underline hover:text-ink"
             >
               {urlMatch[2]}
             </a>,
@@ -925,7 +925,7 @@ export function MedicalProductForm({
           ? `Update details, colours, images and stock for ${initialData?.name ?? 'this product'}.`
           : 'Fill in the product details, pick colours, upload images and set stock per size.'
       }
-      bodyClassName="bg-slate-50"
+      bodyClassName="bg-[#f6f7f4]"
       footer={
         <>
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
@@ -1013,7 +1013,7 @@ export function MedicalProductForm({
         {/* Basic Information */}
         <section className={sectionClassName}>
           <h4 className={sectionTitleClassName}>
-            <Package className="h-5 w-5 text-slate-500" />
+            <Package className="h-5 w-5 text-muted" />
             Basic information
           </h4>
 
@@ -1065,7 +1065,7 @@ export function MedicalProductForm({
               </label>
 
               {/* Editor toolbar */}
-              <div className="rounded-t-lg border border-slate-300 bg-slate-50 p-1.5">
+              <div className="rounded-t-lg border border-field bg-[#f6f7f4] p-1.5">
                 <div className="flex flex-wrap items-center gap-0.5">
                   <button type="button" onClick={() => formatText('bold')} className={toolbarButtonClassName} aria-label="Bold" title="Bold">
                     <Bold className="h-4 w-4" />
@@ -1080,7 +1080,7 @@ export function MedicalProductForm({
                     <LinkIcon className="h-4 w-4" />
                   </button>
 
-                  <div className="mx-1 h-6 w-px bg-slate-300" />
+                  <div className="mx-1 h-6 w-px bg-stone" />
 
                   <button
                     type="button"
@@ -1115,16 +1115,16 @@ export function MedicalProductForm({
                     {showEmojiPicker && (
                       <div
                         ref={emojiPickerRef}
-                        className="absolute left-0 top-full z-20 mt-1 w-80 max-w-[85vw] rounded-lg border border-slate-200 bg-white p-3 shadow-xl"
+                        className="absolute left-0 top-full z-20 mt-1 w-80 max-w-[85vw] rounded-lg border border-line bg-white p-3 shadow-xl"
                       >
-                        <p className="mb-2 text-xs font-medium text-slate-600">Medical and healthcare emojis</p>
+                        <p className="mb-2 text-xs font-medium text-muted">Medical and healthcare emojis</p>
                         <div className="grid grid-cols-8 gap-1">
                           {PRODUCT_EMOJIS.map((emoji, index) => (
                             <button
                               key={index}
                               type="button"
                               onClick={() => insertEmoji(emoji)}
-                              className="flex h-8 w-8 items-center justify-center rounded-md text-lg transition-colors hover:bg-slate-100"
+                              className="flex h-8 w-8 items-center justify-center rounded-md text-lg transition-colors hover:bg-mist"
                               title={`Add ${emoji}`}
                               style={{ fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif', lineHeight: 1 }}
                             >
@@ -1153,11 +1153,11 @@ export function MedicalProductForm({
 
               {descriptionImages.length > 0 && (
                 <div className="mt-3">
-                  <p className="mb-2 text-xs font-medium text-slate-600">Description images ({descriptionImages.length})</p>
+                  <p className="mb-2 text-xs font-medium text-muted">Description images ({descriptionImages.length})</p>
                   <div className="flex flex-wrap gap-2">
                     {descriptionImages.map((image) => (
                       <div key={image.id} className="group relative">
-                        <img src={image.url} alt="Description" className="h-16 w-16 rounded-md border border-slate-200 object-cover" />
+                        <img src={image.url} alt="Description" className="h-16 w-16 rounded-md border border-line object-cover" />
                         <button
                           type="button"
                           onClick={() => removeDescriptionImage(image.id)}
@@ -1173,19 +1173,19 @@ export function MedicalProductForm({
               )}
 
               {/* Live preview */}
-              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="mt-3 rounded-lg border border-line bg-[#f6f7f4] p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
                     <Eye className="h-3.5 w-3.5" />
                     Live preview
                   </p>
-                  <span className="text-xs text-slate-400">{description.length} characters</span>
+                  <span className="text-xs text-subtle">{description.length} characters</span>
                 </div>
-                <div className="max-h-40 overflow-y-auto rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700">
+                <div className="max-h-40 overflow-y-auto rounded-md border border-line bg-white p-3 text-sm text-ink">
                   {description ? (
                     <div className="space-y-1.5">{parseDescriptionPreview(description)}</div>
                   ) : (
-                    <span className="italic text-slate-400">
+                    <span className="italic text-subtle">
                       Your description preview will appear here. Use **text** for bold, *text* for italic, and start
                       lines with • for bullets.
                     </span>
@@ -1314,14 +1314,14 @@ export function MedicalProductForm({
         {/* Sizes this product is sold in */}
         <section className={sectionClassName}>
           <h4 className={sectionTitleClassName}>
-            <Ruler className="h-5 w-5 text-slate-500" />
+            <Ruler className="h-5 w-5 text-muted" />
             Sizes for this product
           </h4>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted">
             Tick only the sizes this product exists in. Stock is then entered per colour for these sizes.
           </p>
           {getSizesForGender().length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="mt-3 text-sm text-muted">
               No sizes are defined for this gender/fit. Add sizes from the Sizes page first.
             </p>
           ) : (
@@ -1338,8 +1338,8 @@ export function MedicalProductForm({
                       className={cn(
                         'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
                         checked
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-field bg-white text-ink hover:border-field',
                       )}
                     >
                       {size.name}
@@ -1350,12 +1350,12 @@ export function MedicalProductForm({
               <div className="mt-3 flex gap-4 text-xs">
                 <button
                   type="button"
-                  className="font-medium text-slate-700 underline"
+                  className="font-medium text-ink underline"
                   onClick={() => applyProductSizes(getSizesForGender().map((size) => size.id))}
                 >
                   Select all
                 </button>
-                <button type="button" className="font-medium text-slate-700 underline" onClick={() => applyProductSizes([])}>
+                <button type="button" className="font-medium text-ink underline" onClick={() => applyProductSizes([])}>
                   Clear
                 </button>
               </div>
@@ -1367,7 +1367,7 @@ export function MedicalProductForm({
         {/* Product details */}
         <section className={sectionClassName}>
           <h4 className={sectionTitleClassName}>
-            <Shirt className="h-5 w-5 text-slate-500" />
+            <Shirt className="h-5 w-5 text-muted" />
             Product details
           </h4>
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -1404,11 +1404,11 @@ export function MedicalProductForm({
         <section className={cn(sectionClassName, getFieldError('colors') && 'border-red-300')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className={sectionTitleClassName}>
-              <Palette className="h-5 w-5 text-slate-500" />
+              <Palette className="h-5 w-5 text-muted" />
               Colours
               <span className="ml-0.5 text-red-500">*</span>
             </h4>
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-muted">
               {selectedColors.length} selected
             </span>
           </div>
@@ -1420,7 +1420,7 @@ export function MedicalProductForm({
           )}
 
           {availableColors.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="mt-3 text-sm text-muted">
               No colours available yet. Add colours from the Colours page first.
             </p>
           ) : (
@@ -1434,20 +1434,20 @@ export function MedicalProductForm({
                     onClick={() => toggleColor(color)}
                     aria-pressed={isSelected}
                     className={cn(
-                      'group relative rounded-lg border-2 p-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
-                      isSelected ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+                      'group relative rounded-lg border-2 p-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-pine',
+                      isSelected ? 'border-ink bg-[#f6f7f4]' : 'border-line hover:border-field hover:bg-[#f6f7f4]',
                     )}
                     title={`${color.name}${color.pantoneCode ? ` - Pantone ${color.pantoneCode}` : ''}`}
                   >
                     <div className="relative mx-auto h-9 w-9">
-                      <div className="h-9 w-9 rounded-full border border-slate-200 shadow-sm" style={{ backgroundColor: color.hexCode }} />
+                      <div className="h-9 w-9 rounded-full border border-line shadow-sm" style={{ backgroundColor: color.hexCode }} />
                       {isSelected && (
-                        <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 p-0.5">
+                        <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink p-0.5">
                           <Check className="h-3 w-3 text-white" />
                         </div>
                       )}
                     </div>
-                    <span className="mt-1 block truncate text-center text-[11px] text-slate-600">{color.name}</span>
+                    <span className="mt-1 block truncate text-center text-[11px] text-muted">{color.name}</span>
                   </button>
                 )
               })}
@@ -1466,10 +1466,10 @@ export function MedicalProductForm({
             <section key={color.id} className={sectionClassName}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="h-8 w-8 flex-shrink-0 rounded-full border border-slate-300" style={{ backgroundColor: color.hex }} />
+                  <div className="h-8 w-8 flex-shrink-0 rounded-full border border-field" style={{ backgroundColor: color.hex }} />
                   <div className="min-w-0">
-                    <h5 className="truncate text-base font-semibold text-slate-900">{color.name}</h5>
-                    <p className="text-xs text-slate-500">
+                    <h5 className="truncate text-base font-semibold text-ink">{color.name}</h5>
+                    <p className="text-xs text-muted">
                       {color.hex}
                       {color.pantone ? ` · Pantone ${color.pantone}` : ''}
                     </p>
@@ -1492,12 +1492,12 @@ export function MedicalProductForm({
               <div className="mt-4">
                 <p className={labelClassName}>
                   Images
-                  <span className="ml-1 font-normal text-slate-400">({color.images.length})</span>
+                  <span className="ml-1 font-normal text-subtle">({color.images.length})</span>
                 </p>
                 <label
                   className={cn(
                     'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
-                    dragOverColorId === color.id ? 'border-slate-500 bg-slate-100' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50',
+                    dragOverColorId === color.id ? 'border-ink bg-mist' : 'border-field hover:border-field hover:bg-[#f6f7f4]',
                   )}
                   onDrop={(e) => handleImageDrop(e, color.id)}
                   onDragOver={(e) => {
@@ -1507,20 +1507,20 @@ export function MedicalProductForm({
                   onDragLeave={() => setDragOverColorId(null)}
                 >
                   {uploading > 0 ? (
-                    <Loader2 className="mb-1.5 h-6 w-6 animate-spin text-slate-500" />
+                    <Loader2 className="mb-1.5 h-6 w-6 animate-spin text-muted" />
                   ) : (
-                    <Upload className="mb-1.5 h-6 w-6 text-slate-400" />
+                    <Upload className="mb-1.5 h-6 w-6 text-subtle" />
                   )}
-                  <span className="text-sm text-slate-600">
+                  <span className="text-sm text-muted">
                     {uploading > 0 ? (
                       `Uploading ${uploading} image${uploading > 1 ? 's' : ''}…`
                     ) : (
                       <>
-                        Drag and drop images here, or <span className="font-medium text-slate-900 underline">browse</span>
+                        Drag and drop images here, or <span className="font-medium text-ink underline">browse</span>
                       </>
                     )}
                   </span>
-                  <span className="mt-1 text-xs text-slate-400">JPG, PNG, GIF or WebP, up to 5 MB each</span>
+                  <span className="mt-1 text-xs text-subtle">JPG, PNG, GIF or WebP, up to 5 MB each</span>
                   <input
                     type="file"
                     multiple
@@ -1536,14 +1536,14 @@ export function MedicalProductForm({
                 {sortedImages.length > 0 && (
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {sortedImages.map((image, index) => (
-                      <div key={image.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                      <div key={image.id} className="rounded-lg border border-line bg-[#f6f7f4] p-2">
                         <div className="relative">
                           <img
                             src={image.url}
                             alt={`${color.name} ${index + 1}`}
                             className={cn(
                               'h-28 w-full rounded-md border-2 object-cover',
-                              image.isMain ? 'border-amber-400' : 'border-slate-200',
+                              image.isMain ? 'border-amber-400' : 'border-line',
                             )}
                           />
                           {image.isMain && (
@@ -1552,7 +1552,7 @@ export function MedicalProductForm({
                               Main
                             </span>
                           )}
-                          <span className="absolute right-1 top-1 rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-white">
+                          <span className="absolute right-1 top-1 rounded bg-ink/70 px-1.5 py-0.5 text-[10px] text-white">
                             #{index + 1}
                           </span>
                         </div>
@@ -1564,7 +1564,7 @@ export function MedicalProductForm({
                             className={cn(
                               smallButtonClassName,
                               'flex-1',
-                              image.isMain ? 'bg-amber-100 text-amber-800' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-amber-50',
+                              image.isMain ? 'bg-amber-100 text-amber-800' : 'bg-white text-muted ring-1 ring-pine hover:bg-amber-50',
                             )}
                             title={image.isMain ? 'Main image' : 'Set as main image'}
                           >
@@ -1575,7 +1575,7 @@ export function MedicalProductForm({
                             type="button"
                             onClick={() => moveImage(color.id, image.id, -1)}
                             disabled={index === 0}
-                            className={cn(smallButtonClassName, 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100')}
+                            className={cn(smallButtonClassName, 'bg-white text-muted ring-1 ring-pine hover:bg-mist')}
                             aria-label="Move image up"
                             title="Move earlier"
                           >
@@ -1585,7 +1585,7 @@ export function MedicalProductForm({
                             type="button"
                             onClick={() => moveImage(color.id, image.id, 1)}
                             disabled={index === sortedImages.length - 1}
-                            className={cn(smallButtonClassName, 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100')}
+                            className={cn(smallButtonClassName, 'bg-white text-muted ring-1 ring-pine hover:bg-mist')}
                             aria-label="Move image down"
                             title="Move later"
                           >
@@ -1594,7 +1594,7 @@ export function MedicalProductForm({
                           <button
                             type="button"
                             onClick={() => removeImage(color.id, image.id)}
-                            className={cn(smallButtonClassName, 'bg-white text-red-600 ring-1 ring-slate-200 hover:bg-red-50')}
+                            className={cn(smallButtonClassName, 'bg-white text-red-600 ring-1 ring-pine hover:bg-red-50')}
                             aria-label="Delete image"
                             title="Delete image"
                           >
@@ -1607,7 +1607,7 @@ export function MedicalProductForm({
                 )}
 
                 {sortedImages.length > 1 && (
-                  <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+                  <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
                     <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                     The main image (star) is shown in listings; use the arrows to set the gallery order.
                   </p>
@@ -1618,15 +1618,15 @@ export function MedicalProductForm({
               <div className="mt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className={cn(labelClassName, 'mb-0 flex items-center gap-1.5')}>
-                    <Ruler className="h-4 w-4 text-slate-500" />
+                    <Ruler className="h-4 w-4 text-muted" />
                     Stock per size
                   </p>
-                  <span className="text-xs text-slate-500">
-                    Total: <span className="font-medium text-slate-700">{colorTotal}</span> units
+                  <span className="text-xs text-muted">
+                    Total: <span className="font-medium text-ink">{colorTotal}</span> units
                   </span>
                 </div>
                 {inventory.length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className="mt-2 text-sm text-muted">
                     No sizes chosen yet. Tick this product&apos;s sizes in &quot;Sizes for this product&quot; above.
                   </p>
                 ) : (
@@ -1634,8 +1634,8 @@ export function MedicalProductForm({
                     {inventory.map((sizeData, index) => {
                       const inputId = `stock-${color.id}-${sizeData.sizeId}`
                       return (
-                        <div key={sizeData.sizeId} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                          <label htmlFor={inputId} className="mb-1 block text-center text-xs font-semibold text-slate-700">
+                        <div key={sizeData.sizeId} className="rounded-lg border border-line bg-[#f6f7f4] p-2">
+                          <label htmlFor={inputId} className="mb-1 block text-center text-xs font-semibold text-ink">
                             {sizeData.sizeName}
                           </label>
                           <input
@@ -1654,7 +1654,7 @@ export function MedicalProductForm({
                             className={cn(
                               inputClassName,
                               'px-2 py-1.5 text-center',
-                              sizeData.quantity === 0 && 'text-slate-400',
+                              sizeData.quantity === 0 && 'text-subtle',
                             )}
                             placeholder="0"
                           />
@@ -1672,7 +1672,7 @@ export function MedicalProductForm({
         {/* SEO and settings */}
         <section className={sectionClassName}>
           <h4 className={sectionTitleClassName}>
-            <Info className="h-5 w-5 text-slate-500" />
+            <Info className="h-5 w-5 text-muted" />
             SEO and visibility
           </h4>
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -1685,30 +1685,30 @@ export function MedicalProductForm({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-6">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 name="isActive"
                 defaultChecked={initialData?.isActive !== false}
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
               />
               Active (visible in the store)
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 name="isFeatured"
                 defaultChecked={Boolean(initialData?.isFeatured)}
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
               />
               Featured product
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 name="isPreOrder"
                 defaultChecked={Boolean(initialData?.isPreOrder)}
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
               />
               Pre-order (can be ordered without stock)
             </label>

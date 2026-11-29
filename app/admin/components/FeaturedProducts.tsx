@@ -102,12 +102,12 @@ function useDebouncedValue<T>(value: T, delay = 300) {
 function Thumb({ product, dimmed }: { product?: ProductSummary | null; dimmed?: boolean }) {
   const src = productImage(product)
   return (
-    <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100">
+    <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-mist">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={product?.name ?? ''} className={`h-full w-full object-cover ${dimmed ? 'opacity-60' : ''}`} />
       ) : (
-        <Package className="h-5 w-5 text-slate-400" />
+        <Package className="h-5 w-5 text-subtle" />
       )}
     </div>
   )
@@ -325,7 +325,7 @@ export default function FeaturedProducts() {
       ) : loadError ? (
         <ErrorState title="Could not load featured products" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200">
+        <div className="rounded-lg border border-dashed border-line">
           <EmptyState
             icon={Package}
             title="No featured products yet"
@@ -338,20 +338,20 @@ export default function FeaturedProducts() {
           />
         </div>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {items.map((item, index) => {
             const product = item.product
             const name = item.title || product?.name || 'Unknown product'
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-slate-50/60'}`}>
+              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
                 <div className="flex flex-col">
                   <button
                     type="button"
                     aria-label="Move up"
                     disabled={busy || index === 0}
                     onClick={() => move(index, -1)}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="rounded p-1 text-subtle hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -360,7 +360,7 @@ export default function FeaturedProducts() {
                     aria-label="Move down"
                     disabled={busy || index === items.length - 1}
                     onClick={() => move(index, 1)}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="rounded p-1 text-subtle hover:bg-mist hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -370,12 +370,12 @@ export default function FeaturedProducts() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{name}</p>
+                    <p className={`truncate text-sm font-medium ${item.isActive ? 'text-ink' : 'text-muted'}`}>{name}</p>
                     {item.badge && <Badge tone="amber">{item.badge}</Badge>}
                     <Badge tone={item.isActive ? 'green' : 'slate'}>{item.isActive ? 'Visible' : 'Hidden'}</Badge>
                     {product && product.isActive === false && <Badge tone="red">Product inactive</Badge>}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                  <p className="mt-0.5 truncate text-xs text-muted">
                     {product ? (
                       <>
                         {product.sku}
@@ -435,21 +435,21 @@ export default function FeaturedProducts() {
       >
         <div className="space-y-4">
           {editing ? (
-            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center gap-3 rounded-lg border border-line bg-[#f6f7f4] p-3">
               <Thumb product={editing.product} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">{editing.product?.name ?? 'Unknown product'}</p>
-                <p className="text-xs text-slate-500">
+                <p className="truncate text-sm font-medium text-ink">{editing.product?.name ?? 'Unknown product'}</p>
+                <p className="text-xs text-muted">
                   {editing.product?.sku} · {formatPrice(editing.product?.price)}
                 </p>
               </div>
             </div>
           ) : selected ? (
-            <div className="flex items-center gap-3 rounded-lg border border-slate-900 bg-slate-50 p-3">
+            <div className="flex items-center gap-3 rounded-lg border border-ink bg-[#f6f7f4] p-3">
               <Thumb product={selected} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-slate-900">{selected.name}</p>
-                <p className="text-xs text-slate-500">
+                <p className="truncate text-sm font-medium text-ink">{selected.name}</p>
+                <p className="text-xs text-muted">
                   {selected.sku} · {formatPrice(selected.price)}
                 </p>
               </div>
@@ -461,7 +461,7 @@ export default function FeaturedProducts() {
             <div>
               <Field label="Product" htmlFor="fp-search" required>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
                   <input
                     id="fp-search"
                     type="search"
@@ -473,17 +473,17 @@ export default function FeaturedProducts() {
                   />
                 </div>
               </Field>
-              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200">
+              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-line">
                 {searching && results.length === 0 ? (
                   <LoadingState label="Searching…" className="min-h-[120px]" />
                 ) : searchError ? (
                   <p className="p-4 text-sm text-red-600">{searchError}</p>
                 ) : results.length === 0 ? (
-                  <p className="p-4 text-sm text-slate-500">
+                  <p className="p-4 text-sm text-muted">
                     {debouncedQuery.trim() ? `No products match "${debouncedQuery.trim()}".` : 'No products found.'}
                   </p>
                 ) : (
-                  <ul className={`divide-y divide-slate-100 ${searching ? 'opacity-60' : ''}`}>
+                  <ul className={`divide-y divide-line ${searching ? 'opacity-60' : ''}`}>
                     {results.map((product) => {
                       const already = featuredIds.has(product.id)
                       return (
@@ -492,12 +492,12 @@ export default function FeaturedProducts() {
                             type="button"
                             disabled={already}
                             onClick={() => setSelected(product)}
-                            className="flex w-full items-center gap-3 p-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex w-full items-center gap-3 p-2.5 text-left hover:bg-[#f6f7f4] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Thumb product={product} />
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium text-slate-900">{product.name}</p>
-                              <p className="truncate text-xs text-slate-500">
+                              <p className="truncate text-sm font-medium text-ink">{product.name}</p>
+                              <p className="truncate text-xs text-muted">
                                 {product.sku}
                                 {product.category?.name ? ` · ${product.category.name}` : ''} · {formatPrice(product.price)}
                                 {typeof product.totalStock === 'number' && product.totalStock <= 0 ? ' · Out of stock' : ''}
@@ -517,7 +517,7 @@ export default function FeaturedProducts() {
                   </ul>
                 )}
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Showing up to 20 results. Refine your search to find more.</p>
+              <p className="mt-1.5 text-xs text-muted">Showing up to 20 results. Refine your search to find more.</p>
             </div>
           )}
 

@@ -31,10 +31,10 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null)
 
 const VARIANT_STYLES: Record<ToastVariant, { icon: typeof CheckCircle2; ring: string; iconColor: string }> = {
-  success: { icon: CheckCircle2, ring: 'border-emerald-200', iconColor: 'text-emerald-600' },
+  success: { icon: CheckCircle2, ring: 'border-[#cae1d6]', iconColor: 'text-pine' },
   error: { icon: AlertCircle, ring: 'border-red-200', iconColor: 'text-red-600' },
   warning: { icon: AlertTriangle, ring: 'border-amber-200', iconColor: 'text-amber-600' },
-  info: { icon: Info, ring: 'border-blue-200', iconColor: 'text-blue-600' },
+  info: { icon: Info, ring: 'border-[#cae1d6]', iconColor: 'text-pine' },
 }
 
 let nextId = 1
@@ -104,13 +104,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             >
               <Icon className={`mt-0.5 h-5 w-5 flex-shrink-0 ${iconColor}`} />
               <div className="min-w-0 flex-1">
-                {t.title && <p className="text-sm font-medium text-slate-900">{t.title}</p>}
-                {t.description && <p className="mt-0.5 text-sm text-slate-600 break-words">{t.description}</p>}
+                {t.title && <p className="text-sm font-medium text-ink">{t.title}</p>}
+                {t.description && <p className="mt-0.5 text-sm text-muted break-words">{t.description}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="-m-1 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="-m-1 rounded p-1 text-subtle hover:bg-mist hover:text-muted"
                 aria-label="Dismiss notification"
               >
                 <X className="h-4 w-4" />

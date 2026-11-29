@@ -321,7 +321,7 @@ export default function MessagesPage() {
       <Card className="mb-4" padded={false}>
         <div className="flex flex-col gap-3 p-3 sm:p-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               aria-label="Search messages"
@@ -345,8 +345,8 @@ export default function MessagesPage() {
                   className={cn(
                     'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 ring-inset transition-colors',
                     active
-                      ? 'bg-slate-900 text-white ring-slate-900'
-                      : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 hover:text-slate-900',
+                      ? 'bg-ink text-white ring-pine'
+                      : 'bg-white text-muted ring-pine hover:bg-[#f6f7f4] hover:text-ink',
                   )}
                 >
                   {f.label}
@@ -354,7 +354,7 @@ export default function MessagesPage() {
                     <span
                       className={cn(
                         'rounded-full px-1.5 text-[10px] font-semibold',
-                        active ? 'bg-white/20 text-white' : f.value === 'unread' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600',
+                        active ? 'bg-white/20 text-white' : f.value === 'unread' ? 'bg-[#edf7f2] text-pine' : 'bg-mist text-muted',
                       )}
                     >
                       {count}
@@ -363,7 +363,7 @@ export default function MessagesPage() {
                 </button>
               )
             })}
-            <span className="ml-auto text-xs text-slate-500">
+            <span className="ml-auto text-xs text-muted">
               {filtered.length} result{filtered.length === 1 ? '' : 's'}
             </span>
             {hasActiveFilters && (
@@ -387,7 +387,7 @@ export default function MessagesPage() {
       <Card padded={false} className="overflow-hidden">
         <div className="grid min-h-[60vh] grid-cols-1 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           {/* List */}
-          <div className={cn('border-slate-200 lg:border-r', selected ? 'hidden lg:block' : 'block')}>
+          <div className={cn('border-line lg:border-r', selected ? 'hidden lg:block' : 'block')}>
             {filtered.length === 0 ? (
               <EmptyState
                 icon={Inbox}
@@ -412,7 +412,7 @@ export default function MessagesPage() {
                 }
               />
             ) : (
-              <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto" role="list">
+              <ul className="max-h-[70vh] divide-y divide-line overflow-y-auto" role="list">
                 {filtered.map((m) => {
                   const active = m.id === selectedId
                   return (
@@ -421,34 +421,34 @@ export default function MessagesPage() {
                         type="button"
                         onClick={() => openMessage(m)}
                         className={cn(
-                          'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus:outline-none focus-visible:bg-slate-50',
-                          active ? 'bg-slate-100' : 'hover:bg-slate-50',
-                          !m.isRead && !active && 'bg-blue-50/40',
+                          'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus:outline-none focus-visible:bg-[#f6f7f4]',
+                          active ? 'bg-mist' : 'hover:bg-[#f6f7f4]',
+                          !m.isRead && !active && 'bg-[#edf7f2]/40',
                         )}
                       >
                         <div
                           className={cn(
                             'mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                            m.isRead ? 'bg-slate-100 text-slate-600' : 'bg-slate-900 text-white',
+                            m.isRead ? 'bg-mist text-muted' : 'bg-ink text-white',
                           )}
                         >
                           {initials(m.name)}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className={cn('truncate text-sm', m.isRead ? 'font-medium text-slate-700' : 'font-semibold text-slate-900')}>
+                            <p className={cn('truncate text-sm', m.isRead ? 'font-medium text-ink' : 'font-semibold text-ink')}>
                               {m.name}
                             </p>
                             {m.isStarred && <Star className="h-3.5 w-3.5 flex-shrink-0 fill-amber-400 text-amber-400" />}
-                            <span className="ml-auto flex-shrink-0 text-xs text-slate-400" title={formatDateTime(m.createdAt)}>
+                            <span className="ml-auto flex-shrink-0 text-xs text-subtle" title={formatDateTime(m.createdAt)}>
                               {relativeDate(m.createdAt)}
                             </span>
                           </div>
-                          <p className={cn('truncate text-sm', m.isRead ? 'text-slate-600' : 'font-medium text-slate-800')}>{m.subject}</p>
-                          <p className="truncate text-xs text-slate-500">{m.message}</p>
+                          <p className={cn('truncate text-sm', m.isRead ? 'text-muted' : 'font-medium text-ink')}>{m.subject}</p>
+                          <p className="truncate text-xs text-muted">{m.message}</p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             {!m.isRead && (
-                              <span className="inline-flex h-2 w-2 rounded-full bg-blue-500" aria-label="Unread" />
+                              <span className="inline-flex h-2 w-2 rounded-full bg-pine" aria-label="Unread" />
                             )}
                             <Badge tone={STATUS_META[m.status]?.tone ?? 'slate'}>{STATUS_META[m.status]?.label ?? m.status}</Badge>
                             {m.priority === 'high' && <Badge tone="red">High priority</Badge>}
@@ -528,7 +528,7 @@ function MessageDetail({
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
+      <div className="border-b border-line px-4 py-3 sm:px-6">
         <div className="mb-3 flex items-center gap-2 lg:hidden">
           <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={onBack}>
             Back to inbox
@@ -536,14 +536,14 @@ function MessageDetail({
         </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold text-slate-900">{m.subject}</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-              <span className="font-medium text-slate-800">{m.name}</span>
-              <a href={`mailto:${m.email}`} className="truncate text-slate-500 hover:text-slate-900 hover:underline">
+            <h2 className="text-lg font-semibold text-ink">{m.subject}</h2>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              <span className="font-medium text-ink">{m.name}</span>
+              <a href={`mailto:${m.email}`} className="truncate text-muted hover:text-ink hover:underline">
                 {m.email}
               </a>
-              <span className="text-slate-300">·</span>
-              <time dateTime={m.createdAt} className="text-slate-500" title={formatDateTime(m.createdAt)}>
+              <span className="text-subtle">·</span>
+              <time dateTime={m.createdAt} className="text-muted" title={formatDateTime(m.createdAt)}>
                 {formatDateTime(m.createdAt)} ({relativeDate(m.createdAt)})
               </time>
             </div>
@@ -622,13 +622,13 @@ function MessageDetail({
 
       {/* Body */}
       <div className="flex-1 px-4 py-5 sm:px-6">
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">{m.message}</p>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{m.message}</p>
       </div>
 
       {/* Footer */}
-      <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-3 border-t border-line bg-[#f6f7f4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          <label className="flex items-center gap-2 text-xs font-medium text-muted">
             Status
             <select
               aria-label="Message status"
@@ -642,7 +642,7 @@ function MessageDetail({
               <option value="resolved">Archived / resolved</option>
             </select>
           </label>
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          <label className="flex items-center gap-2 text-xs font-medium text-muted">
             Priority
             <select
               aria-label="Message priority"
@@ -660,7 +660,7 @@ function MessageDetail({
         <a
           href={mailtoHref}
           onClick={onReply}
-          className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
+          className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-char focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2"
         >
           <Reply className="h-4 w-4" />
           Reply by email

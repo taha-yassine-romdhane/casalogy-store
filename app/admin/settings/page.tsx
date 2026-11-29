@@ -145,16 +145,16 @@ function Toggle({
     <label
       htmlFor={id}
       className={cn(
-        'flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4',
-        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-slate-50',
+        'flex items-start justify-between gap-4 rounded-lg border border-line p-4',
+        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-[#f6f7f4]',
       )}
     >
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-slate-900">{label}</span>
+          <span className="text-sm font-medium text-ink">{label}</span>
           {badge}
         </span>
-        {description && <span className="mt-0.5 block text-xs text-slate-500">{description}</span>}
+        {description && <span className="mt-0.5 block text-xs text-muted">{description}</span>}
       </span>
       <input
         id={id}
@@ -162,7 +162,7 @@ function Toggle({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+        className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-field text-ink focus:ring-pine"
       />
     </label>
   )
@@ -198,7 +198,7 @@ function SecretInput({
         type="button"
         onClick={onToggle}
         aria-label={revealed ? 'Hide secret' : 'Show secret'}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-subtle hover:bg-mist hover:text-ink"
       >
         {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
@@ -276,7 +276,7 @@ export default function SettingsPage() {
       <PreviewNotice />
 
       {/* Tabs */}
-      <div className="mb-6 overflow-x-auto border-b border-slate-200">
+      <div className="mb-6 overflow-x-auto border-b border-line">
         <nav className="-mb-px flex gap-6" aria-label="Settings sections">
           {TABS.map((tab) => {
             const Icon = tab.icon
@@ -289,7 +289,7 @@ export default function SettingsPage() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors',
-                  active ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+                  active ? 'border-ink text-ink' : 'border-transparent text-muted hover:border-field hover:text-ink',
                 )}
               >
                 <Icon className="h-4 w-4" />
@@ -474,7 +474,7 @@ export default function SettingsPage() {
                     onChange={(e) => updateShipping('freeShippingThreshold', numberValue(e.target.value))}
                     className={`${inputClassName} pr-14`}
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">TND</span>
                 </div>
               </Field>
               <div className="hidden sm:block" />
@@ -489,7 +489,7 @@ export default function SettingsPage() {
                     onChange={(e) => updateShipping('standardShipping', numberValue(e.target.value))}
                     className={`${inputClassName} pr-14`}
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">TND</span>
                 </div>
               </Field>
               <Field label="Standard delivery time" htmlFor="sh-standard-days" hint="Shown to customers, e.g. 2–4 business days.">
@@ -506,7 +506,7 @@ export default function SettingsPage() {
                     onChange={(e) => updateShipping('expressShipping', numberValue(e.target.value))}
                     className={`${inputClassName} pr-14`}
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">TND</span>
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">TND</span>
                 </div>
               </Field>
               <Field label="Express delivery time" htmlFor="sh-express-days">
@@ -517,18 +517,18 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader title="Checkout summary" description="What a customer will see." />
-            <dl className="divide-y divide-slate-100 text-sm">
+            <dl className="divide-y divide-line text-sm">
               <div className="flex justify-between py-2">
-                <dt className="text-slate-500">Standard ({shipping.standardDeliveryDays || '—'} days)</dt>
-                <dd className="font-medium text-slate-900">{money(shipping.standardShipping)}</dd>
+                <dt className="text-muted">Standard ({shipping.standardDeliveryDays || '—'} days)</dt>
+                <dd className="font-medium text-ink">{money(shipping.standardShipping)}</dd>
               </div>
               <div className="flex justify-between py-2">
-                <dt className="text-slate-500">Express ({shipping.expressDeliveryDays || '—'} days)</dt>
-                <dd className="font-medium text-slate-900">{money(shipping.expressShipping)}</dd>
+                <dt className="text-muted">Express ({shipping.expressDeliveryDays || '—'} days)</dt>
+                <dd className="font-medium text-ink">{money(shipping.expressShipping)}</dd>
               </div>
               <div className="flex justify-between py-2">
-                <dt className="text-slate-500">Free shipping</dt>
-                <dd className="font-medium text-slate-900">
+                <dt className="text-muted">Free shipping</dt>
+                <dd className="font-medium text-ink">
                   {shipping.freeShippingThreshold > 0 ? `from ${money(shipping.freeShippingThreshold)}` : 'Disabled'}
                 </dd>
               </div>
