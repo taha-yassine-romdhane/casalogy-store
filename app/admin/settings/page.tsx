@@ -1,13 +1,16 @@
 "use client"
 
 import { useState } from 'react'
-import { Bell, CreditCard, Eye, EyeOff, Info, Save, Store, Truck } from 'lucide-react'
+import { Bell, CreditCard, Eye, EyeOff, Info, Store, Truck } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Button, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName, useToast } from '@/components/admin/ui'
+import { Badge, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName } from '@/components/admin/ui'
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from '@/lib/shipping'
 
 /* ---------------------------------------------------------------------------
- * NOTE: This section has no backend yet (no Prisma model, no API route).
- * Everything below is local preview state so the intended UX can be reviewed.
+ * NOTE: This page is not connected. /api/admin/settings exists, but nothing in
+ * the storefront, checkout or emails reads what it stores, so saving here would
+ * change nothing. The form is shown read-only (inside a disabled <fieldset>)
+ * with example values. Real delivery pricing comes from lib/shipping.ts.
  * ------------------------------------------------------------------------- */
 
 type TabId = 'store' | 'payment' | 'shipping' | 'notifications'
@@ -114,10 +117,10 @@ function PreviewNotice() {
     <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900" role="status">
       <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
       <div className="text-sm">
-        <p className="font-semibold">Preview only — not connected to the database</p>
+        <p className="font-semibold">Not connected yet</p>
         <p className="mt-0.5 text-amber-800">
-          Store settings have no backend yet. You can explore the forms, but nothing you change here is saved and it will
-          reset when you reload the page.
+          This page cannot be edited or saved. The fields show example values, not what the store uses: the storefront,
+          checkout and emails do not read any setting from this page.
         </p>
       </div>
     </div>
@@ -146,7 +149,7 @@ function Toggle({
       htmlFor={id}
       className={cn(
         'flex items-start justify-between gap-4 rounded-lg border border-line p-4',
-        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-[#f6f7f4]',
+        disabled && 'opacity-60',
       )}
     >
       <span className="min-w-0">
@@ -209,9 +212,7 @@ function SecretInput({
 const money = (n: number) => `${(Number.isFinite(n) ? n : 0).toFixed(2)} TND`
 
 export default function SettingsPage() {
-  const toast = useToast()
   const [activeTab, setActiveTab] = useState<TabId>('store')
-  const [dirty, setDirty] = useState(false)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
 
   const [store, setStore] = useState<StoreSettings>(INITIAL_STORE)
@@ -221,35 +222,18 @@ export default function SettingsPage() {
 
   const updateStore = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) => {
     setStore((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
   const updatePayment = <K extends keyof PaymentSettings>(key: K, value: PaymentSettings[K]) => {
     setPayment((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
   const updateShipping = <K extends keyof ShippingSettings>(key: K, value: ShippingSettings[K]) => {
     setShipping((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
   const updateNotifications = (key: keyof NotificationSettings, value: boolean) => {
     setNotifications((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
 
   const toggleReveal = (key: string) => setRevealed((r) => ({ ...r, [key]: !r[key] }))
-
-  const handleSave = () => {
-    // No backend: be honest instead of faking success.
-    toast.warning('Not connected yet', 'This section is not saved to the database yet.')
-  }
-
-  const handleReset = () => {
-    setStore(INITIAL_STORE)
-    setPayment(INITIAL_PAYMENT)
-    setShipping(INITIAL_SHIPPING)
-    setNotifications(INITIAL_NOTIFICATIONS)
-    setDirty(false)
-  }
 
   const numberValue = (raw: string) => {
     const n = parseFloat(raw)
@@ -261,16 +245,7 @@ export default function SettingsPage() {
       <PageHeader
         title="Settings"
         description="Store details, payment methods, shipping rates and admin notifications."
-        actions={
-          <>
-            <Button variant="secondary" disabled={!dirty} onClick={handleReset}>
-              Discard changes
-            </Button>
-            <Button icon={Save} onClick={handleSave}>
-              Save changes
-            </Button>
-          </>
-        }
+        actions={<Badge tone="amber">Not connected yet</Badge>}
       />
 
       <PreviewNotice />
@@ -300,6 +275,8 @@ export default function SettingsPage() {
         </nav>
       </div>
 
+      {/* Read-only: a disabled fieldset disables every input inside it. */}
+      <fieldset disabled className="m-0 min-w-0 space-y-6 border-0 p-0 [&_label]:cursor-not-allowed">
       {/* Store */}
       {activeTab === 'store' && (
         <div className="space-y-6">
@@ -365,7 +342,10 @@ export default function SettingsPage() {
       {activeTab === 'payment' && (
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Payment methods" description="Choose which payment options customers see at checkout." />
+            <CardHeader
+              title="Payment methods"
+              description="Checkout currently offers cash on delivery only. These switches do not change that."
+            />
             <div className="space-y-3">
               <Toggle
                 id="pay-cod"
@@ -373,7 +353,6 @@ export default function SettingsPage() {
                 description="Customer pays the courier when the order is delivered."
                 checked={payment.cashOnDelivery}
                 onChange={(v) => updatePayment('cashOnDelivery', v)}
-                badge={<Badge tone="green">Recommended</Badge>}
               />
               <Toggle
                 id="pay-bank"
@@ -459,9 +438,27 @@ export default function SettingsPage() {
 
       {/* Shipping */}
       {activeTab === 'shipping' && (
+        <Card className="border-[#cae1d6] bg-[#edf7f2]">
+          <CardHeader
+            title="Delivery pricing in use today"
+            description="This is what customers are charged in the cart and at checkout. It is fixed in the store's code; the fields below do not change it."
+          />
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">Delivery fee</dt>
+              <dd className="text-lg font-semibold text-ink">{money(SHIPPING_FEE)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Free delivery from</dt>
+              <dd className="text-lg font-semibold text-ink">{money(FREE_SHIPPING_THRESHOLD)}</dd>
+            </div>
+          </dl>
+        </Card>
+      )}
+      {activeTab === 'shipping' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <CardHeader title="Shipping rates" description="Flat rates applied at checkout, in TND." />
+            <CardHeader title="Shipping rates (example, not in use)" description="Planned editable rates, in TND. Express delivery does not exist in the store yet." />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Free shipping from" htmlFor="sh-free" hint="Orders at or above this subtotal ship for free. Set 0 to disable.">
                 <div className="relative">
@@ -516,17 +513,17 @@ export default function SettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Checkout summary" description="What a customer will see." />
+            <CardHeader title="Example summary" description="Built from the example rates, not from real checkout prices." />
             <dl className="divide-y divide-line text-sm">
-              <div className="flex justify-between py-2">
+              <div className="flex flex-wrap justify-between gap-x-4 py-2">
                 <dt className="text-muted">Standard ({shipping.standardDeliveryDays || '—'} days)</dt>
                 <dd className="font-medium text-ink">{money(shipping.standardShipping)}</dd>
               </div>
-              <div className="flex justify-between py-2">
+              <div className="flex flex-wrap justify-between gap-x-4 py-2">
                 <dt className="text-muted">Express ({shipping.expressDeliveryDays || '—'} days)</dt>
                 <dd className="font-medium text-ink">{money(shipping.expressShipping)}</dd>
               </div>
-              <div className="flex justify-between py-2">
+              <div className="flex flex-wrap justify-between gap-x-4 py-2">
                 <dt className="text-muted">Free shipping</dt>
                 <dd className="font-medium text-ink">
                   {shipping.freeShippingThreshold > 0 ? `from ${money(shipping.freeShippingThreshold)}` : 'Disabled'}
@@ -540,7 +537,7 @@ export default function SettingsPage() {
       {/* Notifications */}
       {activeTab === 'notifications' && (
         <Card>
-          <CardHeader title="Admin email notifications" description={`Sent to ${store.contactEmail || 'the contact email'}.`} />
+          <CardHeader title="Admin email notifications" description="Planned switches for admin emails. They do not turn any email on or off yet." />
           <div className="space-y-3">
             {NOTIFICATION_ITEMS.map((item) => (
               <Toggle
@@ -556,6 +553,7 @@ export default function SettingsPage() {
           </div>
         </Card>
       )}
+      </fieldset>
     </PageContainer>
   )
 }

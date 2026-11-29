@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   Banknote,
   RefreshCw,
+  Phone,
+  MessageCircle,
+  ArrowRight,
   User,
   MapPin,
   ImageIcon,
@@ -165,6 +168,20 @@ function useDebounced<T>(value: T, delay = 300) {
  * Page
  * ------------------------------------------------------------------------- */
 
+/** The usual next step for each status, offered as a one-click button in the list. */
+const NEXT_STEP: Partial<Record<OrderStatus, { status: OrderStatus; label: string; done: string }>> = {
+  PENDING: { status: 'CONFIRMED', label: 'Confirm', done: 'confirmed' },
+  CONFIRMED: { status: 'SHIPPED', label: 'Mark shipped', done: 'marked as shipped' },
+  PROCESSING: { status: 'SHIPPED', label: 'Mark shipped', done: 'marked as shipped' },
+  SHIPPED: { status: 'DELIVERED', label: 'Mark delivered', done: 'marked as delivered' },
+}
+
+/** Tunisian numbers are stored as 8 digits; WhatsApp needs the country code. */
+function whatsappLink(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return `https://wa.me/${digits.length === 8 ? `216${digits}` : digits}`
+}
+
 export default function OrdersPage() {
   const toast = useToast()
   const confirm = useConfirm()
@@ -189,6 +206,7 @@ export default function OrdersPage() {
   const [draftPayment, setDraftPayment] = useState<PaymentStatus>('PENDING')
   const [updating, setUpdating] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [advancingId, setAdvancingId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
 
   const fetchOrders = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
@@ -309,6 +327,21 @@ export default function OrdersPage() {
     setOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)))
     setDraftStatus(updated.status)
     setDraftPayment(updated.paymentStatus)
+  }
+
+  /** One-click move to the next step of the usual flow, straight from the list. */
+  const handleAdvance = async (order: Order) => {
+    const next = NEXT_STEP[order.status]
+    if (!next) return
+    setAdvancingId(order.id)
+    try {
+      await updateOrder(order, next.status, order.paymentStatus)
+      toast.success(`Order ${next.done}`, `${order.orderNumber} is now ${statusMeta(next.status).label.toLowerCase()}.`)
+    } catch (err) {
+      toast.error('Could not update order', err instanceof Error ? err.message : undefined)
+    } finally {
+      setAdvancingId(null)
+    }
   }
 
   const handleSaveStatus = async () => {
@@ -603,7 +636,12 @@ export default function OrdersPage() {
                     </td>
                     <td className={tdClassName}>
                       <div className="font-medium text-ink">{customerName(order) || '—'}</div>
-                      <div className="text-xs text-muted">{order.user.email || order.user.phone || order.address.phone || '—'}</div>
+                      <div className="text-xs text-muted">{order.address.phone || order.user.phone || order.user.email || '—'}</div>
+                      {order.items.some((i) => i.isPreOrder) && (
+                        <Badge tone="blue" className="mt-1">
+                          Pre-order
+                        </Badge>
+                      )}
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap text-muted`}>{formatDateTime(order.createdAt)}</td>
                     <td className={`${tdClassName} whitespace-nowrap text-right`}>
@@ -624,6 +662,17 @@ export default function OrdersPage() {
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
+                        {NEXT_STEP[order.status] && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={ArrowRight}
+                            loading={advancingId === order.id}
+                            onClick={() => handleAdvance(order)}
+                          >
+                            {NEXT_STEP[order.status]!.label}
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" icon={Eye} onClick={() => openOrder(order)} aria-label={`View order ${order.orderNumber}`}>
                           View
                         </Button>
@@ -710,7 +759,29 @@ export default function OrdersPage() {
                     <dd className="font-medium text-ink">{customerName(selectedOrder) || '—'}</dd>
                   </div>
                   {selectedOrder.user.email && <dd className="break-all">{selectedOrder.user.email}</dd>}
-                  {(selectedOrder.user.phone || selectedOrder.address.phone) && <dd>{selectedOrder.user.phone || selectedOrder.address.phone}</dd>}
+                  {(() => {
+                    const phone = selectedOrder.address.phone || selectedOrder.user.phone
+                    if (!phone) return null
+                    return (
+                      <dd className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="font-mono">{phone}</span>
+                        <a
+                          href={`tel:${phone.replace(/\s+/g, '')}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-field bg-white px-2.5 py-1 text-xs text-ink hover:border-ink"
+                        >
+                          <Phone className="h-3 w-3" /> Call
+                        </a>
+                        <a
+                          href={whatsappLink(phone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#cae1d6] bg-[#edf7f2] px-2.5 py-1 text-xs text-pine hover:border-pine"
+                        >
+                          <MessageCircle className="h-3 w-3" /> WhatsApp
+                        </a>
+                      </dd>
+                    )
+                  })()}
                 </dl>
               </div>
               <div className="rounded-lg border border-line bg-[#f6f7f4] p-4">

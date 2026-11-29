@@ -48,6 +48,13 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    // "Needs attention" shortcuts used by the admin list
+    const attention = searchParams.get('attention')
+    if (attention === 'no-cost') andConditions.push({ costPrice: null })
+    if (attention === 'out-of-stock') andConditions.push({ isPreOrder: false, variants: { none: { quantity: { gt: 0 } } } })
+    if (attention === 'pre-order') andConditions.push({ isPreOrder: true })
+    if (attention === 'drop') andConditions.push({ dropAt: { gt: new Date() } })
+
     if (andConditions.length > 0) {
       where.AND = andConditions
     }

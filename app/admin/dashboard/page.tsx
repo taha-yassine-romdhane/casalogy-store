@@ -54,6 +54,9 @@ interface DashboardStats {
   pendingStudentVerifications: number
   pendingOrders: number
   unreadMessages: number
+  outOfStockProducts?: number
+  lowStockVariants?: number
+  productsWithoutCost?: number
   thisMonth: MonthTotals
   lastMonth: MonthTotals
   recentActivity: ActivityItem[]
@@ -146,6 +149,30 @@ export default function AdminDashboard() {
       href: '/admin/messages',
       icon: Mail,
       color: 'violet' as const,
+    },
+    {
+      key: 'out-of-stock',
+      label: 'Products out of stock',
+      value: stats.outOfStockProducts ?? 0,
+      href: '/admin/products',
+      icon: Package,
+      color: 'rose' as const,
+    },
+    {
+      key: 'low-stock',
+      label: 'Sizes with 5 or fewer left',
+      value: stats.lowStockVariants ?? 0,
+      href: '/admin/products',
+      icon: Package,
+      color: 'amber' as const,
+    },
+    {
+      key: 'no-cost',
+      label: 'Products with no cost set (profit is incomplete)',
+      value: stats.productsWithoutCost ?? 0,
+      href: '/admin/products',
+      icon: Package,
+      color: 'slate' as const,
     },
   ]
 

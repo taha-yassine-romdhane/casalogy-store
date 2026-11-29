@@ -6,6 +6,7 @@ import { SiteFooter } from '@/components/layout/site-footer'
 import { CheckoutFooter, CheckoutHeader } from '@/components/layout/checkout-chrome'
 import { Toaster } from '@/components/ui/toaster'
 import { WelcomePopup } from '@/components/home/welcome-popup'
+import { OverflowDebug } from '@/components/ui/overflow-debug'
 
 interface ConditionalLayoutProps {
   children: React.ReactNode
@@ -39,6 +40,7 @@ export function ConditionalLayout({ children }: ConditionalLayoutProps) {
         <SiteFooter />
       </div>
       <Toaster />
+      <OverflowDebug />
       {/* Announcement shown once per visitor, on whichever page they land */}
       {!['/login', '/signup', '/cart'].includes(pathname) && <WelcomePopup />}
     </>

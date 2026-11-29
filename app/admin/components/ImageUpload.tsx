@@ -72,11 +72,11 @@ export default function ImageUpload({
 
   const handleFile = async (file: File) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError('Invalid file type. Only JPEG, PNG, GIF and WebP images are allowed.')
+      setError(`"${file.name}" is not a supported image. Use a JPEG, PNG, GIF or WebP file.`)
       return
     }
     if (file.size > MAX_SIZE) {
-      setError(`File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum size is 5 MB.`)
+      setError(`"${file.name}" is ${(file.size / 1024 / 1024).toFixed(1)} MB. The maximum is 5 MB — compress or resize it and try again.`)
       return
     }
 
@@ -88,11 +88,11 @@ export default function ImageUpload({
       const response = await fetch('/api/admin/upload', { method: 'POST', body: formData })
       const result = await response.json().catch(() => ({}))
       if (!response.ok || !result?.url) {
-        throw new Error(result?.error || `Upload failed (${response.status})`)
+        throw new Error(result?.error || `Upload failed (error ${response.status}). Please try again.`)
       }
       onChange(result.url as string)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Network error. Please try again.')
+      setError(err instanceof TypeError ? 'Could not reach the server. Check your connection and try again.' : err instanceof Error ? err.message : 'Upload failed. Please try again.')
     } finally {
       setUploading(false)
     }
@@ -117,17 +117,18 @@ export default function ImageUpload({
 
   if (value) {
     return (
-      <div className={cn('group', className)}>
+      <div className={className}>
         {input}
         <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-mist">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={value} alt="Uploaded image" className="h-full w-full object-cover" />
           {uploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white/70">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80" role="status">
               <Loader2 className="h-6 w-6 animate-spin text-muted" />
+              <p className="text-sm font-medium text-ink">Uploading new image…</p>
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 bg-gradient-to-t from-ink/70 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-end gap-2 bg-gradient-to-t from-ink/70 to-transparent p-2">
             <button
               type="button"
               onClick={openPicker}
@@ -150,9 +151,9 @@ export default function ImageUpload({
           </div>
         </div>
         {error && (
-          <p className="mt-2 flex items-start gap-1.5 text-xs text-red-600">
+          <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-            {error}
+            <span className="min-w-0 break-words">{error} The current image was kept.</span>
           </p>
         )}
       </div>
@@ -197,7 +198,7 @@ export default function ImageUpload({
       {error && (
         <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-          {error}
+          <span className="min-w-0 break-words">{error}</span>
         </p>
       )}
     </div>

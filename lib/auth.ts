@@ -82,6 +82,11 @@ export async function authenticateUser(email: string, password: string): Promise
       return null
     }
 
+    // Accounts deactivated in the admin cannot sign in
+    if (!user.isActive) {
+      return null
+    }
+
     return {
       id: user.id,
       email: user.email,

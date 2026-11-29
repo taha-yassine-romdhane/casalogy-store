@@ -34,6 +34,9 @@ export interface ModalProps {
  * Accessible modal dialog: closes on Escape and backdrop click, locks body scroll,
  * scrolls its own body when content is tall, and keeps header/footer visible.
  */
+/** Open dialogs, oldest first. Escape closes only the last one. */
+const openModals: symbol[] = []
+
 export function Modal({
   open,
   onClose,
@@ -53,8 +56,12 @@ export function Modal({
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
+    const token = Symbol('modal')
+    openModals.push(token)
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !locked) {
+      if (event.key !== 'Escape' || openModals[openModals.length - 1] !== token) return
+      if (!locked) {
         event.stopPropagation()
         onClose()
       }
@@ -70,6 +77,8 @@ export function Modal({
     return () => {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKey)
+      const index = openModals.indexOf(token)
+      if (index !== -1) openModals.splice(index, 1)
     }
   }, [open, locked, onClose])
 

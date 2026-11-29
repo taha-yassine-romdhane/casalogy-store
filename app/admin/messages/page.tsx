@@ -145,12 +145,14 @@ export default function MessagesPage() {
       const data = (await res.json()) as ContactMessage[]
       setMessages(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load messages')
+      const message = err instanceof Error ? err.message : 'Failed to load messages'
+      if (silent) toast.error('Could not refresh messages', `${message}. The list below may be out of date.`)
+      else setError(message)
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchMessages()
@@ -308,7 +310,9 @@ export default function MessagesPage() {
         description={
           unreadCount > 0
             ? `${unreadCount} unread message${unreadCount === 1 ? '' : 's'} of ${messages.length}`
-            : `${messages.length} message${messages.length === 1 ? '' : 's'}, all read`
+            : messages.length === 0
+              ? 'Contact form submissions from your customers.'
+              : `${messages.length} message${messages.length === 1 ? '' : 's'}, all read`
         }
         actions={
           <Button variant="secondary" icon={RefreshCw} loading={refreshing} onClick={() => fetchMessages(true)}>
@@ -536,10 +540,10 @@ function MessageDetail({
         </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold text-ink">{m.subject}</h2>
+            <h2 className="break-words text-lg font-semibold text-ink">{m.subject}</h2>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <span className="font-medium text-ink">{m.name}</span>
-              <a href={`mailto:${m.email}`} className="truncate text-muted hover:text-ink hover:underline">
+              <a href={`mailto:${m.email}`} className="max-w-full truncate text-muted hover:text-ink hover:underline">
                 {m.email}
               </a>
               <span className="text-subtle">·</span>

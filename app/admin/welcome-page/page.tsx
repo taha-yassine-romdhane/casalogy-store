@@ -69,10 +69,10 @@ type SectionId = 'hero' | 'categories' | 'products' | 'testimonials' | 'newslett
 const SECTIONS: { id: SectionId; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'hero', label: 'Hero', description: 'Main banner', icon: Sparkles },
   { id: 'categories', label: 'Featured categories', description: 'Category tiles', icon: LayoutGrid },
-  { id: 'products', label: 'Featured products', description: 'Product highlights', icon: Package },
-  { id: 'testimonials', label: 'Testimonials', description: 'Customer reviews', icon: MessageCircle },
-  { id: 'newsletter', label: 'Newsletter', description: 'Email signup block', icon: Mail },
-  { id: 'about', label: 'About', description: 'Why choose us', icon: Info },
+  { id: 'products', label: 'Featured products', description: 'Not on the home page', icon: Package },
+  { id: 'testimonials', label: 'Testimonials', description: 'Not on the home page', icon: MessageCircle },
+  { id: 'newsletter', label: 'Newsletter', description: 'Not on the home page', icon: Mail },
+  { id: 'about', label: 'About', description: 'Not on the home page', icon: Info },
 ]
 
 async function readError(res: Response, fallback: string): Promise<string> {
@@ -224,7 +224,10 @@ function heroPayload(form: HeroForm) {
 async function loadHero(): Promise<HeroForm> {
   const res = await fetch('/api/admin/homepage/hero')
   if (!res.ok) throw new Error(await readError(res, 'Failed to load hero section'))
-  return normalizeHero(await res.json())
+  const hero = normalizeHero(await res.json())
+  // Nothing saved yet: the route answers with placeholder copy whose image file does not exist.
+  // Drop that media so a first save cannot put a broken image on the home page.
+  return hero.id ? hero : { ...hero, images: [], videoUrl: '' }
 }
 
 function HeroMediaUploader({
@@ -259,13 +262,17 @@ function HeroMediaUploader({
         if (room <= 0) throw new Error(`You can add up to ${HERO_MAX_IMAGES} images.`)
         const accepted = files.slice(0, room)
         if (files.length > room) toast.warning(`Only ${room} more image${room === 1 ? '' : 's'} can be added`, `Maximum is ${HERO_MAX_IMAGES}.`)
-        const uploaded: string[] = []
         for (const file of accepted) {
           if (!file.type.startsWith('image/')) throw new Error(`"${file.name}" is not an image.`)
           if (file.size > 5 * 1024 * 1024) throw new Error(`"${file.name}" is larger than 5MB.`)
-          uploaded.push(await uploadFile(file))
         }
-        onChange({ images: [...form.images, ...uploaded] })
+        const uploaded: string[] = []
+        try {
+          for (const file of accepted) uploaded.push(await uploadFile(file))
+        } finally {
+          // Keep the files that did upload even if a later one failed
+          if (uploaded.length > 0) onChange({ images: [...form.images, ...uploaded] })
+        }
         toast.success(uploaded.length === 1 ? 'Image uploaded' : `${uploaded.length} images uploaded`)
       }
     } catch (error) {
@@ -295,14 +302,14 @@ function HeroMediaUploader({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={`Hero image ${index + 1}`} className="aspect-video w-full object-cover" />
               <span className="absolute left-2 top-2 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] font-medium text-white">
-                {index === 0 ? 'Main' : `#${index + 1}`}
+                {index === 0 ? 'Shown on home page' : 'Not shown'}
               </span>
               <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-ink/70 to-transparent p-1.5">
                 <div className="flex gap-1">
                   <button
                     type="button"
                     aria-label="Move earlier"
-                    disabled={disabled || index === 0}
+                    disabled={disabled || uploading || index === 0}
                     onClick={() => moveImage(index, -1)}
                     className="rounded bg-white/90 p-1 text-ink hover:bg-white disabled:opacity-40"
                   >
@@ -311,7 +318,7 @@ function HeroMediaUploader({
                   <button
                     type="button"
                     aria-label="Move later"
-                    disabled={disabled || index === form.images.length - 1}
+                    disabled={disabled || uploading || index === form.images.length - 1}
                     onClick={() => moveImage(index, 1)}
                     className="rounded bg-white/90 p-1 text-ink hover:bg-white disabled:opacity-40"
                   >
@@ -321,7 +328,7 @@ function HeroMediaUploader({
                 <button
                   type="button"
                   aria-label="Remove image"
-                  disabled={disabled}
+                  disabled={disabled || uploading}
                   onClick={() => onChange({ images: form.images.filter((_, i) => i !== index) })}
                   className="rounded bg-red-600 p-1 text-white hover:bg-red-700 disabled:opacity-40"
                 >
@@ -395,7 +402,7 @@ function HeroMediaUploader({
                 {isVideo ? 'Drop a video here or click to browse' : `Drop images here or click to browse (${form.images.length}/${HERO_MAX_IMAGES})`}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {isVideo ? 'MP4 or WebM, up to 50MB' : 'JPEG, PNG, GIF or WebP, up to 5MB each. Multiple images play as a slideshow.'}
+                {isVideo ? 'MP4 or WebM, up to 50MB' : 'JPEG, PNG, GIF or WebP, up to 5MB each. The home page shows the first image only (no slideshow).'}
               </p>
             </>
           )}
@@ -471,6 +478,12 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
         <ErrorState title="Could not load hero section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
       ) : (
         <div className="space-y-5">
+          {!form.id && (
+            <StorefrontNote>
+              No hero has been saved yet, so the home page is showing its built-in text and photo. The text below is only a starting point
+              and goes live when you save.
+            </StorefrontNote>
+          )}
           <Field label="Title" htmlFor="hero-title" required error={errors.title}>
             <input
               id="hero-title"
@@ -482,7 +495,7 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
               onChange={(e) => update({ title: e.target.value })}
             />
           </Field>
-          <Field label="Subtitle" htmlFor="hero-subtitle">
+          <Field label="Subtitle" htmlFor="hero-subtitle" hint="If left empty, the home page shows its built-in subtitle instead of no subtitle.">
             <textarea
               id="hero-subtitle"
               rows={2}
@@ -518,6 +531,11 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
             </Field>
           </div>
 
+          <p className="text-xs text-muted">
+            The second hero button (&ldquo;Find your size&rdquo;) and the small line above the title are fixed in the design and cannot be
+            edited here.
+          </p>
+
           <div>
             <span className={labelClassName}>Background media</span>
             <div className="inline-flex rounded-lg border border-field bg-white p-0.5" role="radiogroup" aria-label="Media type">
@@ -539,7 +557,10 @@ function HeroEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-muted">Recommended 1920×1080px. Switching type keeps the other media until you save.</p>
+            <p className="mt-1 text-xs text-muted">
+              Recommended 1920×1080px. Switching type keeps the other media until you save. Only the first image is shown on the home page;
+              extra images are saved but not displayed. With no media, the home page uses its built-in photo.
+            </p>
           </div>
 
           <div>
@@ -642,7 +663,6 @@ function NewsletterEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         <ErrorState title="Could not load newsletter section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
       ) : (
         <div className="space-y-5">
-          <StorefrontNote>This content is saved and available through the API, but the storefront homepage does not render a newsletter block yet.</StorefrontNote>
           <Field label="Title" htmlFor="nl-title" required error={errors.title}>
             <input id="nl-title" type="text" className={inputClassName} value={form.title} disabled={saving} placeholder="Stay updated" onChange={(e) => update({ title: e.target.value })} />
           </Field>
@@ -809,7 +829,6 @@ function AboutEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => voi
         <ErrorState title="Could not load about section" message={error ?? undefined} onRetry={reload} className="min-h-[200px]" />
       ) : (
         <div className="space-y-5">
-          <StorefrontNote>This content is saved and available through the API, but the storefront homepage does not render an about block yet.</StorefrontNote>
           <Field label="Title" htmlFor="about-title" required error={titleError ?? undefined}>
             <input
               id="about-title"
@@ -1126,7 +1145,7 @@ function TestimonialsEditor() {
     setBusyId(item.id)
     try {
       await postJson(`/api/admin/homepage/testimonials?id=${item.id}`, 'PUT', testimonialPutBody(item, { isActive: !item.isActive }), 'Failed to update testimonial')
-      toast.success(item.isActive ? 'Hidden from homepage' : 'Visible on homepage')
+      toast.success(item.isActive ? 'Marked as hidden' : 'Marked as visible')
       await fetchData()
     } catch (e) {
       toast.error('Could not update', (e as Error).message)
@@ -1163,7 +1182,7 @@ function TestimonialsEditor() {
     <Card>
       <CardHeader
         title="Customer testimonials"
-        description={loading ? 'Reviews shown on the homepage.' : `${items.length} testimonial${items.length === 1 ? '' : 's'} · ${activeCount} visible on the homepage.`}
+        description={loading ? 'Saved customer quotes.' : `${items.length} testimonial${items.length === 1 ? '' : 's'} · ${activeCount} marked visible.`}
         actions={
           <Button icon={Plus} onClick={openAdd} disabled={loading || !!loadError}>
             Add testimonial
@@ -1193,8 +1212,8 @@ function TestimonialsEditor() {
             const source = SOCIAL_SOURCES.find((s) => s.value === item.socialMediaSource)
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={cn('flex items-start gap-3 p-3 sm:gap-4', !item.isActive && 'bg-[#f6f7f4]/60')}>
-                <OrderButtons index={index} count={items.length} disabled={busy} onMove={(dir) => move(index, dir)} />
+              <li key={item.id} className={cn('flex flex-wrap items-start gap-3 p-3 sm:flex-nowrap sm:gap-4', !item.isActive && 'bg-[#f6f7f4]/60')}>
+                <OrderButtons index={index} count={items.length} disabled={busyId !== null} onMove={(dir) => move(index, dir)} />
                 <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold uppercase text-white">
                   {item.name.trim().charAt(0) || '?'}
                 </div>
@@ -1213,14 +1232,15 @@ function TestimonialsEditor() {
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-muted">&ldquo;{item.content}&rdquo;</p>
                 </div>
-                <div className="flex flex-shrink-0 items-center gap-1">
+                <div className="flex w-full flex-shrink-0 items-center justify-end gap-1 sm:w-auto">
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
-                    title={item.isActive ? 'Hide from homepage' : 'Show on homepage'}
+                    aria-label={item.isActive ? 'Mark as hidden' : 'Mark as visible'}
+                    title={item.isActive ? 'Mark as hidden' : 'Mark as visible'}
                     icon={item.isActive ? Eye : EyeOff}
                     loading={busy}
+                    disabled={busyId !== null && !busy}
                     onClick={() => toggleActive(item)}
                   />
                   <Button variant="ghost" size="sm" aria-label="Edit" title="Edit" icon={Pencil} disabled={busy} onClick={() => openEdit(item)} />
@@ -1371,18 +1391,38 @@ export default function HomepageEditorPage() {
             <HeroEditor onDirtyChange={onHeroDirty} />
           </div>
           <div className={active === 'categories' ? '' : 'hidden'}>
+            <StorefrontNote>
+              Shown on the home page as a category card plus a row of up to four of its products. A featured category only appears while it
+              is visible here, the category itself is active and it contains at least one product.
+            </StorefrontNote>
             <FeaturedCategories />
           </div>
           <div className={active === 'products' ? '' : 'hidden'}>
+            <StorefrontNote>
+              Not shown on the home page since the redesign. The home page now lists products from the featured categories; this list is
+              kept, but changes here have no effect on the storefront.
+            </StorefrontNote>
             <FeaturedProducts />
           </div>
           <div className={active === 'testimonials' ? '' : 'hidden'}>
+            <StorefrontNote>
+              Not shown on the home page since the redesign. Testimonials are kept, but adding, hiding or reordering them has no effect on
+              the storefront.
+            </StorefrontNote>
             <TestimonialsEditor />
           </div>
           <div className={active === 'newsletter' ? '' : 'hidden'}>
+            <StorefrontNote>
+              Not shown on the home page since the redesign. The newsletter band on the home page uses fixed text; what you save here is
+              kept but not displayed.
+            </StorefrontNote>
             <NewsletterEditor onDirtyChange={onNewsletterDirty} />
           </div>
           <div className={active === 'about' ? '' : 'hidden'}>
+            <StorefrontNote>
+              Not shown on the home page since the redesign. The three trust points under the hero are fixed text; what you save here is
+              kept but not displayed.
+            </StorefrontNote>
             <AboutEditor onDirtyChange={onAboutDirty} />
           </div>
         </div>

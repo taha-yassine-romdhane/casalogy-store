@@ -1,6 +1,7 @@
 "use client"
 
 import { useCart } from '@/contexts/cart-context'
+import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
 import Link from 'next/link'
 import { Plus, Minus, Trash2, X, ShoppingBag, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -238,9 +239,9 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
               </div>
 
               {/* Free Shipping Notice */}
-              {totalAmount < 200 && (
+              {totalAmount < FREE_SHIPPING_THRESHOLD && (
                 <div className="text-xs text-muted text-center pt-2 border-t border-line">
-                  Add {(200 - totalAmount).toFixed(2)} TND more for free shipping
+                  Add {(FREE_SHIPPING_THRESHOLD - totalAmount).toFixed(2)} TND more for free shipping
                 </div>
               )}
             </div>
@@ -410,9 +411,9 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
             </div>
 
             {/* Free Shipping Notice */}
-            {totalAmount < 200 && (
+            {totalAmount < FREE_SHIPPING_THRESHOLD && (
               <div className="text-xs text-muted text-center pt-2 border-t border-line">
-                Add {(200 - totalAmount).toFixed(2)} TND more for free shipping
+                Add {(FREE_SHIPPING_THRESHOLD - totalAmount).toFixed(2)} TND more for free shipping
               </div>
             )}
           </div>

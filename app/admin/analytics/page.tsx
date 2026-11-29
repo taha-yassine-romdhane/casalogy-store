@@ -140,7 +140,10 @@ function ChangeBadge({ value }: { value: number }) {
   )
 }
 
-function ChangeHint({ value }: { value: number }) {
+function ChangeHint({ metric }: { metric: Metric }) {
+  const value = metric.change
+  // The API reports +100% when the previous period was empty; say that instead of a made-up percentage
+  if (metric.previous === 0 && metric.current > 0) return <>Nothing in the previous period to compare with</>
   return (
     <>
       <span className={cn('font-medium', value > 0 ? 'text-pine' : value < 0 ? 'text-red-600' : 'text-muted')}>
@@ -190,7 +193,7 @@ export default function AnalyticsPage() {
   }, [dateRange, fetchAnalytics])
 
   const rangeSelector = (
-    <div role="group" aria-label="Date range" className="inline-flex rounded-lg border border-field bg-white p-0.5 shadow-sm">
+    <div role="group" aria-label="Date range" className="flex w-full rounded-lg border border-field bg-white p-0.5 shadow-sm sm:inline-flex sm:w-auto">
       {RANGES.map((r) => {
         const active = r.key === dateRange
         return (
@@ -201,7 +204,7 @@ export default function AnalyticsPage() {
             disabled={isRefreshing}
             onClick={() => setDateRange(r.key)}
             className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:cursor-not-allowed sm:text-sm',
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus:outline-none sm:px-3 focus-visible:ring-2 focus-visible:ring-pine disabled:cursor-not-allowed sm:text-sm',
               active ? 'bg-ink text-white shadow-sm' : 'text-muted hover:bg-mist hover:text-ink',
             )}
           >
@@ -252,28 +255,28 @@ export default function AnalyticsPage() {
           value={formatMoney(analytics.revenue.current)}
           icon={TrendingUp}
           color="emerald"
-          hint={<ChangeHint value={analytics.revenue.change} />}
+          hint={<ChangeHint metric={analytics.revenue} />}
         />
         <StatCard
           label="Orders"
           value={analytics.orders.current}
           icon={ShoppingCart}
           color="blue"
-          hint={<ChangeHint value={analytics.orders.change} />}
+          hint={<ChangeHint metric={analytics.orders} />}
         />
         <StatCard
           label="New customers"
           value={analytics.customers.current}
           icon={Users}
           color="violet"
-          hint={<ChangeHint value={analytics.customers.change} />}
+          hint={<ChangeHint metric={analytics.customers} />}
         />
         <StatCard
           label="Avg. order value"
           value={formatMoney(analytics.avgOrderValue.current)}
           icon={Target}
           color="amber"
-          hint={<ChangeHint value={analytics.avgOrderValue.change} />}
+          hint={<ChangeHint metric={analytics.avgOrderValue} />}
         />
       </div>
 
@@ -298,7 +301,11 @@ export default function AnalyticsPage() {
           value={formatMoney(sales.cost)}
           icon={Boxes}
           color="amber"
-          hint="Cost per piece × pieces delivered"
+          hint={
+            sales.unitsWithoutCost > 0
+              ? `Understated: ${sales.unitsWithoutCost} pieces have no cost set`
+              : 'Cost per piece × pieces delivered'
+          }
         />
         <StatCard
           label="Profit on delivered orders"
@@ -308,7 +315,7 @@ export default function AnalyticsPage() {
           hint={
             sales.unitsWithoutCost > 0
               ? `Overstated: ${sales.unitsWithoutCost} pieces have no cost set`
-              : 'Delivered totals minus cost'
+              : 'Delivered order totals (incl. shipping) minus cost'
           }
         />
       </div>
@@ -317,7 +324,10 @@ export default function AnalyticsPage() {
       <div className="mb-6 rounded-xl border border-line bg-white shadow-sm">
         <div className="border-b border-line px-5 py-4">
           <h3 className="text-base font-semibold text-ink">Sales by product</h3>
-          <p className="text-sm text-muted">Pieces from delivered orders in the selected period</p>
+          <p className="text-sm text-muted">
+            Pieces from orders placed in the selected period that are now delivered. Revenue here is item price × pieces, before
+            shipping and discounts.
+          </p>
         </div>
         <TableWrapper>
           <table className={tableClassName}>
@@ -392,13 +402,25 @@ export default function AnalyticsPage() {
               <div className="flex h-56 min-w-[420px] items-end gap-1 border-b border-line pb-px" role="img" aria-label="Revenue per period">
                 {revenueSeries.map((point, i) => {
                   const height = maxSeriesRevenue > 0 ? (point.revenue / maxSeriesRevenue) * 100 : 0
+                  // Keep the tooltip inside the scroll area: outside it, it is clipped and never visible
+                  const tipAlign =
+                    i < revenueSeries.length / 3 ? 'left-0' : i >= (revenueSeries.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
-                    <div key={`${point.label}-${i}`} className="group relative flex h-full flex-1 flex-col justify-end">
+                    <div
+                      key={`${point.label}-${i}`}
+                      tabIndex={0}
+                      className="group relative flex h-full flex-1 flex-col justify-end focus:outline-none"
+                    >
                       <div
-                        className={cn('w-full rounded-t-sm transition-colors', point.revenue > 0 ? 'bg-char group-hover:bg-pine' : 'bg-mist')}
+                        className={cn('w-full rounded-t-sm transition-colors', point.revenue > 0 ? 'bg-char group-hover:bg-pine group-focus:bg-pine' : 'bg-mist')}
                         style={{ height: `${Math.max(height, point.revenue > 0 ? 2 : 1)}%` }}
                       />
-                      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white shadow group-hover:block">
+                      <div
+                        className={cn(
+                          'pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white shadow group-hover:block group-focus:block',
+                          tipAlign,
+                        )}
+                      >
                         <span className="font-semibold">{point.label}</span> · {formatMoney(point.revenue)} · {point.orders} order{point.orders === 1 ? '' : 's'}
                       </div>
                     </div>

@@ -352,6 +352,11 @@ export default function CustomersPage() {
     })
   }
 
+  const updateField = <K extends keyof EditForm>(key: K, value: EditForm[K]) => {
+    setForm((f) => ({ ...f, [key]: value }))
+    setFormErrors((e) => (e[key] ? { ...e, [key]: undefined } : e))
+  }
+
   const validate = (f: EditForm) => {
     const errors: Partial<Record<keyof EditForm, string>> = {}
     if (!f.firstName.trim()) errors.firstName = 'First name is required'
@@ -396,8 +401,8 @@ export default function CustomersPage() {
     const ok = await confirm({
       title: deactivating ? `Deactivate ${fullName(c)}?` : `Reactivate ${fullName(c)}?`,
       description: deactivating
-        ? 'The customer will no longer be able to sign in or place orders. Their orders and data are kept, and the account can be reactivated at any time.'
-        : 'The customer will be able to sign in and place orders again.',
+        ? 'The account will be marked inactive in the admin. This does not block the customer from signing in or ordering. Their orders and data are kept, and the account can be reactivated at any time.'
+        : 'The account will be marked active again.',
       confirmLabel: deactivating ? 'Deactivate' : 'Reactivate',
       tone: deactivating ? 'danger' : 'default',
       onConfirm: async () => {
@@ -424,9 +429,12 @@ export default function CustomersPage() {
   }
 
   const deleteCustomer = async (c: Customer) => {
+    const hasOrders = c.totalOrders > 0
     const ok = await confirm({
       title: `Delete ${fullName(c)} permanently?`,
-      description: `This permanently removes the customer account (${c.email ?? 'no email'}) together with their cart, reviews and saved addresses. This cannot be undone. If you only want to block access, deactivate the account instead.`,
+      description: hasOrders
+        ? `This customer has ${c.totalOrders} order${c.totalOrders === 1 ? '' : 's'} on record. The server refuses to delete an account that still has orders, so this will most likely fail — deactivate the account instead. You can still try; the error will be shown here.`
+        : `This permanently removes the customer account (${c.email ?? 'no email'}) together with their cart, reviews and saved addresses. This cannot be undone.`,
       confirmLabel: 'Delete permanently',
       tone: 'danger',
       onConfirm: async () => {
@@ -438,7 +446,12 @@ export default function CustomersPage() {
             body: JSON.stringify({ customerId: c.id }),
           })
           const data = await res.json().catch(() => ({}))
-          if (!res.ok || !data.success) throw new Error(data.error || `Request failed (${res.status})`)
+          if (!res.ok || !data.success) {
+            if (hasOrders && res.status === 500) {
+              throw new Error('This account could not be deleted because it still has orders. Deactivate it instead.')
+            }
+            throw new Error(data.error || `Request failed (${res.status})`)
+          }
         } finally {
           setBusyId(null)
         }
@@ -727,7 +740,7 @@ export default function CustomersPage() {
               </div>
               <div className="rounded-lg bg-[#f6f7f4] p-3">
                 <p className="text-xs text-muted">Total spent</p>
-                <p className="truncate text-xl font-bold text-ink">{formatCurrency(viewing.totalSpent)}</p>
+                <p className="break-words text-base font-bold text-ink sm:text-xl">{formatCurrency(viewing.totalSpent)}</p>
               </div>
               <div className="rounded-lg bg-[#f6f7f4] p-3">
                 <p className="text-xs text-muted">Last order</p>
@@ -780,7 +793,7 @@ export default function CustomersPage() {
             <section>
               <h4 className="mb-3 text-sm font-semibold text-ink">Recent orders</h4>
               {viewing.recentOrders && viewing.recentOrders.length > 0 ? (
-                <div className="overflow-hidden rounded-lg border border-line">
+                <div className="overflow-x-auto rounded-lg border border-line">
                   <table className={tableClassName}>
                     <thead>
                       <tr>
@@ -839,7 +852,7 @@ export default function CustomersPage() {
                 className={inputClassName}
                 value={form.firstName}
                 disabled={saving}
-                onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                onChange={(e) => updateField('firstName', e.target.value)}
               />
             </Field>
             <Field label="Last name" htmlFor="edit-last" required error={formErrors.lastName}>
@@ -848,7 +861,7 @@ export default function CustomersPage() {
                 className={inputClassName}
                 value={form.lastName}
                 disabled={saving}
-                onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                onChange={(e) => updateField('lastName', e.target.value)}
               />
             </Field>
           </div>
@@ -859,7 +872,7 @@ export default function CustomersPage() {
               className={inputClassName}
               value={form.email}
               disabled={saving}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => updateField('email', e.target.value)}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

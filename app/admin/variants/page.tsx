@@ -77,6 +77,8 @@ async function readError(response: Response, fallback: string) {
 }
 
 const productsLabel = (count = 0) => `${count} product${count === 1 ? '' : 's'}`
+// Sizes are counted per product variant by the API, not per product.
+const variantsLabel = (count = 0) => `${count} variant${count === 1 ? '' : 's'}`
 
 /* ---------------------------------------------------------------------------
  * Page
@@ -188,8 +190,9 @@ export default function VariantsPage() {
       description:
         count > 0 ? (
           <>
-            This {noun} is used by <strong>{count}</strong> product{count === 1 ? '' : 's'}. The server will refuse to delete a {noun}
-            that is still in use — remove it from those products first. You can still try; the error will be shown here.
+            This {noun} is used by <strong>{count}</strong> {kind === 'colors' ? 'product' : 'product variant'}
+            {count === 1 ? '' : 's'}. The server will refuse to delete a {noun} that is still in use — remove it from those products
+            first. You can still try; the error will be shown here.
           </>
         ) : (
           <>
@@ -453,7 +456,7 @@ export default function VariantsPage() {
                 <th className={thClassName}>Size</th>
                 <th className={thClassName}>Label</th>
                 <th className={thClassName}>Category</th>
-                <th className={`${thClassName} text-right`}>Products</th>
+                <th className={`${thClassName} text-right`}>Used by</th>
                 <th className={`${thClassName} text-right`}>Order</th>
                 <th className={thClassName}>Status</th>
                 <th className={`${thClassName} text-right`}>Actions</th>
@@ -500,7 +503,7 @@ export default function VariantsPage() {
                       <Badge tone="slate">{humanize(size.category)}</Badge>
                     </td>
                     <td className={`${tdClassName} text-right`}>
-                      <Badge tone={(size.productCount ?? 0) > 0 ? 'blue' : 'slate'}>{productsLabel(size.productCount)}</Badge>
+                      <Badge tone={(size.productCount ?? 0) > 0 ? 'blue' : 'slate'}>{variantsLabel(size.productCount)}</Badge>
                     </td>
                     <td className={`${tdClassName} text-right tabular-nums text-muted`}>{size.sortOrder}</td>
                     <td className={tdClassName}>
@@ -883,9 +886,10 @@ function ColorFormModal({
                       key={`${preset.name}-${preset.hex}`}
                       type="button"
                       disabled={saving}
-                      onClick={() =>
+                      onClick={() => {
                         setForm((f) => ({ ...f, name: preset.name, hexCode: preset.hex.toLowerCase(), pantoneCode: preset.pantone }))
-                      }
+                        setErrors((e) => ({ ...e, name: undefined, hexCode: undefined }))
+                      }}
                       className={cn(
                         'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors hover:bg-[#f6f7f4]',
                         selected ? 'border-ink bg-[#f6f7f4]' : 'border-line',

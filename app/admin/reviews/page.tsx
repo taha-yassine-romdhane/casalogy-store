@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   BadgeCheck,
@@ -135,6 +135,7 @@ export default function ReviewsPage() {
   const [verified, setVerified] = useState('')
 
   const [busyId, setBusyId] = useState<string | null>(null)
+  const requestRef = useRef(0)
 
   // Debounce free-text search
   useEffect(() => {
@@ -147,6 +148,7 @@ export default function ReviewsPage() {
 
   const fetchReviews = useCallback(
     async (opts?: { silent?: boolean }) => {
+      const request = ++requestRef.current
       if (opts?.silent) setRefreshing(true)
       else setLoading(true)
       setError(null)
@@ -162,14 +164,24 @@ export default function ReviewsPage() {
           throw new Error(body?.error || `Request failed (${res.status})`)
         }
         const json: ReviewsResponse = await res.json()
+        // A newer request (filter or page changed meanwhile) owns the list now
+        if (request !== requestRef.current) return
+        // The last row of the last page was deleted: step back instead of showing an empty page
+        if (json.reviews.length === 0 && json.pagination.total > 0 && page > json.pagination.totalPages) {
+          setPage(json.pagination.totalPages)
+          return
+        }
         setData(json)
       } catch (err) {
+        if (request !== requestRef.current) return
         const message = err instanceof Error ? err.message : 'Failed to load reviews'
         if (opts?.silent) toast.error('Could not refresh reviews', message)
         else setError(message)
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        if (request === requestRef.current) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     },
     [page, search, rating, verified, toast],

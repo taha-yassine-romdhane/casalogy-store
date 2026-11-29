@@ -1,12 +1,47 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import {
-  Plus, Trash2, Edit, Eye, EyeOff, ChevronUp, ChevronDown,
-  Loader2, X, Check, Image as ImageIcon, Calendar, Type,
-  Megaphone, LayoutTemplate, Star,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Edit,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Megaphone,
+  Plus,
+  RefreshCw,
+  Star,
+  Trash2,
+  Type,
+  Upload,
+  X,
 } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Modal,
+  PageContainer,
+  PageHeader,
+  StatCard,
+  inputClassName,
+  labelClassName,
+  useConfirm,
+  useToast,
+} from '@/components/admin/ui'
+import { cn } from '@/lib/utils'
+
+/* ---------------------------------------------------------------------------
+ * Types (mirror app/api/admin/community)
+ * ------------------------------------------------------------------------- */
 
 type SectionType = 'HERO' | 'EVENT' | 'GALLERY' | 'TEXT' | 'HIGHLIGHT'
 
@@ -27,13 +62,19 @@ interface CommunitySection {
   createdAt: string
 }
 
-const TYPE_META: Record<SectionType, { label: string; icon: React.ReactNode; color: string }> = {
-  HERO:      { label: 'Hero Banner',  icon: <LayoutTemplate className="w-4 h-4" />, color: 'bg-[#e6f0ec] text-pine' },
-  EVENT:     { label: 'Event',        icon: <Calendar className="w-4 h-4" />,       color: 'bg-orange-100 text-orange-700' },
-  GALLERY:   { label: 'Photo Gallery',icon: <ImageIcon className="w-4 h-4" />,      color: 'bg-purple-100 text-purple-700' },
-  TEXT:      { label: 'Text Section', icon: <Type className="w-4 h-4" />,           color: 'bg-mist text-ink' },
-  HIGHLIGHT: { label: 'Highlight',    icon: <Star className="w-4 h-4" />,           color: 'bg-[#e6f0ec] text-pine' },
+type IconType = React.ComponentType<{ className?: string }>
+
+const TYPE_META: Record<SectionType, { label: string; hint: string; icon: IconType }> = {
+  HERO: { label: 'Hero banner', hint: 'Large banner with a background image', icon: LayoutTemplate },
+  EVENT: { label: 'Event', hint: 'A dated event with a location', icon: Calendar },
+  GALLERY: { label: 'Photo gallery', hint: 'A grid of photos', icon: ImageIcon },
+  TEXT: { label: 'Text section', hint: 'A heading and a paragraph', icon: Type },
+  HIGHLIGHT: { label: 'Highlight', hint: 'Image, text and a button', icon: Star },
 }
+
+const SECTION_TYPES = Object.keys(TYPE_META) as SectionType[]
+const TYPES_WITH_IMAGE: SectionType[] = ['HERO', 'EVENT', 'HIGHLIGHT']
+const TYPES_WITH_BUTTON: SectionType[] = ['HERO', 'EVENT', 'HIGHLIGHT']
 
 const EMPTY_FORM = {
   type: 'EVENT' as SectionType,
@@ -46,132 +87,120 @@ const EMPTY_FORM = {
   buttonLink: '',
 }
 
+type SectionForm = typeof EMPTY_FORM
+type FormErrors = Partial<Record<'title' | 'image' | 'gallery' | 'buttonText' | 'buttonLink', string>>
+
+async function readError(response: Response, fallback: string) {
+  try {
+    const data = await response.json()
+    return typeof data?.error === 'string' ? `${fallback} (${data.error})` : fallback
+  } catch {
+    return fallback
+  }
+}
+
+const formatEventDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/* ---------------------------------------------------------------------------
+ * Page
+ * ------------------------------------------------------------------------- */
+
 export default function CommunityAdminPage() {
+  const toast = useToast()
+  const confirm = useConfirm()
+
   const [sections, setSections] = useState<CommunitySection[]>([])
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const [galleryFiles, setGalleryFiles] = useState<File[]>([])
-  const [galleryPreviews, setGalleryPreviews] = useState<string[]>([])
-  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
-  const imageRef = useRef<HTMLInputElement>(null)
-  const galleryRef = useRef<HTMLInputElement>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => { fetchSections() }, [])
+  const [modal, setModal] = useState<{ open: boolean; section: CommunitySection | null }>({ open: false, section: null })
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [reordering, setReordering] = useState(false)
 
-  const showToast = (msg: string, ok = true) => {
-    setToast({ msg, ok })
-    setTimeout(() => setToast(null), 3000)
-  }
-
-  const fetchSections = async () => {
+  const fetchSections = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
+    if (mode === 'initial') setLoading(true)
+    else setRefreshing(true)
     try {
-      setLoading(true)
       const res = await fetch('/api/admin/community')
-      if (res.ok) setSections((await res.json()).sections || [])
-    } catch { showToast('Failed to load sections', false) }
-    finally { setLoading(false) }
-  }
+      if (!res.ok) throw new Error(await readError(res, `The server answered with an error (${res.status}).`))
+      const data = await res.json()
+      setSections(Array.isArray(data?.sections) ? data.sections : [])
+      setError(null)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Check your connection and try again.'
+      if (mode === 'initial') setError(message)
+      else toast.error('Could not refresh the sections', message)
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const openCreate = () => {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setImageFile(null)
-    setImagePreview(null)
-    setGalleryFiles([])
-    setGalleryPreviews([])
-    setShowForm(true)
-  }
+  useEffect(() => {
+    fetchSections('initial')
+  }, [fetchSections])
 
-  const openEdit = (s: CommunitySection) => {
-    setEditingId(s.id)
-    setForm({
-      type: s.type,
-      title: s.title,
-      subtitle: s.subtitle || '',
-      description: s.description || '',
-      eventDate: s.eventDate ? s.eventDate.split('T')[0] : '',
-      eventLocation: s.eventLocation || '',
-      buttonText: s.buttonText || '',
-      buttonLink: s.buttonLink || '',
-    })
-    setImagePreview(s.imageUrl || null)
-    setImageFile(null)
-    setGalleryPreviews(s.imageUrls || [])
-    setGalleryFiles([])
-    setShowForm(true)
-  }
+  const stats = useMemo(() => {
+    const visible = sections.filter((s) => s.isActive).length
+    return { total: sections.length, visible, hidden: sections.length - visible }
+  }, [sections])
 
-  const closeForm = () => {
-    setShowForm(false)
-    setEditingId(null)
-    setImageFile(null)
-    setImagePreview(null)
-    setGalleryFiles([])
-    setGalleryPreviews([])
-  }
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setImageFile(file)
-    setImagePreview(URL.createObjectURL(file))
-  }
-
-  const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || [])
-    setGalleryFiles(files)
-    setGalleryPreviews(files.map(f => URL.createObjectURL(f)))
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!form.title.trim()) return showToast('Title is required', false)
-    setSaving(true)
-    try {
-      const fd = new FormData()
-      Object.entries(form).forEach(([k, v]) => { if (v) fd.append(k, v) })
-      if (imageFile) fd.append('image', imageFile)
-      galleryFiles.forEach(f => fd.append('gallery', f))
-
-      const url = editingId ? `/api/admin/community/${editingId}` : '/api/admin/community'
-      const method = editingId ? 'PATCH' : 'POST'
-      const res = await fetch(url, { method, body: fd })
-      if (!res.ok) throw new Error()
-      showToast(editingId ? 'Section updated' : 'Section created')
-      closeForm()
-      await fetchSections()
-    } catch { showToast('Failed to save section', false) }
-    finally { setSaving(false) }
-  }
+  const openCreate = () => setModal({ open: true, section: null })
+  const openEdit = (section: CommunitySection) => setModal({ open: true, section })
+  const closeModal = () => setModal((m) => ({ ...m, open: false }))
 
   const handleToggleActive = async (s: CommunitySection) => {
+    if (busyId) return
+    setBusyId(s.id)
     try {
-      await fetch(`/api/admin/community/${s.id}`, {
+      const res = await fetch(`/api/admin/community/${s.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !s.isActive }),
       })
-      setSections(prev => prev.map(x => x.id === s.id ? { ...x, isActive: !x.isActive } : x))
-    } catch { showToast('Failed to update', false) }
+      if (!res.ok) throw new Error(await readError(res, 'The change was not saved. Try again.'))
+      setSections((prev) => prev.map((x) => (x.id === s.id ? { ...x, isActive: !x.isActive } : x)))
+      toast.success(
+        s.isActive ? 'Section hidden' : 'Section visible',
+        s.isActive
+          ? `"${s.title}" no longer shows on the community page.`
+          : `"${s.title}" now shows on the community page.`,
+      )
+    } catch (err) {
+      toast.error(
+        s.isActive ? 'Could not hide the section' : 'Could not show the section',
+        err instanceof Error ? err.message : undefined,
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  const handleDelete = async (id: string) => {
-    try {
-      await fetch(`/api/admin/community/${id}`, { method: 'DELETE' })
-      setSections(prev => prev.filter(x => x.id !== id))
-      setDeleteConfirm(null)
-      showToast('Section deleted')
-    } catch { showToast('Failed to delete', false) }
+  const handleDelete = async (s: CommunitySection) => {
+    const confirmed = await confirm({
+      title: `Delete "${s.title}"?`,
+      description:
+        'This section will be removed from the community page for good. This cannot be undone. To take it off the page for a while, hide it instead.',
+      confirmLabel: 'Delete section',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/community/${s.id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error(await readError(res, 'The section was not deleted. Try again.'))
+      },
+    })
+    if (confirmed) {
+      setSections((prev) => prev.filter((x) => x.id !== s.id))
+      toast.success('Section deleted', `"${s.title}" was removed from the community page.`)
+    }
   }
 
   const handleReorder = async (id: string, dir: 'up' | 'down') => {
-    const idx = sections.findIndex(s => s.id === id)
+    if (reordering) return
+    const idx = sections.findIndex((s) => s.id === id)
+    if (idx === -1) return
     if ((dir === 'up' && idx === 0) || (dir === 'down' && idx === sections.length - 1)) return
 
     const newSections = [...sections]
@@ -181,325 +210,630 @@ export default function CommunityAdminPage() {
     // Reassign sortOrder
     const updated = newSections.map((s, i) => ({ ...s, sortOrder: i }))
     setSections(updated)
+    setReordering(true)
 
-    await Promise.all(
-      updated.map(s =>
-        fetch(`/api/admin/community/${s.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sortOrder: s.sortOrder }),
-        })
+    try {
+      const responses = await Promise.all(
+        updated.map((s) =>
+          fetch(`/api/admin/community/${s.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sortOrder: s.sortOrder }),
+          }),
+        ),
       )
+      if (responses.some((r) => !r.ok)) throw new Error('save failed')
+      toast.success('Order saved', `"${sections[idx].title}" moved ${dir}.`)
+    } catch {
+      toast.error('Could not save the new order', 'The list below shows the order that is currently saved.')
+      await fetchSections()
+    } finally {
+      setReordering(false)
+    }
+  }
+
+  const header = (actions?: React.ReactNode) => (
+    <PageHeader
+      title="Community page"
+      description="Sections, events and photos shown on the storefront community page, in the order listed here."
+      actions={actions}
+    />
+  )
+
+  if (loading) {
+    return (
+      <PageContainer>
+        {header()}
+        <LoadingState label="Loading sections…" />
+      </PageContainer>
     )
   }
 
-  const needsImage = ['HERO', 'EVENT', 'HIGHLIGHT'].includes(form.type)
+  if (error) {
+    return (
+      <PageContainer>
+        {header()}
+        <ErrorState title="Could not load the community sections" message={error} onRetry={() => fetchSections('initial')} />
+      </PageContainer>
+    )
+  }
+
+  return (
+    <PageContainer>
+      {header(
+        <>
+          <Button variant="secondary" icon={RefreshCw} loading={refreshing} onClick={() => fetchSections()}>
+            Refresh
+          </Button>
+          <Button icon={Plus} onClick={openCreate}>
+            Add section
+          </Button>
+        </>,
+      )}
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Sections" value={stats.total} icon={Megaphone} color="slate" />
+        <StatCard label="Visible on the page" value={stats.visible} icon={Eye} color="emerald" />
+        <StatCard
+          label="Hidden"
+          value={stats.hidden}
+          icon={EyeOff}
+          color="slate"
+          hint={stats.hidden > 0 ? 'Not shown to customers' : undefined}
+        />
+      </div>
+
+      {sections.length === 0 ? (
+        <Card padded={false}>
+          <EmptyState
+            icon={Megaphone}
+            title="No sections yet"
+            description="The community page is empty. Add a hero banner, an event or a photo gallery to start filling it."
+            action={
+              <Button icon={Plus} onClick={openCreate}>
+                Add the first section
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <ul className="space-y-3">
+          {sections.map((s, idx) => {
+            const meta = TYPE_META[s.type] ?? TYPE_META.TEXT
+            const TypeIcon = meta.icon
+            const thumbnail = s.imageUrl || s.imageUrls?.[0] || null
+            const photoCount = s.imageUrls?.length ?? 0
+            const busy = busyId === s.id
+            return (
+              <li key={s.id}>
+                <Card padded={false} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+                  <div className={cn('flex min-w-0 flex-1 items-center gap-4', !s.isActive && 'opacity-60')}>
+                    <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-mist text-subtle">
+                      {thumbnail ? (
+                        <Image src={thumbnail} alt="" fill sizes="64px" className="object-cover" />
+                      ) : (
+                        <TypeIcon className="h-6 w-6" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-subtle">#{idx + 1}</span>
+                        <Badge tone="slate">
+                          <TypeIcon className="h-3 w-3" />
+                          {meta.label}
+                        </Badge>
+                        {s.isActive ? <Badge tone="green">Visible</Badge> : <Badge tone="amber">Hidden</Badge>}
+                      </div>
+                      <p className="truncate font-semibold text-ink">{s.title}</p>
+                      {s.subtitle && <p className="truncate text-sm text-muted">{s.subtitle}</p>}
+                      {s.eventDate && (
+                        <p className="mt-0.5 truncate text-xs text-moss">
+                          {formatEventDate(s.eventDate)}
+                          {s.eventLocation && ` · ${s.eventLocation}`}
+                        </p>
+                      )}
+                      {s.type === 'GALLERY' && (
+                        <p className="mt-0.5 text-xs text-subtle">
+                          {photoCount} photo{photoCount !== 1 ? 's' : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3 sm:flex-shrink-0 sm:justify-end sm:border-0 sm:pt-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={ChevronUp}
+                      disabled={idx === 0 || reordering}
+                      onClick={() => handleReorder(s.id, 'up')}
+                      aria-label={`Move "${s.title}" up`}
+                      title="Move up"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={ChevronDown}
+                      disabled={idx === sections.length - 1 || reordering}
+                      onClick={() => handleReorder(s.id, 'down')}
+                      aria-label={`Move "${s.title}" down`}
+                      title="Move down"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={s.isActive ? EyeOff : Eye}
+                      loading={busy}
+                      disabled={busyId !== null && !busy}
+                      onClick={() => handleToggleActive(s)}
+                      title={s.isActive ? 'Hide from the community page' : 'Show on the community page'}
+                    >
+                      {s.isActive ? 'Hide' : 'Show'}
+                    </Button>
+                    <Button variant="ghost" size="sm" icon={Edit} disabled={busy} onClick={() => openEdit(s)}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={Trash2}
+                      disabled={busy}
+                      onClick={() => handleDelete(s)}
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {modal.open && (
+        <SectionModal
+          section={modal.section}
+          onClose={closeModal}
+          onSaved={async () => {
+            closeModal()
+            await fetchSections()
+          }}
+        />
+      )}
+    </PageContainer>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * Add / edit modal
+ * ------------------------------------------------------------------------- */
+
+function SectionModal({
+  section,
+  onClose,
+  onSaved,
+}: {
+  section: CommunitySection | null
+  onClose: () => void
+  onSaved: () => Promise<void> | void
+}) {
+  const toast = useToast()
+  const isEdit = section !== null
+
+  const [form, setForm] = useState<SectionForm>(() =>
+    section
+      ? {
+          type: section.type,
+          title: section.title,
+          subtitle: section.subtitle || '',
+          description: section.description || '',
+          eventDate: section.eventDate ? section.eventDate.split('T')[0] : '',
+          eventLocation: section.eventLocation || '',
+          buttonText: section.buttonText || '',
+          buttonLink: section.buttonLink || '',
+        }
+      : EMPTY_FORM,
+  )
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState<string | null>(section?.imageUrl || null)
+  const [galleryFiles, setGalleryFiles] = useState<File[]>([])
+  const [galleryPreviews, setGalleryPreviews] = useState<string[]>(section?.imageUrls || [])
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const imageRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
+
+  const needsImage = TYPES_WITH_IMAGE.includes(form.type)
+  const hasButton = TYPES_WITH_BUTTON.includes(form.type)
   const isGallery = form.type === 'GALLERY'
   const isEvent = form.type === 'EVENT'
 
+  const update = <K extends keyof SectionForm>(key: K, value: SectionForm[K]) => {
+    setForm((f) => ({ ...f, [key]: value }))
+    if (key in errors) setErrors((e) => ({ ...e, [key]: undefined }))
+  }
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({ ...prev, image: `"${file.name}" is not an image. Choose a JPG, PNG or WebP file.` }))
+      return
+    }
+    setErrors((prev) => ({ ...prev, image: undefined }))
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file))
+  }
+
+  const clearNewImage = () => {
+    setImageFile(null)
+    setImagePreview(section?.imageUrl || null)
+  }
+
+  const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (files.length === 0) return
+    const notImages = files.filter((f) => !f.type.startsWith('image/'))
+    if (notImages.length > 0) {
+      setErrors((prev) => ({
+        ...prev,
+        gallery: `${notImages.length === 1 ? `"${notImages[0].name}" is not an image` : `${notImages.length} of the chosen files are not images`}. Choose only JPG, PNG or WebP files.`,
+      }))
+      return
+    }
+    setErrors((prev) => ({ ...prev, gallery: undefined }))
+    setGalleryFiles(files)
+    setGalleryPreviews(files.map((f) => URL.createObjectURL(f)))
+  }
+
+  const clearNewGallery = () => {
+    setGalleryFiles([])
+    setGalleryPreviews(section?.imageUrls || [])
+  }
+
+  const validate = (): FormErrors => {
+    const next: FormErrors = {}
+    if (!form.title.trim()) next.title = 'Enter a title. It is the heading customers see for this section.'
+    if (isGallery && galleryFiles.length === 0 && galleryPreviews.length === 0) {
+      next.gallery = 'Choose at least one photo for the gallery.'
+    }
+    if (hasButton) {
+      if (form.buttonText.trim() && !form.buttonLink.trim()) {
+        next.buttonLink = 'Enter where the button should go, e.g. /products.'
+      }
+      if (form.buttonLink.trim() && !form.buttonText.trim()) {
+        next.buttonText = 'Enter the text shown on the button, or clear the link.'
+      }
+    }
+    return next
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (savingRef.current) return
+    const found = validate()
+    setErrors((prev) => ({ ...found, image: prev.image }))
+    if (Object.values(found).some(Boolean)) return
+
+    savingRef.current = true
+    setSaving(true)
+    setSubmitError(null)
+    try {
+      const fd = new FormData()
+      Object.entries(form).forEach(([k, v]) => {
+        // When editing, send empty fields too so a subtitle, date or button can be cleared
+        if (v || section) fd.append(k, v)
+      })
+      if (imageFile) fd.append('image', imageFile)
+      galleryFiles.forEach((f) => fd.append('gallery', f))
+
+      const url = section ? `/api/admin/community/${section.id}` : '/api/admin/community'
+      const method = section ? 'PATCH' : 'POST'
+      const res = await fetch(url, { method, body: fd })
+      if (!res.ok) {
+        throw new Error(
+          await readError(
+            res,
+            res.status === 413
+              ? 'The images are too large for the server. Use smaller files and try again.'
+              : 'The section was not saved. Try again.',
+          ),
+        )
+      }
+      toast.success(
+        isEdit ? 'Section updated' : 'Section added',
+        isEdit ? `Changes to "${form.title}" are saved.` : `"${form.title}" was added at the end of the community page.`,
+      )
+      await onSaved()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'The section was not saved. Check your connection and try again.'
+      setSubmitError(message)
+      toast.error(isEdit ? 'Could not save the changes' : 'Could not add the section', message)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg text-white text-sm transition-all ${toast.ok ? 'bg-pine' : 'bg-red-600'}`}>
-          {toast.ok ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
-          {toast.msg}
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Community Page</h1>
-          <p className="text-muted mt-1">Manage sections, events and photos shown on the community page.</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors"
-        >
-          <Plus className="w-4 h-4" /> Add Section
-        </button>
-      </div>
-
-      {/* Sections list */}
-      {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-subtle" /></div>
-      ) : sections.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed border-line rounded-xl">
-          <Megaphone className="w-14 h-14 text-subtle mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-muted mb-2">No sections yet</h3>
-          <p className="text-subtle text-sm mb-4">Start building your community page by adding a section.</p>
-          <button onClick={openCreate} className="inline-flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors text-sm">
-            <Plus className="w-4 h-4" /> Add First Section
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {sections.map((s, idx) => {
-            const meta = TYPE_META[s.type]
-            return (
-              <div key={s.id} className={`bg-white border rounded-xl p-4 flex items-center gap-4 transition-all ${!s.isActive ? 'opacity-50' : ''}`}>
-                {/* Thumbnail */}
-                <div className="w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden bg-mist flex items-center justify-center">
-                  {s.imageUrl ? (
-                    <div className="relative w-full h-full">
-                      <Image src={s.imageUrl} alt={s.title} fill className="object-cover" />
-                    </div>
-                  ) : s.imageUrls?.[0] ? (
-                    <div className="relative w-full h-full">
-                      <Image src={s.imageUrls[0]} alt={s.title} fill className="object-cover" />
-                    </div>
-                  ) : (
-                    <span className="text-subtle">{meta.icon}</span>
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${meta.color}`}>
-                      {meta.icon} {meta.label}
-                    </span>
-                    {!s.isActive && <span className="text-xs text-subtle">Hidden</span>}
-                  </div>
-                  <p className="font-semibold text-ink truncate">{s.title}</p>
-                  {s.subtitle && <p className="text-sm text-muted truncate">{s.subtitle}</p>}
-                  {s.eventDate && (
-                    <p className="text-xs text-orange-600 mt-0.5">
-                      {new Date(s.eventDate).toLocaleDateString('en-US', { dateStyle: 'medium' })}
-                      {s.eventLocation && ` · ${s.eventLocation}`}
-                    </p>
-                  )}
-                  {isGallery && s.imageUrls && (
-                    <p className="text-xs text-subtle">{s.imageUrls.length} photo{s.imageUrls.length !== 1 ? 's' : ''}</p>
-                  )}
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  <button onClick={() => handleReorder(s.id, 'up')} disabled={idx === 0} className="p-1.5 rounded hover:bg-mist disabled:opacity-30 transition-colors">
-                    <ChevronUp className="w-4 h-4 text-muted" />
-                  </button>
-                  <button onClick={() => handleReorder(s.id, 'down')} disabled={idx === sections.length - 1} className="p-1.5 rounded hover:bg-mist disabled:opacity-30 transition-colors">
-                    <ChevronDown className="w-4 h-4 text-muted" />
-                  </button>
-                  <button onClick={() => handleToggleActive(s)} className="p-1.5 rounded hover:bg-mist transition-colors" title={s.isActive ? 'Hide' : 'Show'}>
-                    {s.isActive ? <Eye className="w-4 h-4 text-muted" /> : <EyeOff className="w-4 h-4 text-subtle" />}
-                  </button>
-                  <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-[#edf7f2] transition-colors">
-                    <Edit className="w-4 h-4 text-pine" />
-                  </button>
-                  <button onClick={() => setDeleteConfirm(s.id)} className="p-1.5 rounded hover:bg-red-50 transition-colors">
-                    <Trash2 className="w-4 h-4 text-red-600" />
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Add/Edit Modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
-            <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h2 className="text-lg font-semibold text-ink">
-                {editingId ? 'Edit Section' : 'Add Section'}
-              </h2>
-              <button onClick={closeForm} className="p-1 hover:bg-mist rounded"><X className="w-5 h-5 text-muted" /></button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
-              {/* Section Type */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-2">Section Type</label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {(Object.keys(TYPE_META) as SectionType[]).map(t => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setForm(f => ({ ...f, type: t }))}
-                      className={`flex flex-col items-center gap-1 px-2 py-3 rounded-lg border-2 text-xs font-medium transition-all ${
-                        form.type === t ? 'border-ink bg-ink text-white' : 'border-line text-muted hover:border-field'
-                      }`}
-                    >
-                      {TYPE_META[t].icon}
-                      {TYPE_META[t].label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Title */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">Title *</label>
-                <input
-                  value={form.title}
-                  onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                  placeholder="Section title"
-                  required
-                  className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                />
-              </div>
-
-              {/* Subtitle */}
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">Subtitle</label>
-                <input
-                  value={form.subtitle}
-                  onChange={e => setForm(f => ({ ...f, subtitle: e.target.value }))}
-                  placeholder="Short subtitle or tagline"
-                  className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                />
-              </div>
-
-              {/* Description */}
-              {form.type !== 'HERO' && (
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">Description</label>
-                  <textarea
-                    value={form.description}
-                    onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                    placeholder="Full description or body text"
-                    rows={3}
-                    className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm resize-none"
-                  />
-                </div>
-              )}
-
-              {/* Event-specific fields */}
-              {isEvent && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-ink mb-1">Event Date</label>
-                    <input
-                      type="date"
-                      value={form.eventDate}
-                      onChange={e => setForm(f => ({ ...f, eventDate: e.target.value }))}
-                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-ink mb-1">Location</label>
-                    <input
-                      value={form.eventLocation}
-                      onChange={e => setForm(f => ({ ...f, eventLocation: e.target.value }))}
-                      placeholder="e.g. Tunis, Tunisia"
-                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Button */}
-              {['HERO', 'EVENT', 'HIGHLIGHT'].includes(form.type) && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-ink mb-1">Button Text</label>
-                    <input
-                      value={form.buttonText}
-                      onChange={e => setForm(f => ({ ...f, buttonText: e.target.value }))}
-                      placeholder="e.g. Learn More"
-                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-ink mb-1">Button Link</label>
-                    <input
-                      value={form.buttonLink}
-                      onChange={e => setForm(f => ({ ...f, buttonLink: e.target.value }))}
-                      placeholder="e.g. /products"
-                      className="w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:ring-2 focus:ring-pine text-sm"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Single image upload */}
-              {needsImage && (
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">
-                    {form.type === 'HERO' ? 'Background Image' : 'Cover Image'}
-                  </label>
-                  <div
-                    onClick={() => imageRef.current?.click()}
-                    className="border-2 border-dashed border-field rounded-xl p-4 cursor-pointer hover:border-field transition-colors text-center"
-                  >
-                    {imagePreview ? (
-                      <div className="relative h-40 rounded-lg overflow-hidden">
-                        <Image src={imagePreview} alt="Preview" fill className="object-cover" />
-                      </div>
-                    ) : (
-                      <div className="py-6">
-                        <ImageIcon className="w-8 h-8 text-subtle mx-auto mb-2" />
-                        <p className="text-sm text-muted">Click to upload image</p>
-                      </div>
-                    )}
-                  </div>
-                  <input ref={imageRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
-                </div>
-              )}
-
-              {/* Gallery upload */}
-              {isGallery && (
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">Photos</label>
-                  <div
-                    onClick={() => galleryRef.current?.click()}
-                    className="border-2 border-dashed border-field rounded-xl p-4 cursor-pointer hover:border-field transition-colors"
-                  >
-                    {galleryPreviews.length > 0 ? (
-                      <div className="grid grid-cols-4 gap-2">
-                        {galleryPreviews.map((src, i) => (
-                          <div key={i} className="relative aspect-square rounded-lg overflow-hidden">
-                            <Image src={src} alt={`Photo ${i + 1}`} fill className="object-cover" />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-center py-6">
-                        <ImageIcon className="w-8 h-8 text-subtle mx-auto mb-2" />
-                        <p className="text-sm text-muted">Click to select multiple photos</p>
-                      </div>
-                    )}
-                  </div>
-                  <input ref={galleryRef} type="file" accept="image/*" multiple onChange={handleGalleryChange} className="hidden" />
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeForm} className="flex-1 px-4 py-2 border border-field text-ink rounded-lg hover:bg-[#f6f7f4] text-sm">
-                  Cancel
-                </button>
+    <Modal
+      open
+      onClose={onClose}
+      locked={saving}
+      size="lg"
+      title={isEdit ? 'Edit section' : 'Add section'}
+      description={
+        isEdit
+          ? 'Changes show on the community page as soon as you save.'
+          : 'The new section is added at the end of the page and is visible straight away.'
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form="community-section-form" loading={saving}>
+            {isEdit ? 'Save changes' : 'Add section'}
+          </Button>
+        </>
+      }
+    >
+      <form id="community-section-form" onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <fieldset disabled={saving}>
+          <legend className={labelClassName}>Section type</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {SECTION_TYPES.map((t) => {
+              const Icon = TYPE_META[t].icon
+              const selected = form.type === t
+              return (
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char text-sm disabled:opacity-50"
+                  key={t}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => update('type', t)}
+                  className={cn(
+                    'flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-center text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pine',
+                    selected ? 'border-ink bg-ink text-white' : 'border-field bg-white text-muted hover:bg-mist hover:text-ink',
+                  )}
                 >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Section'}
+                  <Icon className="h-4 w-4" />
+                  {TYPE_META[t].label}
                 </button>
-              </div>
-            </form>
+              )
+            })}
           </div>
-        </div>
-      )}
+          <p className="mt-1.5 text-xs text-muted">{TYPE_META[form.type].hint}.</p>
+        </fieldset>
 
-      {/* Delete Confirm */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
-            <h2 className="text-lg font-semibold text-ink mb-2">Delete Section?</h2>
-            <p className="text-muted text-sm mb-6">This section will be permanently removed from the community page.</p>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 border border-field text-ink rounded-lg text-sm">Cancel</button>
-              <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">Delete</button>
-            </div>
+        <Field label="Title" htmlFor="section-title" required error={errors.title}>
+          <input
+            id="section-title"
+            type="text"
+            value={form.title}
+            onChange={(e) => update('title', e.target.value)}
+            placeholder="e.g. Scrubs Day at the Faculty of Medicine"
+            className={inputClassName}
+            disabled={saving}
+            aria-invalid={Boolean(errors.title)}
+          />
+        </Field>
+
+        <Field label="Subtitle" htmlFor="section-subtitle" hint="Optional. A short line shown under the title.">
+          <input
+            id="section-subtitle"
+            type="text"
+            value={form.subtitle}
+            onChange={(e) => update('subtitle', e.target.value)}
+            placeholder="Short subtitle or tagline"
+            className={inputClassName}
+            disabled={saving}
+          />
+        </Field>
+
+        {form.type !== 'HERO' && (
+          <Field label="Description" htmlFor="section-description" hint="Optional. The body text of the section.">
+            <textarea
+              id="section-description"
+              rows={3}
+              value={form.description}
+              onChange={(e) => update('description', e.target.value)}
+              placeholder="Full description or body text"
+              className={cn(inputClassName, 'resize-none')}
+              disabled={saving}
+            />
+          </Field>
+        )}
+
+        {isEvent && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Event date" htmlFor="section-event-date">
+              <input
+                id="section-event-date"
+                type="date"
+                value={form.eventDate}
+                onChange={(e) => update('eventDate', e.target.value)}
+                className={inputClassName}
+                disabled={saving}
+              />
+            </Field>
+            <Field label="Location" htmlFor="section-event-location">
+              <input
+                id="section-event-location"
+                type="text"
+                value={form.eventLocation}
+                onChange={(e) => update('eventLocation', e.target.value)}
+                placeholder="e.g. Tunis, Tunisia"
+                className={inputClassName}
+                disabled={saving}
+              />
+            </Field>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+
+        {hasButton && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="Button text"
+              htmlFor="section-button-text"
+              error={errors.buttonText}
+              hint="Optional. Leave both button fields empty for no button."
+            >
+              <input
+                id="section-button-text"
+                type="text"
+                value={form.buttonText}
+                onChange={(e) => update('buttonText', e.target.value)}
+                placeholder="e.g. Learn more"
+                className={inputClassName}
+                disabled={saving}
+                aria-invalid={Boolean(errors.buttonText)}
+              />
+            </Field>
+            <Field
+              label="Button link"
+              htmlFor="section-button-link"
+              error={errors.buttonLink}
+              hint="A page on the store (/products) or a full address (https://…)."
+            >
+              <input
+                id="section-button-link"
+                type="text"
+                value={form.buttonLink}
+                onChange={(e) => update('buttonLink', e.target.value)}
+                placeholder="e.g. /products"
+                className={inputClassName}
+                disabled={saving}
+                aria-invalid={Boolean(errors.buttonLink)}
+              />
+            </Field>
+          </div>
+        )}
+
+        {needsImage && (
+          <Field
+            label={form.type === 'HERO' ? 'Background image' : 'Cover image'}
+            htmlFor="section-image"
+            error={errors.image}
+            hint={
+              imageFile
+                ? `"${imageFile.name}" will replace the current image when you save.`
+                : 'Optional. JPG, PNG or WebP. A wide image works best.'
+            }
+          >
+            <input
+              id="section-image"
+              ref={imageRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="sr-only"
+              disabled={saving}
+            />
+            {imagePreview ? (
+              <div className="relative h-40 overflow-hidden rounded-lg border border-line bg-stone">
+                <Image src={imagePreview} alt="Selected image preview" fill sizes="(max-width: 672px) 100vw, 624px" className="object-cover" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => imageRef.current?.click()}
+                disabled={saving}
+                className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-field bg-white px-4 py-8 text-sm text-muted transition-colors hover:border-pine hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-pine"
+              >
+                <ImageIcon className="h-8 w-8 text-subtle" />
+                Choose an image
+              </button>
+            )}
+            {imagePreview && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" icon={Upload} disabled={saving} onClick={() => imageRef.current?.click()}>
+                  {imageFile ? 'Choose a different image' : 'Replace image'}
+                </Button>
+                {imageFile && (
+                  <Button variant="ghost" size="sm" icon={X} disabled={saving} onClick={clearNewImage}>
+                    {section?.imageUrl ? 'Keep the current image' : 'Remove'}
+                  </Button>
+                )}
+              </div>
+            )}
+          </Field>
+        )}
+
+        {isGallery && (
+          <Field
+            label="Photos"
+            htmlFor="section-gallery"
+            required
+            error={errors.gallery}
+            hint={
+              galleryFiles.length > 0
+                ? isEdit && (section?.imageUrls?.length ?? 0) > 0
+                  ? `${galleryFiles.length} new photo${galleryFiles.length === 1 ? '' : 's'} will replace all ${section?.imageUrls?.length} current photos when you save.`
+                  : `${galleryFiles.length} photo${galleryFiles.length === 1 ? '' : 's'} selected.`
+                : isEdit
+                  ? 'Choosing new photos replaces the whole gallery. Leave as is to keep the current photos.'
+                  : 'Select all the photos for the gallery in one go.'
+            }
+          >
+            <input
+              id="section-gallery"
+              ref={galleryRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleGalleryChange}
+              className="sr-only"
+              disabled={saving}
+            />
+            {galleryPreviews.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {galleryPreviews.map((src, i) => (
+                  <div key={`${src}-${i}`} className="relative aspect-square overflow-hidden rounded-lg border border-line bg-stone">
+                    <Image src={src} alt={`Photo ${i + 1}`} fill sizes="160px" className="object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => galleryRef.current?.click()}
+                disabled={saving}
+                className={cn(
+                  'flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed bg-white px-4 py-8 text-sm text-muted transition-colors hover:border-pine hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-pine',
+                  errors.gallery ? 'border-red-300' : 'border-field',
+                )}
+              >
+                <ImageIcon className="h-8 w-8 text-subtle" />
+                Choose photos
+              </button>
+            )}
+            {galleryPreviews.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" icon={Upload} disabled={saving} onClick={() => galleryRef.current?.click()}>
+                  {galleryFiles.length > 0 ? 'Choose different photos' : 'Replace photos'}
+                </Button>
+                {galleryFiles.length > 0 && (
+                  <Button variant="ghost" size="sm" icon={X} disabled={saving} onClick={clearNewGallery}>
+                    {(section?.imageUrls?.length ?? 0) > 0 ? 'Keep the current photos' : 'Clear selection'}
+                  </Button>
+                )}
+              </div>
+            )}
+          </Field>
+        )}
+
+        {submitError && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {submitError}
+          </p>
+        )}
+      </form>
+    </Modal>
   )
 }

@@ -315,8 +315,8 @@ export default function PromoCodesPage() {
       discountValue: parseFloat(form.discountValue),
       minOrderAmount: form.minOrderAmount === '' ? null : parseFloat(form.minOrderAmount),
       maxDiscount: form.discountType === 'PERCENTAGE' && form.maxDiscount !== '' ? parseFloat(form.maxDiscount) : null,
-      usageLimit: form.usageLimit === '' ? null : parseInt(form.usageLimit, 10),
-      perUserLimit: form.perUserLimit === '' ? null : parseInt(form.perUserLimit, 10),
+      usageLimit: form.usageLimit === '' ? null : Number(form.usageLimit),
+      perUserLimit: form.perUserLimit === '' ? null : Number(form.perUserLimit),
       // Start at local midnight, end at local end-of-day so a code is valid through its last day.
       startDate: form.startDate ? new Date(`${form.startDate}T00:00:00`).toISOString() : null,
       endDate: form.endDate ? new Date(`${form.endDate}T23:59:59.999`).toISOString() : null,
@@ -369,12 +369,15 @@ export default function PromoCodesPage() {
   }
 
   const handleDelete = async (c: PromoCode) => {
-    const used = c.usageCount > 0 || (c._count?.orders ?? 0) > 0
+    // The DELETE route decides by linked orders only (not usageCount); mirror that so the dialog never
+    // promises a deactivation and then hard-deletes.
+    const orderCount = c._count?.orders ?? 0
+    const used = orderCount > 0
     const result = { deactivated: false }
     const ok = await confirm({
       title: used ? `Deactivate ${c.code}?` : `Delete ${c.code}?`,
       description: used
-        ? `This code has been used in ${c._count?.orders ?? c.usageCount} order(s), so it cannot be deleted. It will be deactivated instead and customers will no longer be able to apply it.`
+        ? `This code has been used in ${orderCount} order${orderCount === 1 ? '' : 's'}, so it cannot be deleted. It will be deactivated instead and customers will no longer be able to apply it.`
         : `This permanently deletes the promo code "${c.code}". This cannot be undone.`,
       confirmLabel: used ? 'Deactivate' : 'Delete',
       tone: 'danger',
@@ -597,7 +600,7 @@ export default function PromoCodesPage() {
                       {usagePct !== null && (
                         <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-mist">
                           <div
-                            className={`h-full rounded-full ${usagePct >= 100 ? 'bg-orange-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                            className={`h-full rounded-full ${usagePct >= 100 ? 'bg-orange-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-pine'}`}
                             style={{ width: `${usagePct}%` }}
                           />
                         </div>

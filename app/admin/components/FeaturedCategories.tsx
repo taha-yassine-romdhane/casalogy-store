@@ -108,6 +108,12 @@ export default function FeaturedCategories() {
     fetchData()
   }, [fetchData])
 
+  // Retry after a failed load: show the spinner, never the "nothing featured yet" state.
+  const retryLoad = () => {
+    setLoading(true)
+    fetchData()
+  }
+
   const featuredCategoryIds = useMemo(() => new Set(items.map((i) => i.categoryId)), [items])
   const selectableCategories = useMemo(
     () => categories.filter((c) => !featuredCategoryIds.has(c.id) || c.id === editing?.categoryId),
@@ -140,8 +146,9 @@ export default function FeaturedCategories() {
   }
 
   const handleSave = async () => {
+    if (saving) return
     if (!form.categoryId) {
-      setFormError('Please choose a category.')
+      setFormError('Choose a category first.')
       return
     }
     setFormError(null)
@@ -268,7 +275,7 @@ export default function FeaturedCategories() {
       {loading ? (
         <LoadingState label="Loading featured categories…" className="min-h-[200px]" />
       ) : loadError ? (
-        <ErrorState title="Could not load featured categories" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+        <ErrorState title="Could not load featured categories" message={loadError} onRetry={retryLoad} className="min-h-[200px]" />
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line">
           <EmptyState
@@ -289,7 +296,7 @@ export default function FeaturedCategories() {
             const name = item.title || item.category?.name || 'Untitled'
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
+              <li key={item.id} className={`flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
                 <div className="flex flex-col">
                   <button
                     type="button"
@@ -333,7 +340,7 @@ export default function FeaturedCategories() {
                   </p>
                 </div>
 
-                <div className="flex flex-shrink-0 items-center gap-1">
+                <div className="flex w-full flex-shrink-0 items-center justify-end gap-1 sm:w-auto">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -369,7 +376,7 @@ export default function FeaturedCategories() {
         title={editing ? 'Edit featured category' : 'Add featured category'}
         description="Optional overrides replace the category's own name, description and image on the homepage only."
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={closeModal} disabled={saving}>
               Cancel
             </Button>

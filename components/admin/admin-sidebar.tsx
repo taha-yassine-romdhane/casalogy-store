@@ -25,6 +25,7 @@ import {
   ExternalLink,
   Loader2,
   Megaphone,
+  Mail,
   Stamp,
   Minimize2,
 } from 'lucide-react'
@@ -68,6 +69,7 @@ export const sidebarSections: NavSection[] = [
       { name: 'Customers', href: '/admin/customers', icon: Users },
       { name: 'Student Verification', href: '/admin/student-verification', icon: GraduationCap },
       { name: 'Contact Messages', href: '/admin/messages', icon: MessageSquare },
+      { name: 'Newsletter', href: '/admin/newsletter', icon: Mail },
     ],
   },
   {

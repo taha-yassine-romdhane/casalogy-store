@@ -365,6 +365,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [attentionFilter, setAttentionFilter] = useState('')
   const [page, setPage] = useState(1)
 
   const [showAddModal, setShowAddModal] = useState(false)
@@ -394,6 +395,7 @@ export default function ProductsPage() {
       if (search) params.set('search', search)
       if (selectedCategory) params.set('category', selectedCategory)
       if (statusFilter) params.set('isActive', statusFilter)
+      if (attentionFilter) params.set('attention', attentionFilter)
 
       const response = await fetch(`/api/admin/products?${params}`, { cache: 'no-store' })
       const data = await readJsonOrThrow(response, 'Failed to load products')
@@ -407,7 +409,7 @@ export default function ProductsPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [page, search, selectedCategory, statusFilter])
+  }, [page, search, selectedCategory, statusFilter, attentionFilter])
 
   const fetchCounts = useCallback(async () => {
     try {
@@ -570,13 +572,14 @@ export default function ProductsPage() {
 
   /* ----- Derived ----- */
 
-  const hasActiveFilters = Boolean(searchInput || selectedCategory || statusFilter)
+  const hasActiveFilters = Boolean(searchInput || selectedCategory || statusFilter || attentionFilter)
 
   const clearFilters = () => {
     setSearchInput('')
     setSearch('')
     setSelectedCategory('')
     setStatusFilter('')
+    setAttentionFilter('')
     setPage(1)
   }
 
@@ -668,6 +671,21 @@ export default function ProductsPage() {
               <option value="">All statuses</option>
               <option value="true">Active</option>
               <option value="false">Inactive</option>
+            </select>
+            <select
+              aria-label="Show products that need attention"
+              value={attentionFilter}
+              onChange={(e) => {
+                setAttentionFilter(e.target.value)
+                setPage(1)
+              }}
+              className={cn(inputClassName, 'w-auto min-w-[10rem]')}
+            >
+              <option value="">Everything</option>
+              <option value="out-of-stock">Out of stock</option>
+              <option value="no-cost">No cost set</option>
+              <option value="pre-order">Pre-order</option>
+              <option value="drop">Upcoming drop</option>
             </select>
             {hasActiveFilters && (
               <Button variant="ghost" icon={X} onClick={clearFilters}>

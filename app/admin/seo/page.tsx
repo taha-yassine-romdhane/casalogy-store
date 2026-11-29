@@ -1,13 +1,14 @@
 "use client"
 
 import { useState } from 'react'
-import { ExternalLink, FileCode, Globe, Info, Save, Share2 } from 'lucide-react'
+import { ExternalLink, FileCode, Globe, Info, Share2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName, useToast } from '@/components/admin/ui'
+import { Badge, Card, CardHeader, Field, PageContainer, PageHeader, inputClassName } from '@/components/admin/ui'
 
 /* ---------------------------------------------------------------------------
  * NOTE: This section has no backend yet (no Prisma model, no API route).
- * Everything below is local preview state so the intended UX can be reviewed.
+ * The form is shown read-only (inside a disabled <fieldset>) with example values
+ * so the planned layout can be reviewed. Nothing here is loaded or saved.
  * ------------------------------------------------------------------------- */
 
 type TabId = 'general' | 'social' | 'sitemap'
@@ -83,10 +84,10 @@ function PreviewNotice() {
     <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900" role="status">
       <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
       <div className="text-sm">
-        <p className="font-semibold">Preview only — not connected to the database</p>
+        <p className="font-semibold">Not connected yet</p>
         <p className="mt-0.5 text-amber-800">
-          SEO settings have no backend yet. The storefront still uses its built-in metadata. You can explore the form, but
-          nothing you change here is saved and it will reset when you reload the page.
+          This page cannot be edited or saved. The fields show example values, not what the live site uses: the site title,
+          description, sitemap and robots.txt are currently fixed in the store&apos;s code.
         </p>
       </div>
     </div>
@@ -116,8 +117,8 @@ function Toggle({
   onChange: (next: boolean) => void
 }) {
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-line p-4 hover:bg-[#f6f7f4]">
-      <span>
+    <label htmlFor={id} className="flex items-start justify-between gap-4 rounded-lg border border-line p-4">
+      <span className="min-w-0">
         <span className="block text-sm font-medium text-ink">{label}</span>
         {description && <span className="mt-0.5 block text-xs text-muted">{description}</span>}
       </span>
@@ -133,9 +134,7 @@ function Toggle({
 }
 
 export default function SEOSettingsPage() {
-  const toast = useToast()
   const [activeTab, setActiveTab] = useState<TabId>('general')
-  const [dirty, setDirty] = useState(false)
 
   const [general, setGeneral] = useState<GeneralSeo>(INITIAL_GENERAL)
   const [social, setSocial] = useState<SocialSeo>(INITIAL_SOCIAL)
@@ -143,27 +142,12 @@ export default function SEOSettingsPage() {
 
   const updateGeneral = <K extends keyof GeneralSeo>(key: K, value: GeneralSeo[K]) => {
     setGeneral((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
   const updateSocial = <K extends keyof SocialSeo>(key: K, value: SocialSeo[K]) => {
     setSocial((s) => ({ ...s, [key]: value }))
-    setDirty(true)
   }
   const updateSitemap = <K extends keyof SitemapSeo>(key: K, value: SitemapSeo[K]) => {
     setSitemap((s) => ({ ...s, [key]: value }))
-    setDirty(true)
-  }
-
-  const handleSave = () => {
-    // No backend: be honest instead of faking success.
-    toast.warning('Not connected yet', 'This section is not saved to the database yet.')
-  }
-
-  const handleReset = () => {
-    setGeneral(INITIAL_GENERAL)
-    setSocial(INITIAL_SOCIAL)
-    setSitemap(INITIAL_SITEMAP)
-    setDirty(false)
   }
 
   const previewTitle = general.siteTitle || 'Page title'
@@ -174,16 +158,7 @@ export default function SEOSettingsPage() {
       <PageHeader
         title="SEO"
         description="Search engine and social sharing metadata for the storefront."
-        actions={
-          <>
-            <Button variant="secondary" disabled={!dirty} onClick={handleReset}>
-              Discard changes
-            </Button>
-            <Button icon={Save} onClick={handleSave}>
-              Save changes
-            </Button>
-          </>
-        }
+        actions={<Badge tone="amber">Not connected yet</Badge>}
       />
 
       <PreviewNotice />
@@ -213,6 +188,8 @@ export default function SEOSettingsPage() {
         </nav>
       </div>
 
+      {/* Read-only: a disabled fieldset disables every input inside it. Links still work. */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0 [&_label]:cursor-not-allowed">
       {activeTab === 'general' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2">
@@ -281,7 +258,7 @@ export default function SEOSettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Search preview" description="How the homepage may appear in Google results." />
+            <CardHeader title="Search preview" description="How these example values would look in Google results." />
             <div className="rounded-lg border border-line bg-[#f6f7f4] p-4">
               <p className="truncate text-xs text-pine">{general.canonicalUrl || SITE_URL}</p>
               <p className="mt-1 line-clamp-2 text-base font-medium text-pine">{previewTitle}</p>
@@ -337,7 +314,7 @@ export default function SEOSettingsPage() {
           <Card>
             <CardHeader title="Share preview" />
             <div className="overflow-hidden rounded-lg border border-line">
-              <div className="flex aspect-[1.91/1] items-center justify-center bg-mist text-xs text-subtle">
+              <div className="flex aspect-[1.91/1] items-center justify-center break-all bg-mist px-2 text-center text-xs text-subtle">
                 {social.ogImage ? social.ogImage : 'No image'}
               </div>
               <div className="bg-[#f6f7f4] p-3">
@@ -358,12 +335,12 @@ export default function SEOSettingsPage() {
               description="Which URLs are listed for search engines."
               actions={
                 <a
-                  href={`${general.canonicalUrl || SITE_URL}/sitemap.xml`}
+                  href="/sitemap.xml"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
                 >
-                  Open sitemap.xml
+                  Open the live sitemap.xml
                   <ExternalLink className="h-4 w-4" />
                 </a>
               }
@@ -389,7 +366,21 @@ export default function SEOSettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="robots.txt" description="Tells crawlers which paths they may visit." />
+            <CardHeader
+              title="robots.txt"
+              description="Tells crawlers which paths they may visit."
+              actions={
+                <a
+                  href="/robots.txt"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
+                >
+                  Open the live robots.txt
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              }
+            />
             <Field label="robots.txt content" htmlFor="robots">
               <textarea
                 id="robots"
@@ -404,6 +395,7 @@ export default function SEOSettingsPage() {
           </Card>
         </div>
       )}
+      </fieldset>
     </PageContainer>
   )
 }

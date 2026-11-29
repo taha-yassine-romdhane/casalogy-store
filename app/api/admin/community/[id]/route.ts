@@ -15,9 +15,15 @@ export async function PATCH(
     if (contentType.includes('application/json')) {
       // Simple field update (toggle active, reorder)
       const body = await request.json()
+      const data: { isActive?: boolean; sortOrder?: number } = {}
+      if (typeof body.isActive === 'boolean') data.isActive = body.isActive
+      if (Number.isInteger(body.sortOrder)) data.sortOrder = body.sortOrder
+      if (Object.keys(data).length === 0) {
+        return NextResponse.json({ error: 'Nothing to update' }, { status: 400 })
+      }
       const section = await prisma.communitySection.update({
         where: { id },
-        data: body,
+        data,
       })
       return NextResponse.json({ section })
     }

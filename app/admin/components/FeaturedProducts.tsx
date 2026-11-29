@@ -154,6 +154,12 @@ export default function FeaturedProducts() {
     fetchData()
   }, [fetchData])
 
+  // Retry after a failed load: show the spinner, never the "nothing featured yet" state.
+  const retryLoad = () => {
+    setLoading(true)
+    fetchData()
+  }
+
   const featuredIds = useMemo(() => new Set(items.map((i) => i.productId)), [items])
 
   // Search products while the add modal is open (empty query shows the most recent products).
@@ -206,7 +212,7 @@ export default function FeaturedProducts() {
   }
 
   const handleSave = async () => {
-    if (!editing && !selected) return
+    if (saving || (!editing && !selected)) return
     setSaving(true)
     try {
       const url = editing ? `/api/admin/homepage/featured-products?id=${editing.id}` : '/api/admin/homepage/featured-products'
@@ -323,7 +329,7 @@ export default function FeaturedProducts() {
       {loading ? (
         <LoadingState label="Loading featured products…" className="min-h-[200px]" />
       ) : loadError ? (
-        <ErrorState title="Could not load featured products" message={loadError} onRetry={fetchData} className="min-h-[200px]" />
+        <ErrorState title="Could not load featured products" message={loadError} onRetry={retryLoad} className="min-h-[200px]" />
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line">
           <EmptyState
@@ -344,7 +350,7 @@ export default function FeaturedProducts() {
             const name = item.title || product?.name || 'Unknown product'
             const busy = busyId === item.id
             return (
-              <li key={item.id} className={`flex items-center gap-3 p-3 sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
+              <li key={item.id} className={`flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:gap-4 ${item.isActive ? '' : 'bg-[#f6f7f4]/60'}`}>
                 <div className="flex flex-col">
                   <button
                     type="button"
@@ -387,7 +393,7 @@ export default function FeaturedProducts() {
                   </p>
                 </div>
 
-                <div className="flex flex-shrink-0 items-center gap-1">
+                <div className="flex w-full flex-shrink-0 items-center justify-end gap-1 sm:w-auto">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -423,7 +429,7 @@ export default function FeaturedProducts() {
         title={editing ? 'Edit featured product' : 'Add featured product'}
         description={editing ? undefined : 'Search by name or SKU, pick a product, then optionally customise how it appears.'}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={closeModal} disabled={saving}>
               Cancel
             </Button>

@@ -142,12 +142,14 @@ export default function ImagesPage() {
       const data = (await res.json()) as ImageFile[]
       setImages(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load images')
+      const message = err instanceof Error ? err.message : 'Failed to load images'
+      if (silent) toast.error('Could not refresh the media library', `${message}. The grid below may be out of date.`)
+      else setError(message)
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchImages()
@@ -263,9 +265,11 @@ export default function ImagesPage() {
 
   const handleDelete = async (img: ImageFile) => {
     const ok = await confirm({
-      title: 'Delete this image?',
-      description: `"${img.originalName}" (${formatBytes(img.size)}) will be permanently removed from the server. Any page or product still using this URL will show a broken image.`,
-      confirmLabel: 'Delete',
+      title: img.isUsed ? 'Delete an image that is in use?' : 'Delete this image?',
+      description: img.isUsed
+        ? `"${img.originalName}" (${formatBytes(img.size)}) is currently used in: ${img.usedIn.join(', ') || 'the store'}. Deleting it removes the file from the server and those places will show a broken image.`
+        : `"${img.originalName}" (${formatBytes(img.size)}) will be permanently removed from the server. "Unused" only covers products, categories, the homepage, logos, community and testimonials, so check it is not used anywhere else first.`,
+      confirmLabel: img.isUsed ? 'Delete anyway' : 'Delete',
       tone: 'danger',
       onConfirm: async () => {
         setDeletingId(img.id)
@@ -377,7 +381,7 @@ export default function ImagesPage() {
         {queue.length > 0 && (
           <ul className="mx-auto mt-4 max-w-xl space-y-1.5 text-left">
             {queue.map((q) => (
-              <li key={q.id} className="flex items-center gap-3 rounded-lg border border-line bg-[#f6f7f4] px-3 py-2 text-xs">
+              <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-[#f6f7f4] px-3 py-2 text-xs sm:flex-nowrap">
                 {q.status === 'uploading' && <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-muted" />}
                 {q.status === 'pending' && <div className="h-4 w-4 flex-shrink-0 rounded-full border-2 border-field" />}
                 {q.status === 'done' && <Check className="h-4 w-4 flex-shrink-0 text-pine" />}
@@ -386,7 +390,7 @@ export default function ImagesPage() {
                 <span className="flex-shrink-0 text-muted">{formatBytes(q.size)}</span>
                 {q.status === 'error' && (
                   <>
-                    <span className="flex-shrink-0 text-red-600">{q.error}</span>
+                    <span className="order-last w-full text-red-600 sm:order-none sm:w-auto sm:flex-shrink-0">{q.error}</span>
                     <button
                       type="button"
                       aria-label="Dismiss"
@@ -457,11 +461,11 @@ export default function ImagesPage() {
         <Card padded={false}>
           <EmptyState
             icon={ImageIcon}
-            title={images.length === 0 ? 'No images yet' : 'No images match your search'}
+            title={images.length === 0 ? 'No images yet' : 'No images match your filters'}
             description={
               images.length === 0
                 ? 'Upload your first image using the area above or the Upload button.'
-                : 'Try a different filename or clear the search.'
+                : 'Try a different filename or clear the search and usage filter.'
             }
             action={
               images.length === 0 ? (
@@ -469,8 +473,14 @@ export default function ImagesPage() {
                   Upload your first image
                 </Button>
               ) : (
-                <Button variant="secondary" onClick={() => setSearch('')}>
-                  Clear search
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setUsageFilter('all')
+                  }}
+                >
+                  Clear filters
                 </Button>
               )
             }

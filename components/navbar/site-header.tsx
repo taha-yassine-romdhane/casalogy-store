@@ -249,7 +249,7 @@ export function SiteHeader() {
       </nav>
 
       {/* Mobile menu: outside <nav> so the header's blur does not trap the fixed panel */}
-      <div className={cn("lg:hidden fixed inset-0 z-[60]", !isMobileMenuOpen && "pointer-events-none")} aria-hidden={!isMobileMenuOpen}>
+      <div className={cn("lg:hidden fixed inset-0 z-[60] overflow-hidden", !isMobileMenuOpen && "pointer-events-none")} aria-hidden={!isMobileMenuOpen}>
         <button
           type="button"
           aria-label="Close menu"

@@ -198,7 +198,7 @@ export default function StudentVerificationPage() {
   const approve = async (s: PendingStudent) => {
     const ok = await confirm({
       title: `Approve ${fullName(s)} as a student?`,
-      description: 'The customer will immediately receive the student discount on future orders.',
+      description: 'The account will be marked as a verified student and shown as such on the customer\'s profile. No discount is applied automatically at checkout.',
       confirmLabel: 'Approve',
       tone: 'default',
       onConfirm: () => postAction(s.id, 'approve'),
@@ -216,7 +216,7 @@ export default function StudentVerificationPage() {
     const ok = await confirm({
       title: `Reject ${fullName(s)}'s application?`,
       description:
-        'The uploaded ID documents and faculty will be removed and the account will revert to a regular (non-student) customer. The customer can re-apply by uploading new documents.',
+        'The uploaded ID documents and faculty will be removed and the account will revert to a regular (non-student) customer. This cannot be undone from the admin.',
       confirmLabel: 'Reject application',
       tone: 'danger',
       onConfirm: () => postAction(s.id, 'reject'),
@@ -254,6 +254,10 @@ export default function StudentVerificationPage() {
     { key: 'pending', label: 'Pending', count: pending.length },
     { key: 'verified', label: 'Verified', count: verified.length },
   ]
+  // The API only returns the 10 most recently verified students, so 10 means "10 or more".
+  const verifiedCapped = verified.length >= 10
+  const verifiedLabel = verifiedCapped ? `${verified.length}+` : verified.length
+  const verifiedThisMonthLabel = verifiedCapped && verifiedThisMonth === verified.length ? `${verifiedThisMonth}+` : verifiedThisMonth
 
   return (
     <PageContainer>
@@ -278,13 +282,13 @@ export default function StudentVerificationPage() {
         />
         <StatCard
           label="Verified students"
-          value={verified.length}
+          value={verifiedLabel}
           icon={ClipboardCheck}
           color="emerald"
-          hint="Most recent 10 shown"
+          hint={verifiedCapped ? 'Only the 10 most recent are listed' : 'All verified students'}
           onClick={() => setTab('verified')}
         />
-        <StatCard label="Verified this month" value={verifiedThisMonth} icon={GraduationCap} color="violet" hint="Of the recent approvals" />
+        <StatCard label="Verified this month" value={verifiedThisMonthLabel} icon={GraduationCap} color="violet" hint="Among the listed approvals" />
       </div>
 
       {/* Toolbar: tabs + search */}
@@ -308,7 +312,7 @@ export default function StudentVerificationPage() {
                     tab === t.key && t.key === 'pending' && t.count > 0 ? 'bg-amber-100 text-amber-800' : 'bg-stone text-ink'
                   }`}
                 >
-                  {t.count}
+                  {t.key === 'verified' ? verifiedLabel : t.count}
                 </span>
               </button>
             ))}
@@ -342,7 +346,7 @@ export default function StudentVerificationPage() {
                 <th className={thClassName}>Student</th>
                 <th className={thClassName}>Faculty</th>
                 <th className={thClassName}>ID documents</th>
-                <th className={thClassName}>Applied</th>
+                <th className={thClassName}>Registered</th>
                 <th className={`${thClassName} text-right`}>Decision</th>
               </tr>
             </thead>
@@ -500,7 +504,7 @@ export default function StudentVerificationPage() {
         footer={
           preview && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted">Applied {formatDateTime(preview.createdAt)}</p>
+              <p className="text-xs text-muted">Account created {formatDateTime(preview.createdAt)}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" icon={X} loading={processingId === preview.id} onClick={() => reject(preview)} className="text-red-600 hover:bg-red-50">
                   Reject
