@@ -34,6 +34,9 @@ export interface ModalProps {
  * Accessible modal dialog: closes on Escape and backdrop click, locks body scroll,
  * scrolls its own body when content is tall, and keeps header/footer visible.
  */
+/** Open dialogs, oldest first. Escape closes only the last one. */
+const openModals: symbol[] = []
+
 export function Modal({
   open,
   onClose,
@@ -53,8 +56,12 @@ export function Modal({
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
+    const token = Symbol('modal')
+    openModals.push(token)
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !locked) {
+      if (event.key !== 'Escape' || openModals[openModals.length - 1] !== token) return
+      if (!locked) {
         event.stopPropagation()
         onClose()
       }
@@ -70,6 +77,8 @@ export function Modal({
     return () => {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKey)
+      const index = openModals.indexOf(token)
+      if (index !== -1) openModals.splice(index, 1)
     }
   }, [open, locked, onClose])
 
@@ -77,7 +86,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-ink/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (!locked && event.target === event.currentTarget) onClose()
       }}
@@ -96,21 +105,21 @@ export function Modal({
         )}
       >
         {(title || description) && (
-          <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
               {title && (
-                <h2 id="admin-modal-title" className="text-lg font-semibold text-slate-900">
+                <h2 id="admin-modal-title" className="text-lg font-semibold text-ink">
                   {title}
                 </h2>
               )}
-              {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+              {description && <p className="mt-1 text-sm text-muted">{description}</p>}
             </div>
             <button
               type="button"
               data-modal-close
               onClick={onClose}
               disabled={locked}
-              className="-m-2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+              className="-m-2 rounded-lg p-2 text-subtle transition-colors hover:bg-mist hover:text-muted disabled:opacity-50"
               aria-label="Close dialog"
             >
               <X className="h-5 w-5" />
@@ -119,7 +128,7 @@ export function Modal({
         )}
         <div className={cn('flex-1 overflow-y-auto px-6 py-5', bodyClassName)}>{children}</div>
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end sm:gap-3 rounded-b-xl">
+          <div className="flex flex-col-reverse gap-2 border-t border-line bg-[#f6f7f4] px-6 py-4 sm:flex-row sm:justify-end sm:gap-3 rounded-b-xl">
             {footer}
           </div>
         )}

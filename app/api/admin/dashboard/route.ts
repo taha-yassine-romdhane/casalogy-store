@@ -31,6 +31,9 @@ export async function GET() {
       lastMonthOrders,
       currentMonthRevenue,
       lastMonthRevenue,
+      outOfStockProducts,
+      lowStockVariants,
+      productsWithoutCost,
     ] = await Promise.all([
       prisma.product.count({ where: { isActive: true } }),
       prisma.user.count({ where: { role: 'CLIENT' } }),
@@ -64,6 +67,10 @@ export async function GET() {
       prisma.order.count({ where: lastMonth }),
       prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: 'PAID', ...thisMonth } }),
       prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: 'PAID', ...lastMonth } }),
+      // Stock and margin health
+      prisma.product.count({ where: { isActive: true, isPreOrder: false, variants: { none: { quantity: { gt: 0 } } } } }),
+      prisma.productVariant.count({ where: { isActive: true, quantity: { gt: 0, lte: 5 }, product: { isActive: true } } }),
+      prisma.product.count({ where: { isActive: true, costPrice: null } }),
     ])
 
     const recentActivity = [
@@ -97,6 +104,9 @@ export async function GET() {
       pendingStudentVerifications,
       pendingOrders,
       unreadMessages,
+      outOfStockProducts,
+      lowStockVariants,
+      productsWithoutCost,
       thisMonth: {
         products: currentMonthProducts,
         users: currentMonthUsers,

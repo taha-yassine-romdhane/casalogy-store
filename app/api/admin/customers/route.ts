@@ -89,7 +89,10 @@ export async function GET(request: NextRequest) {
     const customersWithStats = customers.map(customer => {
       const orders = customer.orders || []
       const totalOrders = orders.length
-      const totalSpent = orders.reduce((sum, order) => sum + Number(order.total), 0)
+      // Cancelled and returned orders were never paid for
+      const totalSpent = orders
+        .filter(order => order.status !== 'CANCELLED' && order.status !== 'RETURNED')
+        .reduce((sum, order) => sum + Number(order.total), 0)
       const sortedOrders = [...orders].sort((a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       )
@@ -215,7 +218,18 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    // Delete customer (this will cascade delete related data due to Prisma relations)
+    // Orders must keep their customer, so an account with orders cannot be deleted
+    const orderCount = await prisma.order.count({ where: { userId: customerId } })
+    if (orderCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `This customer has ${orderCount} order${orderCount === 1 ? '' : 's'} and cannot be deleted. Deactivate the account instead.`
+        },
+        { status: 409 }
+      )
+    }
+
     await prisma.user.delete({
       where: { id: customerId }
     })

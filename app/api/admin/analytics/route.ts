@@ -81,6 +81,74 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where: { role: 'CLIENT' } }),
     ])
 
+    // ---- Delivered / cancelled orders and profit -------------------------
+    const [deliveredAgg, cancelledAgg, deliveredItems] = await Promise.all([
+      prisma.order.aggregate({ _sum: { total: true, shippingCost: true }, _count: true, where: { status: 'DELIVERED', createdAt: inCurrent } }),
+      prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { status: 'CANCELLED', createdAt: inCurrent } }),
+      prisma.orderItem.findMany({
+        where: { order: { status: 'DELIVERED', createdAt: inCurrent } },
+        select: {
+          productId: true,
+          quantity: true,
+          price: true,
+          costPrice: true,
+          product: { select: { name: true, sku: true, costPrice: true } },
+        },
+      }),
+    ])
+
+    const deliveredByProduct = new Map<
+      string,
+      { name: string; sku: string; units: number; revenue: number; cost: number; unitsWithoutCost: number }
+    >()
+    for (const item of deliveredItems) {
+      const entry = deliveredByProduct.get(item.productId) ?? {
+        name: item.product?.name ?? 'Unknown product',
+        sku: item.product?.sku ?? '',
+        units: 0,
+        revenue: 0,
+        cost: 0,
+        unitsWithoutCost: 0,
+      }
+      // Cost recorded on the order line; older lines fall back to the product's current cost
+      const unitCost = item.costPrice ?? item.product?.costPrice ?? null
+      entry.units += item.quantity
+      entry.revenue += toNumber(item.price) * item.quantity
+      if (unitCost === null) entry.unitsWithoutCost += item.quantity
+      else entry.cost += toNumber(unitCost) * item.quantity
+      deliveredByProduct.set(item.productId, entry)
+    }
+
+    const productSales = [...deliveredByProduct.entries()]
+      .sort((a, b) => b[1].units - a[1].units)
+      .map(([id, p]) => ({
+        id,
+        name: p.name,
+        sku: p.sku,
+        units: p.units,
+        revenue: round(p.revenue),
+        cost: round(p.cost),
+        // Only meaningful when every piece has a cost
+        profit: p.unitsWithoutCost === 0 ? round(p.revenue - p.cost) : null,
+        unitsWithoutCost: p.unitsWithoutCost,
+      }))
+
+    // Order totals include the delivery fee, which is not product revenue
+    const deliveredRevenue = toNumber(deliveredAgg._sum.total) - toNumber(deliveredAgg._sum.shippingCost)
+    const deliveredCost = productSales.reduce((sum, p) => sum + p.cost, 0)
+    const sales = {
+      delivered: {
+        orders: deliveredAgg._count,
+        revenue: round(deliveredRevenue),
+        units: productSales.reduce((sum, p) => sum + p.units, 0),
+      },
+      cancelled: { orders: cancelledAgg._count, value: round(toNumber(cancelledAgg._sum.total)) },
+      cost: round(deliveredCost),
+      // Delivered order totals (after discounts) minus the cost of the pieces
+      profit: round(deliveredRevenue - deliveredCost),
+      unitsWithoutCost: productSales.reduce((sum, p) => sum + p.unitsWithoutCost, 0),
+    }
+
     // ---- KPIs ------------------------------------------------------------
     const currentRevenue = toNumber(currentPaid._sum.total)
     const previousRevenue = toNumber(previousPaid._sum.total)
@@ -229,6 +297,8 @@ export async function GET(request: NextRequest) {
       categories,
       customerSegments,
       insights,
+      sales,
+      productSales,
     })
   } catch (error) {
     console.error('Analytics API Error:', error)

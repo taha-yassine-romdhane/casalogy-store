@@ -315,8 +315,8 @@ export default function PromoCodesPage() {
       discountValue: parseFloat(form.discountValue),
       minOrderAmount: form.minOrderAmount === '' ? null : parseFloat(form.minOrderAmount),
       maxDiscount: form.discountType === 'PERCENTAGE' && form.maxDiscount !== '' ? parseFloat(form.maxDiscount) : null,
-      usageLimit: form.usageLimit === '' ? null : parseInt(form.usageLimit, 10),
-      perUserLimit: form.perUserLimit === '' ? null : parseInt(form.perUserLimit, 10),
+      usageLimit: form.usageLimit === '' ? null : Number(form.usageLimit),
+      perUserLimit: form.perUserLimit === '' ? null : Number(form.perUserLimit),
       // Start at local midnight, end at local end-of-day so a code is valid through its last day.
       startDate: form.startDate ? new Date(`${form.startDate}T00:00:00`).toISOString() : null,
       endDate: form.endDate ? new Date(`${form.endDate}T23:59:59.999`).toISOString() : null,
@@ -369,12 +369,15 @@ export default function PromoCodesPage() {
   }
 
   const handleDelete = async (c: PromoCode) => {
-    const used = c.usageCount > 0 || (c._count?.orders ?? 0) > 0
+    // The DELETE route decides by linked orders only (not usageCount); mirror that so the dialog never
+    // promises a deactivation and then hard-deletes.
+    const orderCount = c._count?.orders ?? 0
+    const used = orderCount > 0
     const result = { deactivated: false }
     const ok = await confirm({
       title: used ? `Deactivate ${c.code}?` : `Delete ${c.code}?`,
       description: used
-        ? `This code has been used in ${c._count?.orders ?? c.usageCount} order(s), so it cannot be deleted. It will be deactivated instead and customers will no longer be able to apply it.`
+        ? `This code has been used in ${orderCount} order${orderCount === 1 ? '' : 's'}, so it cannot be deleted. It will be deactivated instead and customers will no longer be able to apply it.`
         : `This permanently deletes the promo code "${c.code}". This cannot be undone.`,
       confirmLabel: used ? 'Deactivate' : 'Delete',
       tone: 'danger',
@@ -471,7 +474,7 @@ export default function PromoCodesPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[2fr_1fr_1fr]">
           <Field label="Search" htmlFor="promo-search">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
               <input
                 id="promo-search"
                 type="search"
@@ -500,10 +503,10 @@ export default function PromoCodesPage() {
             </select>
           </Field>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
           <span>
-            Showing <span className="font-medium text-slate-700">{filtered.length}</span> of{' '}
-            <span className="font-medium text-slate-700">{promoCodes.length}</span> codes
+            Showing <span className="font-medium text-ink">{filtered.length}</span> of{' '}
+            <span className="font-medium text-ink">{promoCodes.length}</span> codes
           </span>
           {hasFilters && (
             <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
@@ -526,7 +529,7 @@ export default function PromoCodesPage() {
               <th className={`${thClassName} text-right`}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-0">
@@ -564,54 +567,54 @@ export default function PromoCodesPage() {
                 const maxDisc = toNumber(c.maxDiscount)
                 const usagePct = c.usageLimit ? Math.min(100, Math.round((c.usageCount / c.usageLimit) * 100)) : null
                 return (
-                  <tr key={c.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={c.id} className="transition-colors hover:bg-[#f6f7f4]">
                     <td className={tdClassName}>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-sm font-semibold text-slate-900">{c.code}</span>
+                        <span className="font-mono text-sm font-semibold text-ink">{c.code}</span>
                         <button
                           type="button"
                           onClick={() => copyCode(c.code)}
                           aria-label={`Copy code ${c.code}`}
-                          className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+                          className="rounded p-1 text-subtle transition-colors hover:bg-stone hover:text-ink"
                         >
-                          {copiedCode === c.code ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedCode === c.code ? <Check className="h-3.5 w-3.5 text-pine" /> : <Copy className="h-3.5 w-3.5" />}
                         </button>
                       </div>
-                      {c.description && <p className="mt-0.5 max-w-xs truncate text-xs text-slate-500">{c.description}</p>}
+                      {c.description && <p className="mt-0.5 max-w-xs truncate text-xs text-muted">{c.description}</p>}
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap`}>
                       <div className="flex items-center gap-2">
                         <Badge tone={c.discountType === 'PERCENTAGE' ? 'violet' : 'blue'}>{c.discountType === 'PERCENTAGE' ? '%' : 'TND'}</Badge>
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-ink">
                           {c.discountType === 'PERCENTAGE' ? `${toNumber(c.discountValue) ?? 0}% off` : `${money(c.discountValue)} off`}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {minOrder !== null && minOrder > 0 ? `Min. order ${money(minOrder)}` : 'No minimum'}
                         {c.discountType === 'PERCENTAGE' && maxDisc !== null && ` · Max ${money(maxDisc)}`}
                       </p>
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap`}>
-                      <span className="font-medium text-slate-900">{c.usageCount}</span>
-                      <span className="text-slate-500">{c.usageLimit ? ` / ${c.usageLimit}` : ' / ∞'}</span>
+                      <span className="font-medium text-ink">{c.usageCount}</span>
+                      <span className="text-muted">{c.usageLimit ? ` / ${c.usageLimit}` : ' / ∞'}</span>
                       {usagePct !== null && (
-                        <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                        <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-mist">
                           <div
-                            className={`h-full rounded-full ${usagePct >= 100 ? 'bg-orange-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                            className={`h-full rounded-full ${usagePct >= 100 ? 'bg-orange-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-pine'}`}
                             style={{ width: `${usagePct}%` }}
                           />
                         </div>
                       )}
-                      {c.perUserLimit && <p className="mt-0.5 text-xs text-slate-500">{c.perUserLimit} per customer</p>}
+                      {c.perUserLimit && <p className="mt-0.5 text-xs text-muted">{c.perUserLimit} per customer</p>}
                     </td>
-                    <td className={`${tdClassName} whitespace-nowrap text-slate-600`}>
+                    <td className={`${tdClassName} whitespace-nowrap text-muted`}>
                       {c.startDate || c.endDate ? (
                         <>
                           <div>{c.startDate ? formatDate(c.startDate) : 'Any time'}</div>
-                          <div className="text-xs text-slate-500">to {c.endDate ? formatDate(c.endDate) : 'no end date'}</div>
+                          <div className="text-xs text-muted">to {c.endDate ? formatDate(c.endDate) : 'no end date'}</div>
                         </>
                       ) : (
-                        <span className="text-slate-500">No date limit</span>
+                        <span className="text-muted">No date limit</span>
                       )}
                     </td>
                     <td className={tdClassName}>
@@ -625,7 +628,7 @@ export default function PromoCodesPage() {
                           icon={Power}
                           onClick={() => toggleActive(c)}
                           loading={busy}
-                          className={c.isActive ? 'text-emerald-700 hover:bg-emerald-50' : undefined}
+                          className={c.isActive ? 'text-pine hover:bg-[#edf7f2]' : undefined}
                           aria-label={c.isActive ? `Deactivate ${c.code}` : `Activate ${c.code}`}
                         >
                           {c.isActive ? 'Deactivate' : 'Activate'}
@@ -821,18 +824,18 @@ export default function PromoCodesPage() {
             </Field>
           </div>
 
-          <label htmlFor="promo-active" className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+          <label htmlFor="promo-active" className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 hover:bg-[#f6f7f4]">
             <input
               id="promo-active"
               type="checkbox"
               checked={form.isActive}
               onChange={(e) => setField('isActive', e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
+              className="mt-0.5 h-4 w-4 rounded border-field text-ink focus:ring-pine"
               disabled={saving}
             />
             <span>
-              <span className="block text-sm font-medium text-slate-900">Active</span>
-              <span className="block text-xs text-slate-500">Inactive codes are rejected at checkout regardless of dates.</span>
+              <span className="block text-sm font-medium text-ink">Active</span>
+              <span className="block text-xs text-muted">Inactive codes are rejected at checkout regardless of dates.</span>
             </span>
           </label>
         </form>

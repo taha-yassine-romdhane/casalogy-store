@@ -4,24 +4,24 @@ import { Shield, Lock, Eye, FileText, Mail, Phone } from 'lucide-react'
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-paper">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-blue-50 to-gray-50 py-16">
+      <section className="bg-gradient-to-br from-mist to-gray-50 py-16">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
             <div className="flex justify-center mb-6">
-              <div className="bg-blue-600 p-4 rounded-full">
+              <div className="bg-ink p-4 rounded-full">
                 <Shield className="w-12 h-12 text-white" />
               </div>
             </div>
-            <h1 className="text-4xl lg:text-5xl font-bold text-[#282828] mb-6">
-              Privacy <span className="text-blue-600">Policy</span>
+            <h1 className="text-4xl lg:text-5xl font-normal tracking-[-0.03em] text-ink mb-6">
+              Privacy <span className="text-pine">Policy</span>
             </h1>
-            <p className="text-xl text-gray-700">
+            <p className="text-xl text-ink">
               Your privacy is important to us. Learn how we collect, use, and protect your personal information 
               when you use Casalogy's medical wear services in Tunisia.
             </p>
-            <p className="text-sm text-gray-600 mt-4">
+            <p className="text-sm text-muted mt-4">
               Last updated: January 15, 2025
             </p>
           </div>
@@ -31,11 +31,11 @@ export default function PrivacyPage() {
       {/* Privacy Content */}
       <section className="py-16">
         <div className="max-w-4xl mx-auto px-4 lg:px-8">
-          <div className="bg-white rounded-lg p-8 border border-gray-200">
+          <div className="bg-white rounded-lg p-8 border border-line">
             {/* Introduction */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-4">Introduction</h2>
-              <p className="text-gray-700 leading-relaxed">
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-4">Introduction</h2>
+              <p className="text-ink leading-relaxed">
                 Casalogy ("we," "our," or "us") respects your privacy and is committed to protecting your personal data. 
                 This privacy policy explains how we collect, use, disclose, and safeguard your information when you visit 
                 our website and use our services for medical clothing in Tunisia.
@@ -45,17 +45,17 @@ export default function PrivacyPage() {
             {/* Information We Collect */}
             <div className="mb-12">
               <div className="flex items-center mb-6">
-                <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
-                  <Eye className="w-5 h-5 text-blue-600" />
+                <div className="w-8 h-8 bg-mint rounded-lg flex items-center justify-center mr-3">
+                  <Eye className="w-5 h-5 text-pine" />
                 </div>
-                <h2 className="text-2xl font-bold text-[#282828]">Information We Collect</h2>
+                <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">Information We Collect</h2>
               </div>
 
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-3">Personal Information</h3>
-                  <p className="text-gray-700 mb-3">We may collect the following personal information:</p>
-                  <ul className="list-disc pl-6 space-y-2 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-3">Personal Information</h3>
+                  <p className="text-ink mb-3">We may collect the following personal information:</p>
+                  <ul className="list-disc pl-6 space-y-2 text-ink">
                     <li>Name, email address, and phone number</li>
                     <li>Shipping and billing addresses within Tunisia</li>
                     <li>Payment information (processed securely through third-party providers)</li>
@@ -66,8 +66,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-3">Technical Information</h3>
-                  <ul className="list-disc pl-6 space-y-2 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-3">Technical Information</h3>
+                  <ul className="list-disc pl-6 space-y-2 text-ink">
                     <li>IP address and browser information</li>
                     <li>Device type and operating system</li>
                     <li>Website usage patterns and preferences</li>
@@ -77,8 +77,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-3">Medical Professional Information</h3>
-                  <ul className="list-disc pl-6 space-y-2 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-3">Medical Professional Information</h3>
+                  <ul className="list-disc pl-6 space-y-2 text-ink">
                     <li>Medical institution affiliation</li>
                     <li>Professional license information (if provided)</li>
                     <li>Department or specialty area</li>
@@ -91,16 +91,16 @@ export default function PrivacyPage() {
             {/* How We Use Information */}
             <div className="mb-12">
               <div className="flex items-center mb-6">
-                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                  <FileText className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-[#edf7f2] rounded-lg flex items-center justify-center mr-3">
+                  <FileText className="w-5 h-5 text-pine" />
                 </div>
-                <h2 className="text-2xl font-bold text-[#282828]">How We Use Your Information</h2>
+                <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">How We Use Your Information</h2>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Order Processing & Fulfillment</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Order Processing & Fulfillment</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Process and fulfill your orders</li>
                     <li>Coordinate delivery within Tunisia</li>
                     <li>Handle returns and exchanges</li>
@@ -109,8 +109,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Account Management</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Account Management</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Create and maintain your account</li>
                     <li>Verify student or professional status for discounts</li>
                     <li>Personalize your shopping experience</li>
@@ -119,8 +119,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Communication</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Communication</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Send order confirmations and shipping updates</li>
                     <li>Provide customer service support</li>
                     <li>Send promotional offers (with your consent)</li>
@@ -129,8 +129,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Business Operations</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Business Operations</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Improve our website and services</li>
                     <li>Analyze customer preferences and trends</li>
                     <li>Prevent fraud and ensure security</li>
@@ -142,16 +142,16 @@ export default function PrivacyPage() {
 
             {/* Information Sharing */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Information Sharing and Disclosure</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Information Sharing and Disclosure</h2>
               
               <div className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-ink">
                   We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following circumstances:
                 </p>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Service Providers</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Service Providers</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Payment processors for secure transaction handling</li>
                     <li>Shipping companies for order delivery in Tunisia</li>
                     <li>Email service providers for communication</li>
@@ -160,8 +160,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Legal Requirements</h3>
-                  <ul className="list-disc pl-6 space-y-1 text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Legal Requirements</h3>
+                  <ul className="list-disc pl-6 space-y-1 text-ink">
                     <li>Compliance with Tunisian laws and regulations</li>
                     <li>Response to legal processes or government requests</li>
                     <li>Protection of our rights and property</li>
@@ -170,8 +170,8 @@ export default function PrivacyPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-[#282828] mb-2">Business Transfers</h3>
-                  <p className="text-gray-700">
+                  <h3 className="text-lg font-medium text-ink mb-2">Business Transfers</h3>
+                  <p className="text-ink">
                     In the event of a merger, acquisition, or sale of business assets, your information may be transferred 
                     as part of the transaction, subject to the same privacy protections.
                   </p>
@@ -182,18 +182,18 @@ export default function PrivacyPage() {
             {/* Data Security */}
             <div className="mb-12">
               <div className="flex items-center mb-6">
-                <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center mr-3">
-                  <Lock className="w-5 h-5 text-purple-600" />
+                <div className="w-8 h-8 bg-mint rounded-lg flex items-center justify-center mr-3">
+                  <Lock className="w-5 h-5 text-pine" />
                 </div>
-                <h2 className="text-2xl font-bold text-[#282828]">Data Security</h2>
+                <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">Data Security</h2>
               </div>
 
               <div className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-ink">
                   We implement appropriate technical and organizational measures to protect your personal information:
                 </p>
 
-                <ul className="list-disc pl-6 space-y-2 text-gray-700">
+                <ul className="list-disc pl-6 space-y-2 text-ink">
                   <li>SSL encryption for all data transmission</li>
                   <li>Secure payment processing through certified providers</li>
                   <li>Regular security audits and updates</li>
@@ -213,17 +213,17 @@ export default function PrivacyPage() {
 
             {/* Your Rights */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Your Rights and Choices</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Your Rights and Choices</h2>
               
               <div className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-ink">
                   Under Tunisian data protection laws, you have the following rights regarding your personal information:
                 </p>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Access and Portability</h3>
-                    <ul className="list-disc pl-6 space-y-1 text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Access and Portability</h3>
+                    <ul className="list-disc pl-6 space-y-1 text-ink text-sm">
                       <li>Request a copy of your personal data</li>
                       <li>Receive your data in a portable format</li>
                       <li>Know how your data is being used</li>
@@ -231,8 +231,8 @@ export default function PrivacyPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Correction and Updates</h3>
-                    <ul className="list-disc pl-6 space-y-1 text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Correction and Updates</h3>
+                    <ul className="list-disc pl-6 space-y-1 text-ink text-sm">
                       <li>Correct inaccurate information</li>
                       <li>Update your personal details</li>
                       <li>Complete incomplete data</li>
@@ -240,8 +240,8 @@ export default function PrivacyPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Deletion and Restriction</h3>
-                    <ul className="list-disc pl-6 space-y-1 text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Deletion and Restriction</h3>
+                    <ul className="list-disc pl-6 space-y-1 text-ink text-sm">
                       <li>Request deletion of your data</li>
                       <li>Restrict processing of your information</li>
                       <li>Object to certain uses of your data</li>
@@ -249,8 +249,8 @@ export default function PrivacyPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Communication Preferences</h3>
-                    <ul className="list-disc pl-6 space-y-1 text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Communication Preferences</h3>
+                    <ul className="list-disc pl-6 space-y-1 text-ink text-sm">
                       <li>Opt out of marketing communications</li>
                       <li>Manage cookie preferences</li>
                       <li>Control notification settings</li>
@@ -258,8 +258,8 @@ export default function PrivacyPage() {
                   </div>
                 </div>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-                  <p className="text-blue-800 text-sm">
+                <div className="bg-mist border border-line rounded-lg p-4 mt-6">
+                  <p className="text-ink text-sm">
                     To exercise any of these rights, please contact us using the information provided below. 
                     We will respond to your request within 30 days.
                   </p>
@@ -269,44 +269,44 @@ export default function PrivacyPage() {
 
             {/* Cookies */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Cookies and Tracking Technologies</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Cookies and Tracking Technologies</h2>
               
               <div className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-ink">
                   We use cookies and similar technologies to enhance your browsing experience and provide personalized services:
                 </p>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Essential Cookies</h3>
-                    <p className="text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Essential Cookies</h3>
+                    <p className="text-ink text-sm">
                       Required for website functionality, including shopping cart, account access, and security features.
                     </p>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Performance Cookies</h3>
-                    <p className="text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Performance Cookies</h3>
+                    <p className="text-ink text-sm">
                       Help us understand how you use our website to improve performance and user experience.
                     </p>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Functional Cookies</h3>
-                    <p className="text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Functional Cookies</h3>
+                    <p className="text-ink text-sm">
                       Remember your preferences and settings to provide a personalized experience.
                     </p>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#282828] mb-2">Marketing Cookies</h3>
-                    <p className="text-gray-700 text-sm">
+                    <h3 className="text-lg font-medium text-ink mb-2">Marketing Cookies</h3>
+                    <p className="text-ink text-sm">
                       Used to show relevant advertisements and measure the effectiveness of marketing campaigns.
                     </p>
                   </div>
                 </div>
 
-                <p className="text-gray-700 text-sm">
+                <p className="text-ink text-sm">
                   You can manage your cookie preferences through your browser settings or our cookie consent tool.
                 </p>
               </div>
@@ -314,13 +314,13 @@ export default function PrivacyPage() {
 
             {/* Data Retention */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Data Retention</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Data Retention</h2>
               
-              <p className="text-gray-700 mb-4">
+              <p className="text-ink mb-4">
                 We retain your personal information only as long as necessary for the purposes outlined in this policy:
               </p>
 
-              <ul className="list-disc pl-6 space-y-2 text-gray-700">
+              <ul className="list-disc pl-6 space-y-2 text-ink">
                 <li><strong>Account Information:</strong> Until you delete your account or request removal</li>
                 <li><strong>Order History:</strong> 7 years for tax and legal compliance in Tunisia</li>
                 <li><strong>Student Verification:</strong> Updated annually or until graduation</li>
@@ -331,21 +331,21 @@ export default function PrivacyPage() {
 
             {/* International Transfers */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">International Data Transfers</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">International Data Transfers</h2>
               
-              <p className="text-gray-700 mb-4">
+              <p className="text-ink mb-4">
                 Your personal information is primarily processed and stored in Tunisia. In some cases, we may transfer 
                 data to service providers in other countries for:
               </p>
 
-              <ul className="list-disc pl-6 space-y-2 text-gray-700">
+              <ul className="list-disc pl-6 space-y-2 text-ink">
                 <li>Cloud storage and backup services</li>
                 <li>Payment processing</li>
                 <li>Customer support tools</li>
                 <li>Website analytics</li>
               </ul>
 
-              <p className="text-gray-700 mt-4">
+              <p className="text-ink mt-4">
                 When we transfer data internationally, we ensure appropriate safeguards are in place to protect your information 
                 in accordance with Tunisian data protection standards.
               </p>
@@ -353,56 +353,56 @@ export default function PrivacyPage() {
 
             {/* Updates */}
             <div className="mb-12">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Policy Updates</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Policy Updates</h2>
               
-              <p className="text-gray-700">
+              <p className="text-ink">
                 We may update this privacy policy from time to time to reflect changes in our practices or applicable laws. 
                 We will notify you of any material changes by:
               </p>
 
-              <ul className="list-disc pl-6 space-y-2 text-gray-700 mt-4">
+              <ul className="list-disc pl-6 space-y-2 text-ink mt-4">
                 <li>Posting the updated policy on our website</li>
                 <li>Sending an email notification to registered users</li>
                 <li>Displaying a prominent notice on our homepage</li>
               </ul>
 
-              <p className="text-gray-700 mt-4">
+              <p className="text-ink mt-4">
                 Your continued use of our services after any changes indicates your acceptance of the updated policy.
               </p>
             </div>
 
             {/* Contact Information */}
-            <div className="bg-gray-50 rounded-lg p-6">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Contact Us</h2>
+            <div className="bg-mist rounded-lg p-6">
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Contact Us</h2>
               
-              <p className="text-gray-700 mb-6">
+              <p className="text-ink mb-6">
                 If you have any questions about this privacy policy or our data practices, please contact us:
               </p>
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="flex items-start">
-                  <Mail className="w-5 h-5 text-blue-600 mr-3 mt-1" />
+                  <Mail className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
-                    <h3 className="font-semibold text-[#282828] mb-1">Email</h3>
-                    <p className="text-gray-700">privacy@casalogy.tn</p>
-                    <p className="text-gray-700">support@casalogy.tn</p>
+                    <h3 className="font-medium text-ink mb-1">Email</h3>
+                    <p className="text-ink">privacy@casalogy.tn</p>
+                    <p className="text-ink">support@casalogy.tn</p>
                   </div>
                 </div>
 
                 <div className="flex items-start">
-                  <Phone className="w-5 h-5 text-blue-600 mr-3 mt-1" />
+                  <Phone className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
-                    <h3 className="font-semibold text-[#282828] mb-1">Phone</h3>
-                    <p className="text-gray-700">+216 71 123 456</p>
-                    <p className="text-gray-600 text-sm">Monday-Friday: 9 AM - 6 PM (Tunisia Time)</p>
+                    <h3 className="font-medium text-ink mb-1">Phone</h3>
+                    <p className="text-ink">+216 71 123 456</p>
+                    <p className="text-muted text-sm">Monday-Friday: 9 AM - 6 PM (Tunisia Time)</p>
                   </div>
                 </div>
 
                 <div className="md:col-span-2 flex items-start">
-                  <FileText className="w-5 h-5 text-blue-600 mr-3 mt-1" />
+                  <FileText className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
-                    <h3 className="font-semibold text-[#282828] mb-1">Mailing Address</h3>
-                    <p className="text-gray-700">
+                    <h3 className="font-medium text-ink mb-1">Mailing Address</h3>
+                    <p className="text-ink">
                       Casalogy Medical Wear<br />
                       123 Avenue Habib Bourguiba<br />
                       Tunis 1000, Tunisia

@@ -1,6 +1,8 @@
 "use client"
 
 import { useCart } from '@/contexts/cart-context'
+import { amountToFreeShipping } from '@/lib/shipping'
+import { useShipping } from '@/contexts/store-config-context'
 import Link from 'next/link'
 import { Plus, Minus, Trash2, X, ShoppingBag, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -12,6 +14,7 @@ interface CartDropdownProps {
 
 export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
   const { items, itemCount, totalAmount, updateQuantity, removeItem } = useCart()
+  const toFreeShipping = amountToFreeShipping(totalAmount, useShipping())
   const dropdownRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
 
@@ -60,11 +63,11 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
     if (isOpen && isMobile) {
       document.body.style.overflow = 'hidden'
     } else {
-      document.body.style.overflow = 'unset'
+      document.body.style.overflow = ''
     }
 
     return () => {
-      document.body.style.overflow = 'unset'
+      document.body.style.overflow = ''
     }
   }, [isOpen, isMobile])
 
@@ -74,7 +77,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
     <>
       {/* Mobile Overlay - only show on mobile */}
       {isMobile && (
-        <div className="fixed inset-0 bg-gray-900/75 backdrop-blur-sm z-40" onClick={onClose} />
+        <div className="fixed inset-0 bg-ink/75 backdrop-blur-sm z-40" onClick={onClose} />
       )}
       
       {/* Desktop Dropdown */}
@@ -83,7 +86,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
         className={`
           hidden lg:block
           absolute top-full right-0 w-96 mt-2 rounded-xl
-          max-h-[80vh] bg-white shadow-2xl border border-gray-100
+          max-h-[80vh] bg-white shadow-2xl border border-line
           transform transition-all duration-200 ease-out z-[60]
           ${isOpen ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-2 pointer-events-none'}
         `}
@@ -91,18 +94,18 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
         {/* Desktop Content */}
         <div className="flex flex-col h-full">
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-gray-200">
+          <div className="flex items-center justify-between p-4 border-b border-line">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-gray-600" />
-              <h3 className="font-semibold text-gray-900">
+              <ShoppingBag className="w-5 h-5 text-muted" />
+              <h3 className="font-medium text-ink">
                 Shopping Cart ({itemCount})
               </h3>
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              className="p-2 hover:bg-mist rounded-full transition-colors"
             >
-              <X className="w-5 h-5 text-gray-500" />
+              <X className="w-5 h-5 text-muted" />
             </button>
           </div>
 
@@ -111,14 +114,14 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
             {items.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 px-4">
                 <ShoppingBag className="w-12 h-12 text-gray-300 mb-4" />
-                <h4 className="text-lg font-medium text-gray-900 mb-2">Your cart is empty</h4>
-                <p className="text-gray-500 text-center mb-6">
+                <h4 className="text-lg font-medium text-ink mb-2">Your cart is empty</h4>
+                <p className="text-muted text-center mb-6">
                   Add some medical scrubs and accessories to get started
                 </p>
                 <Link
                   href="/scrubs"
                   onClick={onClose}
-                  className="bg-[#282828] text-white px-6 py-2 rounded-lg hover:bg-gray-800 transition-colors"
+                  className="bg-ink text-white px-6 py-2 rounded-lg hover:bg-char transition-colors"
                 >
                   Shop Scrubs
                 </Link>
@@ -126,9 +129,9 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
             ) : (
               <div className="p-4 space-y-4">
                 {items.map((item) => (
-                  <div key={item.id} className="flex gap-3 p-3 bg-gray-50 rounded-lg">
+                  <div key={item.id} className="flex gap-3 p-3 bg-mist rounded-lg">
                     {/* Product Image */}
-                    <div className="w-16 h-16 bg-gray-200 rounded-md flex-shrink-0 flex items-center justify-center">
+                    <div className="w-16 h-16 bg-stone rounded-md flex-shrink-0 flex items-center justify-center">
                       {item.image ? (
                         <img
                           src={item.image}
@@ -136,7 +139,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                           className="w-full h-full object-cover rounded-md"
                         />
                       ) : (
-                        <ShoppingBag className="w-8 h-8 text-gray-400" />
+                        <ShoppingBag className="w-8 h-8 text-subtle" />
                       )}
                     </div>
 
@@ -145,17 +148,18 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                       <Link
                         href={`/products/${item.productSlug}`}
                         onClick={onClose}
-                        className="font-medium text-gray-900 hover:text-blue-600 transition-colors line-clamp-2 text-sm"
+                        className="font-medium text-ink hover:text-pine transition-colors line-clamp-2 text-sm"
                       >
                         {item.productName}
                       </Link>
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-xs text-muted mt-1">
                         <span>{item.color}</span>
                         {item.color && item.size && <span className="mx-1">•</span>}
                         <span>{item.size}</span>
+                      {item.isPreOrder && <span className="ml-2 bg-mint text-ink font-medium px-2 py-0.5 rounded-full">Pre-order</span>}
                       </div>
                       {item.customization && (
-                        <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">
+                        <div className="flex items-center gap-1 mt-1 text-xs text-pine">
                           <Pencil className="w-3 h-3" />
                           <span className="truncate max-w-[120px]">Personalised</span>
                           {item.customizationPrice ? (
@@ -163,7 +167,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                           ) : null}
                         </div>
                       )}
-                      <div className="text-sm font-semibold text-gray-900 mt-1">
+                      <div className="text-sm font-medium text-ink mt-1">
                         {(item.price + (item.customizationPrice || 0)).toFixed(2)} TND
                       </div>
 
@@ -171,20 +175,20 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                       <div className="flex items-center gap-2 mt-2">
                         <button
                           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          className="p-1 hover:bg-gray-200 rounded transition-colors"
+                          className="p-1 hover:bg-stone rounded transition-colors"
                           disabled={item.quantity <= 1}
                         >
-                          <Minus className="w-3 h-3 text-gray-600" />
+                          <Minus className="w-3 h-3 text-muted" />
                         </button>
                         <span className="text-sm font-medium px-2 py-1 bg-white rounded border min-w-[2rem] text-center">
                           {item.quantity}
                         </span>
                         <button
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="p-1 hover:bg-gray-200 rounded transition-colors"
+                          className="p-1 hover:bg-stone rounded transition-colors"
                           disabled={item.quantity >= item.maxQuantity}
                         >
-                          <Plus className="w-3 h-3 text-gray-600" />
+                          <Plus className="w-3 h-3 text-muted" />
                         </button>
                         <button
                           onClick={() => removeItem(item.id)}
@@ -197,7 +201,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
 
                     {/* Item Total */}
                     <div className="text-right flex-shrink-0">
-                      <div className="font-semibold text-gray-900">
+                      <div className="font-medium text-ink">
                         {((item.price + (item.customizationPrice || 0)) * item.quantity).toFixed(2)} TND
                       </div>
                     </div>
@@ -209,11 +213,11 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
 
           {/* Footer */}
           {items.length > 0 && (
-            <div className="border-t border-gray-200 p-4 space-y-4">
+            <div className="border-t border-line p-4 space-y-4">
               {/* Total */}
               <div className="flex justify-between items-center">
-                <span className="font-semibold text-gray-900">Subtotal:</span>
-                <span className="font-bold text-xl text-[#282828]">
+                <span className="font-medium text-ink">Subtotal:</span>
+                <span className="font-medium text-xl text-ink">
                   {totalAmount.toFixed(2)} TND
                 </span>
               </div>
@@ -223,23 +227,23 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                 <Link
                   href="/cart"
                   onClick={onClose}
-                  className="w-full bg-gray-100 text-gray-900 py-3 px-4 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center font-medium"
+                  className="w-full bg-mist text-ink py-3 px-4 rounded-lg hover:bg-stone transition-colors flex items-center justify-center font-medium"
                 >
                   View Cart ({itemCount})
                 </Link>
                 <Link
                   href="/checkout"
                   onClick={onClose}
-                  className="w-full bg-[#282828] text-white py-3 px-4 rounded-lg hover:bg-gray-800 transition-colors flex items-center justify-center font-medium"
+                  className="w-full bg-ink text-white py-3 px-4 rounded-lg hover:bg-char transition-colors flex items-center justify-center font-medium"
                 >
                   Checkout
                 </Link>
               </div>
 
               {/* Free Shipping Notice */}
-              {totalAmount < 200 && (
-                <div className="text-xs text-gray-600 text-center pt-2 border-t border-gray-100">
-                  Add {(200 - totalAmount).toFixed(2)} TND more for free shipping
+              {toFreeShipping !== null && (
+                <div className="text-xs text-muted text-center pt-2 border-t border-line">
+                  Add {toFreeShipping.toFixed(2)} TND more for free shipping
                 </div>
               )}
             </div>
@@ -258,22 +262,22 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 bg-gray-200 rounded-full" />
+          <div className="w-10 h-1 bg-stone rounded-full" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-gray-600" />
-            <h3 className="font-semibold text-gray-900">
+            <ShoppingBag className="w-5 h-5 text-muted" />
+            <h3 className="font-medium text-ink">
               Shopping Cart ({itemCount})
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="p-2 hover:bg-mist rounded-full transition-colors"
           >
-            <X className="w-5 h-5 text-gray-500" />
+            <X className="w-5 h-5 text-muted" />
           </button>
         </div>
 
@@ -282,14 +286,14 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4">
               <ShoppingBag className="w-12 h-12 text-gray-300 mb-4" />
-              <h4 className="text-lg font-medium text-gray-900 mb-2">Your cart is empty</h4>
-              <p className="text-gray-500 text-center mb-6">
+              <h4 className="text-lg font-medium text-ink mb-2">Your cart is empty</h4>
+              <p className="text-muted text-center mb-6">
                 Add some medical scrubs and accessories to get started
               </p>
               <Link
                 href="/scrubs"
                 onClick={onClose}
-                className="bg-[#282828] text-white px-6 py-2 rounded-lg hover:bg-gray-800 transition-colors"
+                className="bg-ink text-white px-6 py-2 rounded-lg hover:bg-char transition-colors"
               >
                 Shop Scrubs
               </Link>
@@ -297,9 +301,9 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
           ) : (
             <div className="p-4 space-y-4">
               {items.map((item) => (
-                <div key={item.id} className="flex gap-3 p-3 bg-gray-50 rounded-lg">
+                <div key={item.id} className="flex gap-3 p-3 bg-mist rounded-lg">
                   {/* Product Image */}
-                  <div className="w-16 h-16 bg-gray-200 rounded-md flex-shrink-0 flex items-center justify-center">
+                  <div className="w-16 h-16 bg-stone rounded-md flex-shrink-0 flex items-center justify-center">
                     {item.image ? (
                       <img
                         src={item.image}
@@ -307,7 +311,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                         className="w-full h-full object-cover rounded-md"
                       />
                     ) : (
-                      <ShoppingBag className="w-8 h-8 text-gray-400" />
+                      <ShoppingBag className="w-8 h-8 text-subtle" />
                     )}
                   </div>
 
@@ -316,17 +320,18 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                     <Link
                       href={`/products/${item.productSlug}`}
                       onClick={onClose}
-                      className="font-medium text-gray-900 hover:text-blue-600 transition-colors line-clamp-2 text-sm"
+                      className="font-medium text-ink hover:text-pine transition-colors line-clamp-2 text-sm"
                     >
                       {item.productName}
                     </Link>
-                    <div className="text-xs text-gray-600 mt-1">
+                    <div className="text-xs text-muted mt-1">
                       <span>{item.color}</span>
                       {item.color && item.size && <span className="mx-1">•</span>}
                       <span>{item.size}</span>
+                      {item.isPreOrder && <span className="ml-2 bg-mint text-ink font-medium px-2 py-0.5 rounded-full">Pre-order</span>}
                     </div>
                     {item.customization && (
-                      <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">
+                      <div className="flex items-center gap-1 mt-1 text-xs text-pine">
                         <Pencil className="w-3 h-3" />
                         <span className="truncate max-w-[120px]">Personalised</span>
                         {item.customizationPrice ? (
@@ -334,7 +339,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                         ) : null}
                       </div>
                     )}
-                    <div className="text-sm font-semibold text-gray-900 mt-1">
+                    <div className="text-sm font-medium text-ink mt-1">
                       {(item.price + (item.customizationPrice || 0)).toFixed(2)} TND
                     </div>
 
@@ -342,20 +347,20 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                     <div className="flex items-center gap-2 mt-2">
                       <button
                         onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                        className="p-1 hover:bg-gray-200 rounded transition-colors"
+                        className="p-1 hover:bg-stone rounded transition-colors"
                         disabled={item.quantity <= 1}
                       >
-                        <Minus className="w-3 h-3 text-gray-600" />
+                        <Minus className="w-3 h-3 text-muted" />
                       </button>
                       <span className="text-sm font-medium px-2 py-1 bg-white rounded border min-w-[2rem] text-center">
                         {item.quantity}
                       </span>
                       <button
                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        className="p-1 hover:bg-gray-200 rounded transition-colors"
+                        className="p-1 hover:bg-stone rounded transition-colors"
                         disabled={item.quantity >= item.maxQuantity}
                       >
-                        <Plus className="w-3 h-3 text-gray-600" />
+                        <Plus className="w-3 h-3 text-muted" />
                       </button>
                       <button
                         onClick={() => removeItem(item.id)}
@@ -368,7 +373,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
 
                   {/* Item Total */}
                   <div className="text-right flex-shrink-0">
-                    <div className="font-semibold text-gray-900">
+                    <div className="font-medium text-ink">
                       {((item.price + (item.customizationPrice || 0)) * item.quantity).toFixed(2)} TND
                     </div>
                   </div>
@@ -380,11 +385,11 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
 
         {/* Footer */}
         {items.length > 0 && (
-          <div className="border-t border-gray-200 p-4 space-y-4">
+          <div className="border-t border-line p-4 space-y-4">
             {/* Total */}
             <div className="flex justify-between items-center">
-              <span className="font-semibold text-gray-900">Subtotal:</span>
-              <span className="font-bold text-xl text-[#282828]">
+              <span className="font-medium text-ink">Subtotal:</span>
+              <span className="font-medium text-xl text-ink">
                 {totalAmount.toFixed(2)} TND
               </span>
             </div>
@@ -394,23 +399,23 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
               <Link
                 href="/cart"
                 onClick={onClose}
-                className="w-full bg-gray-100 text-gray-900 py-3 px-4 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center font-medium"
+                className="w-full bg-mist text-ink py-3 px-4 rounded-lg hover:bg-stone transition-colors flex items-center justify-center font-medium"
               >
                 View Cart ({itemCount})
               </Link>
               <Link
                 href="/checkout"
                 onClick={onClose}
-                className="w-full bg-[#282828] text-white py-3 px-4 rounded-lg hover:bg-gray-800 transition-colors flex items-center justify-center font-medium"
+                className="w-full bg-ink text-white py-3 px-4 rounded-lg hover:bg-char transition-colors flex items-center justify-center font-medium"
               >
                 Checkout
               </Link>
             </div>
 
             {/* Free Shipping Notice */}
-            {totalAmount < 200 && (
-              <div className="text-xs text-gray-600 text-center pt-2 border-t border-gray-100">
-                Add {(200 - totalAmount).toFixed(2)} TND more for free shipping
+            {toFreeShipping !== null && (
+              <div className="text-xs text-muted text-center pt-2 border-t border-line">
+                Add {toFreeShipping.toFixed(2)} TND more for free shipping
               </div>
             )}
           </div>

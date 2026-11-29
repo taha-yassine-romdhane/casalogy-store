@@ -1,6 +1,7 @@
 "use client"
 
 import { useAuth } from "@/contexts/auth-context"
+import { notify } from '@/components/ui/toaster'
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Eye, EyeOff, Edit, Save, X, Plus, Trash2 } from "lucide-react"
@@ -101,7 +102,7 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error('Error updating profile:', error)
-      alert('Failed to update profile. Please try again.')
+      notify('Failed to update profile. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -117,12 +118,12 @@ export default function ProfilePage() {
 
   const handleChangePassword = async () => {
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      alert('New passwords do not match')
+      notify('New passwords do not match')
       return
     }
 
     if (passwordForm.newPassword.length < 6) {
-      alert('New password must be at least 6 characters long')
+      notify('New password must be at least 6 characters long')
       return
     }
 
@@ -140,7 +141,7 @@ export default function ProfilePage() {
       })
 
       if (response.ok) {
-        alert('Password changed successfully')
+        notify('Password changed successfully', 'success')
         setShowPasswordForm(false)
         setPasswordForm({
           currentPassword: '',
@@ -149,11 +150,11 @@ export default function ProfilePage() {
         })
       } else {
         const error = await response.json()
-        alert(error.error || 'Failed to change password')
+        notify(error.error || 'Failed to change password')
       }
     } catch (error) {
       console.error('Error changing password:', error)
-      alert('Failed to change password. Please try again.')
+      notify('Failed to change password. Please try again.')
     } finally {
       setChangingPassword(false)
     }
@@ -179,21 +180,21 @@ export default function ProfilePage() {
       if (response.ok) {
         await fetchAddress()
         setShowAddressForm(false)
-        alert(userAddress ? 'Address updated successfully' : 'Address added successfully')
+        notify(userAddress ? 'Address updated successfully' : 'Address added successfully', 'success')
       } else {
         throw new Error('Failed to save address')
       }
     } catch (error) {
       console.error('Error saving address:', error)
-      alert('Failed to save address. Please try again.')
+      notify('Failed to save address. Please try again.')
     }
   }
 
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#282828]"></div>
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-ink"></div>
       </div>
     )
   }
@@ -203,20 +204,20 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
+    <div className="min-h-screen bg-paper py-12">
       <div className="max-w-4xl mx-auto px-4 lg:px-8">
         <div className="bg-white rounded-lg shadow-md p-8">
-          <h1 className="text-3xl font-bold text-[#282828] mb-8">My Profile</h1>
+          <h1 className="text-3xl font-normal tracking-[-0.03em] text-ink mb-8">My Profile</h1>
           
           <div className="grid md:grid-cols-2 gap-8">
             {/* Personal Information */}
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold text-[#282828]">Personal Information</h2>
+                <h2 className="text-xl font-normal tracking-[-0.03em] text-ink">Personal Information</h2>
                 {!isEditing && (
                   <button
                     onClick={handleEditProfile}
-                    className="p-2 text-gray-600 hover:text-[#282828] transition-colors"
+                    className="p-2 text-muted hover:text-ink transition-colors"
                   >
                     <Edit className="w-5 h-5" />
                   </button>
@@ -224,46 +225,46 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-[#282828]">First Name</label>
+                  <label className="block text-sm font-medium text-ink">First Name</label>
                   {isEditing ? (
                     <input
                       type="text"
                       value={editForm.firstName}
                       onChange={(e) => setEditForm({...editForm, firstName: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                     />
                   ) : (
-                    <p className="mt-1 text-lg text-[#282828]">{user.firstName}</p>
+                    <p className="mt-1 text-lg text-ink">{user.firstName}</p>
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[#282828]">Last Name</label>
+                  <label className="block text-sm font-medium text-ink">Last Name</label>
                   {isEditing ? (
                     <input
                       type="text"
                       value={editForm.lastName}
                       onChange={(e) => setEditForm({...editForm, lastName: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                     />
                   ) : (
-                    <p className="mt-1 text-lg text-[#282828]">{user.lastName}</p>
+                    <p className="mt-1 text-lg text-ink">{user.lastName}</p>
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[#282828]">Email</label>
-                  <p className="mt-1 text-lg text-[#282828]">{user.email}</p>
+                  <label className="block text-sm font-medium text-ink">Email</label>
+                  <p className="mt-1 text-lg text-ink">{user.email}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[#282828]">Account Type</label>
-                  <p className="mt-1 text-lg text-[#282828]">
+                  <label className="block text-sm font-medium text-ink">Account Type</label>
+                  <p className="mt-1 text-lg text-ink">
                     {user.role === 'CLIENT' ? 'Client' : user.role === 'ADMIN' ? 'Administrator' : user.role}
                   </p>
                 </div>
                 {user.isStudent && (
                   <div>
-                    <label className="block text-sm font-medium text-[#282828]">Student Status</label>
+                    <label className="block text-sm font-medium text-ink">Student Status</label>
                     {user.studentVerified ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#edf7f2] text-ink">
                         Verified Student
                       </span>
                     ) : (
@@ -279,14 +280,14 @@ export default function ProfilePage() {
                     <button
                       onClick={handleSaveProfile}
                       disabled={saving}
-                      className="flex items-center gap-2 px-4 py-2 bg-[#282828] text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
+                      className="flex items-center gap-2 px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors disabled:opacity-50"
                     >
                       <Save className="w-4 h-4" />
                       {saving ? 'Saving...' : 'Save'}
                     </button>
                     <button
                       onClick={handleCancelEdit}
-                      className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-[#282828]"
+                      className="flex items-center gap-2 px-4 py-2 border border-field rounded-lg hover:bg-mist transition-colors text-ink"
                     >
                       <X className="w-4 h-4" />
                       Cancel
@@ -298,17 +299,17 @@ export default function ProfilePage() {
 
             {/* Account Actions */}
             <div>
-              <h2 className="text-xl font-semibold text-[#282828] mb-4">Account Actions</h2>
+              <h2 className="text-xl font-normal tracking-[-0.03em] text-ink mb-4">Account Actions</h2>
               <div className="space-y-4">
                 <button 
                   onClick={() => setShowPasswordForm(!showPasswordForm)}
-                  className="w-full border border-[#282828] text-[#282828] py-3 px-4 rounded-lg hover:bg-[#282828] hover:text-white transition-colors"
+                  className="w-full border border-ink text-ink py-3 px-4 rounded-lg hover:bg-ink hover:text-white transition-colors"
                 >
                   Change Password
                 </button>
                 <button 
                   onClick={handleManageAddresses}
-                  className="w-full border border-gray-300 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors"
+                  className="w-full border border-field text-ink py-3 px-4 rounded-lg hover:bg-mist transition-colors"
                 >
                   {userAddress ? 'Edit Address' : 'Add Address'}
                 </button>
@@ -316,17 +317,17 @@ export default function ProfilePage() {
 
               {/* Password Change Form */}
               {showPasswordForm && (
-                <div className="mt-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
-                  <h3 className="text-lg font-semibold mb-4 text-[#282828]">Change Password</h3>
+                <div className="mt-6 p-4 border border-line rounded-lg bg-mist">
+                  <h3 className="text-lg font-medium mb-4 text-ink">Change Password</h3>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-medium text-[#282828]">Current Password</label>
+                      <label className="block text-sm font-medium text-ink">Current Password</label>
                       <div className="relative">
                         <input
                           type={showPasswords.current ? "text" : "password"}
                           value={passwordForm.currentPassword}
                           onChange={(e) => setPasswordForm({...passwordForm, currentPassword: e.target.value})}
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                          className="w-full px-3 py-2 pr-10 border border-field rounded-lg focus:outline-none focus:border-ink"
                         />
                         <button
                           type="button"
@@ -338,13 +339,13 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-[#282828]">New Password</label>
+                      <label className="block text-sm font-medium text-ink">New Password</label>
                       <div className="relative">
                         <input
                           type={showPasswords.new ? "text" : "password"}
                           value={passwordForm.newPassword}
                           onChange={(e) => setPasswordForm({...passwordForm, newPassword: e.target.value})}
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                          className="w-full px-3 py-2 pr-10 border border-field rounded-lg focus:outline-none focus:border-ink"
                         />
                         <button
                           type="button"
@@ -356,13 +357,13 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-[#282828]">Confirm New Password</label>
+                      <label className="block text-sm font-medium text-ink">Confirm New Password</label>
                       <div className="relative">
                         <input
                           type={showPasswords.confirm ? "text" : "password"}
                           value={passwordForm.confirmPassword}
                           onChange={(e) => setPasswordForm({...passwordForm, confirmPassword: e.target.value})}
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                          className="w-full px-3 py-2 pr-10 border border-field rounded-lg focus:outline-none focus:border-ink"
                         />
                         <button
                           type="button"
@@ -377,7 +378,7 @@ export default function ProfilePage() {
                       <button
                         onClick={handleChangePassword}
                         disabled={changingPassword}
-                        className="px-4 py-2 bg-[#282828] text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
+                        className="px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors disabled:opacity-50"
                       >
                         {changingPassword ? 'Changing...' : 'Change Password'}
                       </button>
@@ -390,7 +391,7 @@ export default function ProfilePage() {
                             confirmPassword: ''
                           })
                         }}
-                        className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-[#282828]"
+                        className="px-4 py-2 border border-field rounded-lg hover:bg-mist transition-colors text-ink"
                       >
                         Cancel
                       </button>
@@ -403,79 +404,79 @@ export default function ProfilePage() {
 
           {/* Address Management */}
           {showAddressForm && (
-            <div className="mt-8 pt-8 border-t border-gray-200">
+            <div className="mt-8 pt-8 border-t border-line">
               <div className="mb-6">
-                <h2 className="text-xl font-semibold text-[#282828] mb-4">
+                <h2 className="text-xl font-normal tracking-[-0.03em] text-ink mb-4">
                   {userAddress ? 'Edit Address' : 'Add Address'}
                 </h2>
               </div>
 
               {/* Current Address Display */}
               {userAddress && (
-                <div className="mb-6 p-4 border border-gray-200 rounded-lg">
-                  <h3 className="text-lg font-semibold mb-2 text-[#282828]">Current Address</h3>
+                <div className="mb-6 p-4 border border-line rounded-lg">
+                  <h3 className="text-lg font-medium mb-2 text-ink">Current Address</h3>
                   <div>
-                    <p className="font-medium text-[#282828]">{userAddress.street}</p>
-                    <p className="text-[#282828]">
+                    <p className="font-medium text-ink">{userAddress.street}</p>
+                    <p className="text-ink">
                       {userAddress.city}{userAddress.state ? `, ${userAddress.state}` : ''} {userAddress.zipCode}
                     </p>
-                    <p className="text-[#282828]">{userAddress.country}</p>
+                    <p className="text-ink">{userAddress.country}</p>
                   </div>
                 </div>
               )}
 
               {/* Address Form */}
-              <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
-                <h3 className="text-lg font-semibold mb-4 text-[#282828]">
+              <div className="mb-6 p-4 border border-line rounded-lg bg-mist">
+                <h3 className="text-lg font-medium mb-4 text-ink">
                   {userAddress ? 'Edit Address' : 'Add Address'}
                 </h3>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-[#282828]">Street Address</label>
+                    <label className="block text-sm font-medium text-ink">Street Address</label>
                     <input
                       type="text"
                       value={addressForm.street}
                       onChange={(e) => setAddressForm({...addressForm, street: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                       placeholder="123 Main Street"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#282828]">City</label>
+                    <label className="block text-sm font-medium text-ink">City</label>
                     <input
                       type="text"
                       value={addressForm.city}
                       onChange={(e) => setAddressForm({...addressForm, city: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                       placeholder="Tunis"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#282828]">State/Region</label>
+                    <label className="block text-sm font-medium text-ink">State/Region</label>
                     <input
                       type="text"
                       value={addressForm.state}
                       onChange={(e) => setAddressForm({...addressForm, state: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                       placeholder="Tunis Governorate"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#282828]">Postal Code</label>
+                    <label className="block text-sm font-medium text-ink">Postal Code</label>
                     <input
                       type="text"
                       value={addressForm.zipCode}
                       onChange={(e) => setAddressForm({...addressForm, zipCode: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                       placeholder="1000"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#282828]">Country</label>
+                    <label className="block text-sm font-medium text-ink">Country</label>
                     <select
                       value={addressForm.country}
                       onChange={(e) => setAddressForm({...addressForm, country: e.target.value})}
-                      className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#282828]"
+                      className="mt-1 w-full px-3 py-2 border border-field rounded-lg focus:outline-none focus:border-ink"
                     >
                       <option value="Tunisia">Tunisia</option>
                       <option value="Algeria">Algeria</option>
@@ -487,7 +488,7 @@ export default function ProfilePage() {
                 <div className="flex gap-2 mt-4">
                   <button
                     onClick={handleSaveAddress}
-                    className="px-4 py-2 bg-[#282828] text-white rounded-lg hover:bg-gray-800 transition-colors"
+                    className="px-4 py-2 bg-ink text-white rounded-lg hover:bg-char transition-colors"
                   >
                     {userAddress ? 'Update Address' : 'Save Address'}
                   </button>
@@ -504,7 +505,7 @@ export default function ProfilePage() {
                         })
                       }
                     }}
-                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-[#282828]"
+                    className="px-4 py-2 border border-field rounded-lg hover:bg-mist transition-colors text-ink"
                   >
                     Cancel
                   </button>
@@ -515,20 +516,20 @@ export default function ProfilePage() {
           )}
 
           {/* Quick Stats */}
-          <div className="mt-12 pt-8 border-t border-gray-200">
-            <h2 className="text-xl font-semibold text-[#282828] mb-6">Account Summary</h2>
+          <div className="mt-12 pt-8 border-t border-line">
+            <h2 className="text-xl font-normal tracking-[-0.03em] text-ink mb-6">Account Summary</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-gray-50 p-6 rounded-lg text-center">
-                <div className="text-2xl font-bold text-[#282828] mb-2">0</div>
-                <div className="text-sm text-[#282828]">Total Orders</div>
+              <div className="bg-mist p-6 rounded-lg text-center">
+                <div className="text-2xl font-medium text-ink mb-2">0</div>
+                <div className="text-sm text-ink">Total Orders</div>
               </div>
-              <div className="bg-gray-50 p-6 rounded-lg text-center">
-                <div className="text-2xl font-bold text-[#282828] mb-2">0 TND</div>
-                <div className="text-sm text-[#282828]">Total Spent</div>
+              <div className="bg-mist p-6 rounded-lg text-center">
+                <div className="text-2xl font-medium text-ink mb-2">0 TND</div>
+                <div className="text-sm text-ink">Total Spent</div>
               </div>
-              <div className="bg-gray-50 p-6 rounded-lg text-center">
-                <div className="text-2xl font-bold text-[#282828] mb-2">0</div>
-                <div className="text-sm text-[#282828]">Saved Items</div>
+              <div className="bg-mist p-6 rounded-lg text-center">
+                <div className="text-2xl font-medium text-ink mb-2">0</div>
+                <div className="text-sm text-ink">Saved Items</div>
               </div>
             </div>
           </div>

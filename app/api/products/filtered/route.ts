@@ -1,125 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
+import { Prisma } from '@prisma/client'
+import { getProductCards } from '@/lib/product-cards'
 
-
+// GET /api/products/filtered?gender=women|men&newArrivals=true
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const gender = searchParams.get('gender')
-    const newArrivals = searchParams.get('newArrivals')
-    
-    let whereClause: any = {
-      isActive: true
-    }
-    
-    // Filter by gender if provided (case-insensitive)
+    const where: Prisma.ProductWhereInput = {}
+
     if (gender && gender !== 'all') {
-      whereClause.gender = {
-        equals: gender,
-        mode: 'insensitive'
-      }
-    }
-    
-    // Filter by new arrivals (last 5 months) if requested
-    if (newArrivals === 'true') {
-      const fiveMonthsAgo = new Date()
-      fiveMonthsAgo.setMonth(fiveMonthsAgo.getMonth() - 5)
-      whereClause.createdAt = {
-        gte: fiveMonthsAgo
-      }
+      where.gender = { equals: gender, mode: 'insensitive' }
     }
 
-    const products = await prisma.product.findMany({
-      where: whereClause,
-      include: {
-        colors: {
-          include: {
-            color: true,
-            images: {
-              where: {
-                isMain: true
-              },
-              take: 1
-            }
-          }
-        },
-        variants: {
-          include: {
-            size: true,
-            color: true
-          },
-          where: {
-            isActive: true
-          }
-        },
-        reviews: {
-          select: {
-            rating: true
-          }
-        },
-        category: {
-          select: {
-            name: true,
-            slug: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    })
+    // New arrivals: products added in the last 5 months
+    if (searchParams.get('newArrivals') === 'true') {
+      const since = new Date()
+      since.setMonth(since.getMonth() - 5)
+      where.createdAt = { gte: since }
+    }
 
-    // Transform the data to match the frontend interface
-    const transformedProducts = products.map(product => {
-      // Calculate average rating
-      const avgRating = product.reviews.length > 0
-        ? product.reviews.reduce((sum, review) => sum + review.rating, 0) / product.reviews.length
-        : 0
-
-      // Get unique colors with their codes
-      const colors = product.colors.map(pc => ({
-        name: pc.colorName,
-        code: pc.colorCode
-      }))
-      const sizes = [...new Set(product.variants.map(v => v.size.name))]
-
-      // Get main image URL
-      const mainImage = product.colors.find(pc => pc.images.length > 0)?.images[0]?.url || null
-
-      return {
-        id: product.id,
-        name: product.name,
-        slug: product.slug,
-        description: product.description,
-        shortDescription: product.shortDescription,
-        price: Number(product.price),
-        comparePrice: product.comparePrice ? Number(product.comparePrice) : undefined,
-        rating: Number(avgRating.toFixed(1)),
-        reviews: product.reviews.length,
-        colors,
-        sizes,
-        mainImage,
-        isNew: false,
-        isOnSale: product.comparePrice && Number(product.comparePrice) > Number(product.price),
-        isFeatured: product.isFeatured,
-        fabricType: product.fabricType,
-        pocketCount: product.pocketCount,
-        gender: product.gender,
-        category: product.category
-      }
-    })
-
-    return NextResponse.json({
-      products: transformedProducts,
-      total: transformedProducts.length
-    })
-
+    const products = await getProductCards(where)
+    return NextResponse.json({ products, total: products.length })
   } catch (error) {
     console.error('Error fetching filtered products:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
-  } finally {
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }

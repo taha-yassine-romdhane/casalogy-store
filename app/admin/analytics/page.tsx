@@ -96,6 +96,25 @@ interface AnalyticsResponse {
     paidOrderRate: number
     unitsSold: number
   }
+  sales: {
+    delivered: { orders: number; revenue: number; units: number }
+    cancelled: { orders: number; value: number }
+    cost: number
+    profit: number
+    unitsWithoutCost: number
+  }
+  productSales: ProductSale[]
+}
+
+interface ProductSale {
+  id: string
+  name: string
+  sku: string
+  units: number
+  revenue: number
+  cost: number
+  profit: number | null
+  unitsWithoutCost: number
 }
 
 const RANGES: { key: RangeKey; label: string }[] = [
@@ -121,10 +140,13 @@ function ChangeBadge({ value }: { value: number }) {
   )
 }
 
-function ChangeHint({ value }: { value: number }) {
+function ChangeHint({ metric }: { metric: Metric }) {
+  const value = metric.change
+  // The API reports +100% when the previous period was empty; say that instead of a made-up percentage
+  if (metric.previous === 0 && metric.current > 0) return <>Nothing in the previous period to compare with</>
   return (
     <>
-      <span className={cn('font-medium', value > 0 ? 'text-emerald-600' : value < 0 ? 'text-red-600' : 'text-slate-500')}>
+      <span className={cn('font-medium', value > 0 ? 'text-pine' : value < 0 ? 'text-red-600' : 'text-muted')}>
         {value > 0 ? '+' : ''}
         {value.toFixed(1)}%
       </span>{' '}
@@ -171,7 +193,7 @@ export default function AnalyticsPage() {
   }, [dateRange, fetchAnalytics])
 
   const rangeSelector = (
-    <div role="group" aria-label="Date range" className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-sm">
+    <div role="group" aria-label="Date range" className="flex w-full rounded-lg border border-field bg-white p-0.5 shadow-sm sm:inline-flex sm:w-auto">
       {RANGES.map((r) => {
         const active = r.key === dateRange
         return (
@@ -182,8 +204,8 @@ export default function AnalyticsPage() {
             disabled={isRefreshing}
             onClick={() => setDateRange(r.key)}
             className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed sm:text-sm',
-              active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus:outline-none sm:px-3 focus-visible:ring-2 focus-visible:ring-pine disabled:cursor-not-allowed sm:text-sm',
+              active ? 'bg-ink text-white shadow-sm' : 'text-muted hover:bg-mist hover:text-ink',
             )}
           >
             {r.label}
@@ -213,7 +235,7 @@ export default function AnalyticsPage() {
     )
   }
 
-  const { range, revenueSeries, topProducts, categories, customerSegments, insights } = analytics
+  const { range, revenueSeries, topProducts, categories, customerSegments, insights, sales, productSales } = analytics
   const maxSeriesRevenue = Math.max(0, ...revenueSeries.map((p) => p.revenue))
   const hasSeriesData = maxSeriesRevenue > 0
   const periodLabel = `${formatDate(range.start)} – ${formatDate(range.end)}`
@@ -233,29 +255,127 @@ export default function AnalyticsPage() {
           value={formatMoney(analytics.revenue.current)}
           icon={TrendingUp}
           color="emerald"
-          hint={<ChangeHint value={analytics.revenue.change} />}
+          hint={<ChangeHint metric={analytics.revenue} />}
         />
         <StatCard
           label="Orders"
           value={analytics.orders.current}
           icon={ShoppingCart}
           color="blue"
-          hint={<ChangeHint value={analytics.orders.change} />}
+          hint={<ChangeHint metric={analytics.orders} />}
         />
         <StatCard
           label="New customers"
           value={analytics.customers.current}
           icon={Users}
           color="violet"
-          hint={<ChangeHint value={analytics.customers.change} />}
+          hint={<ChangeHint metric={analytics.customers} />}
         />
         <StatCard
           label="Avg. order value"
           value={formatMoney(analytics.avgOrderValue.current)}
           icon={Target}
           color="amber"
-          hint={<ChangeHint value={analytics.avgOrderValue.change} />}
+          hint={<ChangeHint metric={analytics.avgOrderValue} />}
         />
+      </div>
+
+      {/* Delivered / cancelled orders and profit */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Delivered orders"
+          value={sales.delivered.orders}
+          icon={Package}
+          color="emerald"
+          hint={`${formatMoney(sales.delivered.revenue)} · ${sales.delivered.units} pieces`}
+        />
+        <StatCard
+          label="Cancelled orders"
+          value={sales.cancelled.orders}
+          icon={Minus}
+          color="slate"
+          hint={`${formatMoney(sales.cancelled.value)} not collected`}
+        />
+        <StatCard
+          label="Cost of delivered pieces"
+          value={formatMoney(sales.cost)}
+          icon={Boxes}
+          color="amber"
+          hint={
+            sales.unitsWithoutCost > 0
+              ? `Understated: ${sales.unitsWithoutCost} pieces have no cost set`
+              : 'Cost per piece × pieces delivered'
+          }
+        />
+        <StatCard
+          label="Profit on delivered orders"
+          value={formatMoney(sales.profit)}
+          icon={CreditCard}
+          color="violet"
+          hint={
+            sales.unitsWithoutCost > 0
+              ? `Overstated: ${sales.unitsWithoutCost} pieces have no cost set`
+              : 'Delivered order totals, delivery fee excluded, minus cost'
+          }
+        />
+      </div>
+
+      {/* Pieces sold per product (delivered orders only) */}
+      <div className="mb-6 rounded-xl border border-line bg-white shadow-sm">
+        <div className="border-b border-line px-5 py-4">
+          <h3 className="text-base font-semibold text-ink">Sales by product</h3>
+          <p className="text-sm text-muted">
+            Pieces from orders placed in the selected period that are now delivered. Revenue here is item price × pieces, before
+            shipping and discounts.
+          </p>
+        </div>
+        <TableWrapper>
+          <table className={tableClassName}>
+            <thead>
+              <tr>
+                <th className={thClassName}>Product</th>
+                <th className={cn(thClassName, 'text-right')}>Pieces delivered</th>
+                <th className={cn(thClassName, 'text-right')}>Revenue</th>
+                <th className={cn(thClassName, 'text-right')}>Cost</th>
+                <th className={cn(thClassName, 'text-right')}>Profit</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {productSales.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-0">
+                    <EmptyState
+                      icon={Package}
+                      title="No delivered orders in this period"
+                      description="Products appear here once their orders are marked as delivered."
+                    />
+                  </td>
+                </tr>
+              ) : (
+                productSales.map((product) => (
+                  <tr key={product.id} className="hover:bg-[#f6f7f4]">
+                    <td className={tdClassName}>
+                      <p className="truncate font-medium text-ink">{product.name}</p>
+                      <p className="truncate text-xs text-muted">{product.sku}</p>
+                    </td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>{product.units}</td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>{formatMoney(product.revenue)}</td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>
+                      {product.unitsWithoutCost > 0 ? '—' : formatMoney(product.cost)}
+                    </td>
+                    <td className={cn(tdClassName, 'text-right font-medium tabular-nums text-ink')}>
+                      {product.profit === null ? (
+                        <span className="text-xs font-normal text-muted">Set a cost on the product</span>
+                      ) : (
+                        formatMoney(product.profit)
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </TableWrapper>
       </div>
 
       {/* Revenue chart + segments */}
@@ -265,8 +385,8 @@ export default function AnalyticsPage() {
             title="Revenue trend"
             description={`Paid revenue per ${range.bucket}`}
             actions={
-              <span className="text-sm text-slate-500">
-                Previous period: <span className="font-medium text-slate-700">{formatMoney(analytics.revenue.previous)}</span>
+              <span className="text-sm text-muted">
+                Previous period: <span className="font-medium text-ink">{formatMoney(analytics.revenue.previous)}</span>
               </span>
             }
           />
@@ -279,23 +399,35 @@ export default function AnalyticsPage() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <div className="flex h-56 min-w-[420px] items-end gap-1 border-b border-slate-200 pb-px" role="img" aria-label="Revenue per period">
+              <div className="flex h-56 min-w-[420px] items-end gap-1 border-b border-line pb-px" role="img" aria-label="Revenue per period">
                 {revenueSeries.map((point, i) => {
                   const height = maxSeriesRevenue > 0 ? (point.revenue / maxSeriesRevenue) * 100 : 0
+                  // Keep the tooltip inside the scroll area: outside it, it is clipped and never visible
+                  const tipAlign =
+                    i < revenueSeries.length / 3 ? 'left-0' : i >= (revenueSeries.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
-                    <div key={`${point.label}-${i}`} className="group relative flex h-full flex-1 flex-col justify-end">
+                    <div
+                      key={`${point.label}-${i}`}
+                      tabIndex={0}
+                      className="group relative flex h-full flex-1 flex-col justify-end focus:outline-none"
+                    >
                       <div
-                        className={cn('w-full rounded-t-sm transition-colors', point.revenue > 0 ? 'bg-slate-800 group-hover:bg-slate-600' : 'bg-slate-100')}
+                        className={cn('w-full rounded-t-sm transition-colors', point.revenue > 0 ? 'bg-char group-hover:bg-pine group-focus:bg-pine' : 'bg-mist')}
                         style={{ height: `${Math.max(height, point.revenue > 0 ? 2 : 1)}%` }}
                       />
-                      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white shadow group-hover:block">
+                      <div
+                        className={cn(
+                          'pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white shadow group-hover:block group-focus:block',
+                          tipAlign,
+                        )}
+                      >
                         <span className="font-semibold">{point.label}</span> · {formatMoney(point.revenue)} · {point.orders} order{point.orders === 1 ? '' : 's'}
                       </div>
                     </div>
                   )
                 })}
               </div>
-              <div className="mt-2 flex min-w-[420px] justify-between text-xs text-slate-500">
+              <div className="mt-2 flex min-w-[420px] justify-between text-xs text-muted">
                 <span>{revenueSeries[0]?.label}</span>
                 {revenueSeries.length > 2 && <span>{revenueSeries[Math.floor(revenueSeries.length / 2)]?.label}</span>}
                 <span>{revenueSeries[revenueSeries.length - 1]?.label}</span>
@@ -310,26 +442,26 @@ export default function AnalyticsPage() {
             {customerSegments.map((segment) => (
               <div key={segment.key}>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-800">{segment.type}</span>
-                  <span className="text-sm tabular-nums text-slate-500">{segment.percentage.toFixed(1)}%</span>
+                  <span className="text-sm font-medium text-ink">{segment.type}</span>
+                  <span className="text-sm tabular-nums text-muted">{segment.percentage.toFixed(1)}%</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-mist">
                   <div
-                    className={cn('h-2 rounded-full', segment.key === 'student' ? 'bg-violet-500' : 'bg-slate-800')}
+                    className={cn('h-2 rounded-full', segment.key === 'student' ? 'bg-violet-500' : 'bg-char')}
                     style={{ width: `${Math.min(segment.percentage, 100)}%` }}
                   />
                 </div>
-                <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+                <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
                   <span>
                     {segment.count} customer{segment.count === 1 ? '' : 's'}
                   </span>
-                  <span className="font-medium text-slate-700">{formatMoney(segment.revenue)}</span>
+                  <span className="font-medium text-ink">{formatMoney(segment.revenue)}</span>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 space-y-3 border-t border-slate-200 pt-5">
+          <div className="mt-6 space-y-3 border-t border-line pt-5">
             <InsightRow icon={CreditCard} label="Paid order rate" value={`${insights.paidOrderRate.toFixed(1)}%`} hint={`${analytics.paidOrders.current} of ${analytics.orders.current} orders paid`} />
             <InsightRow icon={Boxes} label="Units sold" value={insights.unitsSold.toString()} hint="Across paid orders" />
             <InsightRow
@@ -353,10 +485,10 @@ export default function AnalyticsPage() {
         <div className="lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Top products</h3>
-              <p className="text-sm text-slate-500">By paid revenue in the selected period</p>
+              <h3 className="text-base font-semibold text-ink">Top products</h3>
+              <p className="text-sm text-muted">By paid revenue in the selected period</p>
             </div>
-            <Link href="/admin/products" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
+            <Link href="/admin/products" className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink">
               All products
               <ArrowRight className="h-4 w-4" />
             </Link>
@@ -371,7 +503,7 @@ export default function AnalyticsPage() {
                   <th className={cn(thClassName, 'text-right')}>Trend</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {topProducts.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="p-0">
@@ -384,20 +516,20 @@ export default function AnalyticsPage() {
                   </tr>
                 ) : (
                   topProducts.map((product, index) => (
-                    <tr key={product.id} className="hover:bg-slate-50">
+                    <tr key={product.id} className="hover:bg-[#f6f7f4]">
                       <td className={tdClassName}>
                         <div className="flex items-center gap-3">
-                          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">
+                          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-mist text-xs font-semibold text-muted">
                             {index + 1}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-900">{product.name}</p>
-                            <p className="truncate text-xs text-slate-500">{product.category}</p>
+                            <p className="truncate font-medium text-ink">{product.name}</p>
+                            <p className="truncate text-xs text-muted">{product.category}</p>
                           </div>
                         </div>
                       </td>
                       <td className={cn(tdClassName, 'text-right tabular-nums')}>{product.units}</td>
-                      <td className={cn(tdClassName, 'text-right font-medium tabular-nums text-slate-900')}>{formatMoney(product.revenue)}</td>
+                      <td className={cn(tdClassName, 'text-right font-medium tabular-nums text-ink')}>{formatMoney(product.revenue)}</td>
                       <td className={cn(tdClassName, 'text-right')}>
                         <ChangeBadge value={product.trend} />
                       </td>
@@ -418,17 +550,17 @@ export default function AnalyticsPage() {
               {categories.slice(0, 6).map((category) => (
                 <li key={category.name}>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-slate-800">{category.name}</span>
-                    <span className="flex-shrink-0 text-sm tabular-nums text-slate-500">{category.share.toFixed(1)}%</span>
+                    <span className="truncate text-sm font-medium text-ink">{category.name}</span>
+                    <span className="flex-shrink-0 text-sm tabular-nums text-muted">{category.share.toFixed(1)}%</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-2 rounded-full bg-slate-800" style={{ width: `${Math.min(category.share, 100)}%` }} />
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-mist">
+                    <div className="h-2 rounded-full bg-char" style={{ width: `${Math.min(category.share, 100)}%` }} />
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+                  <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
                     <span>
                       {category.units} unit{category.units === 1 ? '' : 's'}
                     </span>
-                    <span className="font-medium text-slate-700">{formatMoney(category.revenue)}</span>
+                    <span className="font-medium text-ink">{formatMoney(category.revenue)}</span>
                   </div>
                 </li>
               ))}
@@ -453,15 +585,15 @@ function InsightRow({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-mist text-muted">
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm text-slate-600">{label}</p>
-          <p className="truncate text-sm font-semibold text-slate-900">{value}</p>
+          <p className="text-sm text-muted">{label}</p>
+          <p className="truncate text-sm font-semibold text-ink">{value}</p>
         </div>
-        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
     </div>
   )

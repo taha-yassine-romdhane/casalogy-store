@@ -84,10 +84,14 @@ export async function GET(request: NextRequest) {
       take: 10 // Last 10 verified students
     })
 
+    const verifiedTotal = await prisma.user.count({ where: { isStudent: true, studentVerified: true } })
+
     return NextResponse.json({
       success: true,
       pending: pendingStudents,
-      verified: verifiedStudents
+      verified: verifiedStudents,
+      // `verified` holds only the latest 10; this is the real total
+      verifiedTotal
     })
 
   } catch (error) {

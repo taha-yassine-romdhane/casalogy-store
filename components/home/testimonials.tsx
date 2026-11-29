@@ -17,18 +17,18 @@ interface Testimonial {
 }
 
 const SOCIAL_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  facebook:  { label: 'Facebook',  color: 'text-blue-600',  icon: <Facebook  className="w-4 h-4" /> },
+  facebook:  { label: 'Facebook',  color: 'text-pine',  icon: <Facebook  className="w-4 h-4" /> },
   instagram: { label: 'Instagram', color: 'text-pink-500',  icon: <Instagram className="w-4 h-4" /> },
-  messenger: { label: 'Messenger', color: 'text-blue-500',  icon: <MessageSquare className="w-4 h-4" /> },
-  whatsapp:  { label: 'WhatsApp',  color: 'text-green-500', icon: <Phone      className="w-4 h-4" /> },
-  tiktok:    { label: 'TikTok',    color: 'text-gray-900',  icon: <Play       className="w-4 h-4" /> },
+  messenger: { label: 'Messenger', color: 'text-pine',  icon: <MessageSquare className="w-4 h-4" /> },
+  whatsapp:  { label: 'WhatsApp',  color: 'text-pine', icon: <Phone      className="w-4 h-4" /> },
+  tiktok:    { label: 'TikTok',    color: 'text-ink',  icon: <Play       className="w-4 h-4" /> },
 }
 
 function SocialBadge({ platform }: { platform: string }) {
   const meta = SOCIAL_META[platform]
   if (!meta) return null
   return (
-    <span className={`flex items-center gap-1.5 text-xs font-semibold ${meta.color}`}>
+    <span className={`flex items-center gap-1.5 text-xs font-medium ${meta.color}`}>
       {meta.icon}
       {meta.label}
     </span>
@@ -100,16 +100,16 @@ export function Testimonials() {
 
   if (loading) {
     return (
-      <section className="py-20 bg-gray-50">
+      <section className="py-20 bg-mist">
         <div className="max-w-4xl mx-auto px-6">
           <div className="text-center mb-12 space-y-2">
-            <div className="h-3 bg-gray-200 rounded w-24 mx-auto animate-pulse" />
-            <div className="h-8 bg-gray-200 rounded w-72 mx-auto animate-pulse" />
+            <div className="h-3 bg-stone rounded w-24 mx-auto animate-pulse" />
+            <div className="h-8 bg-stone rounded w-72 mx-auto animate-pulse" />
           </div>
           <div className="bg-white rounded-2xl shadow-md p-10 animate-pulse space-y-4">
-            <div className="h-4 bg-gray-200 rounded w-full" />
-            <div className="h-4 bg-gray-200 rounded w-5/6" />
-            <div className="h-4 bg-gray-200 rounded w-3/4" />
+            <div className="h-4 bg-stone rounded w-full" />
+            <div className="h-4 bg-stone rounded w-5/6" />
+            <div className="h-4 bg-stone rounded w-3/4" />
           </div>
         </div>
       </section>
@@ -124,7 +124,7 @@ export function Testimonials() {
   return (
     <>
       <section
-        className="py-20 bg-gray-50 overflow-hidden"
+        className="py-20 bg-mist overflow-hidden"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
@@ -132,13 +132,13 @@ export function Testimonials() {
 
           {/* Heading */}
           <div className="text-center mb-12">
-            <p className="text-xs font-bold tracking-widest text-blue-600 uppercase mb-2">
+            <p className="text-xs font-medium tracking-widest text-pine uppercase mb-2">
               Testimonials
             </p>
-            <h2 className="text-3xl lg:text-4xl font-bold text-[#282828]">
+            <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink">
               What Our Customers Say
             </h2>
-            <p className="mt-3 text-gray-500 text-sm">
+            <p className="mt-3 text-muted text-sm">
               Trusted by medical professionals across Tunisia
             </p>
           </div>
@@ -157,7 +157,7 @@ export function Testimonials() {
                 {hasScreenshot && (
                   <button
                     onClick={() => setLightbox(t.screenshotUrl!)}
-                    className="md:w-56 lg:w-64 flex-shrink-0 relative bg-gray-100 overflow-hidden group"
+                    className="md:w-56 lg:w-64 flex-shrink-0 relative bg-mist overflow-hidden group"
                     style={{ minHeight: '220px' }}
                     aria-label="View screenshot"
                   >
@@ -168,8 +168,8 @@ export function Testimonials() {
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                       sizes="256px"
                     />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200 flex items-center justify-center">
-                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-semibold bg-black/60 px-3 py-1.5 rounded-full">
+                    <div className="absolute inset-0 bg-ink/0 group-hover:bg-ink/20 transition-colors duration-200 flex items-center justify-center">
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-medium bg-ink/60 px-3 py-1.5 rounded-full">
                         View screenshot
                       </span>
                     </div>
@@ -179,17 +179,17 @@ export function Testimonials() {
                 {/* Text content */}
                 <div className="flex-1 p-8 lg:p-10 flex flex-col justify-between gap-6">
                   <div>
-                    <Quote className="w-9 h-9 text-blue-100 mb-4 fill-current" />
+                    <Quote className="w-9 h-9 text-sage mb-4 fill-current" />
                     <StarRow rating={t.rating} />
-                    <blockquote className="mt-4 text-gray-700 text-lg leading-relaxed">
+                    <blockquote className="mt-4 text-ink text-lg leading-relaxed">
                       &ldquo;{t.content}&rdquo;
                     </blockquote>
                   </div>
 
                   <div className="flex items-center justify-between flex-wrap gap-3">
                     <div>
-                      <p className="font-semibold text-[#282828]">{t.name}</p>
-                      <p className="text-sm text-gray-500 mt-0.5">{t.role}</p>
+                      <p className="font-medium text-ink">{t.name}</p>
+                      <p className="text-sm text-muted mt-0.5">{t.role}</p>
                     </div>
                     {t.socialMediaSource && (
                       <SocialBadge platform={t.socialMediaSource} />
@@ -205,16 +205,16 @@ export function Testimonials() {
                 <button
                   onClick={handlePrev}
                   aria-label="Previous"
-                  className="absolute -left-4 lg:-left-7 top-1/2 -translate-y-1/2 w-11 h-11 bg-white border border-gray-100 shadow-md rounded-full flex items-center justify-center hover:bg-gray-50 transition-colors z-10"
+                  className="absolute -left-4 lg:-left-7 top-1/2 -translate-y-1/2 w-11 h-11 bg-white border border-line shadow-md rounded-full flex items-center justify-center hover:bg-mist transition-colors z-10"
                 >
-                  <ChevronLeft className="w-5 h-5 text-gray-700" />
+                  <ChevronLeft className="w-5 h-5 text-ink" />
                 </button>
                 <button
                   onClick={handleNext}
                   aria-label="Next"
-                  className="absolute -right-4 lg:-right-7 top-1/2 -translate-y-1/2 w-11 h-11 bg-white border border-gray-100 shadow-md rounded-full flex items-center justify-center hover:bg-gray-50 transition-colors z-10"
+                  className="absolute -right-4 lg:-right-7 top-1/2 -translate-y-1/2 w-11 h-11 bg-white border border-line shadow-md rounded-full flex items-center justify-center hover:bg-mist transition-colors z-10"
                 >
-                  <ChevronRight className="w-5 h-5 text-gray-700" />
+                  <ChevronRight className="w-5 h-5 text-ink" />
                 </button>
               </>
             )}
@@ -230,7 +230,7 @@ export function Testimonials() {
                   aria-label={`Testimonial ${i + 1}`}
                   className={`rounded-full transition-all duration-300 ${
                     i === current
-                      ? 'w-7 h-2.5 bg-blue-600'
+                      ? 'w-7 h-2.5 bg-ink'
                       : 'w-2.5 h-2.5 bg-gray-300 hover:bg-gray-400'
                   }`}
                 />
@@ -243,7 +243,7 @@ export function Testimonials() {
       {/* Screenshot lightbox */}
       {lightbox && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setLightbox(null)}
         >
           <div
@@ -259,10 +259,10 @@ export function Testimonials() {
             />
             <button
               onClick={() => setLightbox(null)}
-              className="absolute -top-3 -right-3 w-9 h-9 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-100 transition-colors"
+              className="absolute -top-3 -right-3 w-9 h-9 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-mist transition-colors"
               aria-label="Close"
             >
-              <X className="w-4 h-4 text-gray-700" />
+              <X className="w-4 h-4 text-ink" />
             </button>
           </div>
         </div>

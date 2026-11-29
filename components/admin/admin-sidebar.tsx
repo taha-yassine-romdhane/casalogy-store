@@ -25,6 +25,9 @@ import {
   ExternalLink,
   Loader2,
   Megaphone,
+  Truck,
+  BellRing,
+  Mail,
   Stamp,
   Minimize2,
 } from 'lucide-react'
@@ -68,12 +71,14 @@ export const sidebarSections: NavSection[] = [
       { name: 'Customers', href: '/admin/customers', icon: Users },
       { name: 'Student Verification', href: '/admin/student-verification', icon: GraduationCap },
       { name: 'Contact Messages', href: '/admin/messages', icon: MessageSquare },
+      { name: 'Newsletter', href: '/admin/newsletter', icon: Mail },
     ],
   },
   {
     title: 'Website',
     items: [
       { name: 'Homepage', href: '/admin/welcome-page', icon: Home },
+      { name: 'Announcements', href: '/admin/announcements', icon: BellRing },
       { name: 'Community Page', href: '/admin/community', icon: Megaphone },
       { name: 'Content Pages', href: '/admin/content', icon: FileText },
       { name: 'Media Library', href: '/admin/images', icon: ImageIcon },
@@ -82,8 +87,8 @@ export const sidebarSections: NavSection[] = [
     ],
   },
   {
-    title: 'System',
-    items: [{ name: 'Settings', href: '/admin/settings', icon: Settings }],
+    title: 'Store',
+    items: [{ name: 'Shipping', href: '/admin/shipping', icon: Truck }],
   },
 ]
 
@@ -129,25 +134,27 @@ export default function AdminSidebar({ sidebarOpen, setSidebarOpen, user }: Admi
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-900 text-slate-300 shadow-xl transition-transform duration-300 ease-in-out',
-        'lg:static lg:translate-x-0 lg:shadow-none lg:border-r lg:border-slate-800',
+        'fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-night text-white/70 shadow-xl transition-transform duration-300 ease-in-out',
+        'lg:static lg:translate-x-0 lg:shadow-none lg:border-r lg:border-white/10',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
       )}
       aria-label="Admin navigation"
     >
       {/* Brand */}
-      <div className="flex h-14 flex-shrink-0 items-center justify-between border-b border-slate-800 px-5">
-        <Link href="/admin/dashboard" className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-slate-900">C</div>
-          <div className="leading-tight">
-            <div className="text-sm font-bold tracking-wide text-white">CASALOGY</div>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Admin panel</div>
-          </div>
+      <div className="flex h-14 flex-shrink-0 items-center justify-between border-b border-white/10 px-5">
+        <Link href="/admin/dashboard" className="leading-tight">
+          <span
+            className="block text-lg font-black tracking-[0.08em] text-white"
+            style={{ fontFamily: '"Arial Black", "Segoe UI Black", Arial, Helvetica, sans-serif' }}
+          >
+            CASALOGY
+          </span>
+          <span className="block text-[10px] uppercase tracking-[0.18em] text-sage">Admin</span>
         </Link>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="-mr-2 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+          className="-mr-2 rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
@@ -158,7 +165,7 @@ export default function AdminSidebar({ sidebarOpen, setSidebarOpen, user }: Admi
       <nav className="flex-1 overflow-y-auto px-3 py-4 scrollbar-hide">
         {sidebarSections.map((section) => (
           <div key={section.title} className="mb-5">
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{section.title}</p>
+            <p className="mb-1.5 px-3 text-[11px] font-normal uppercase tracking-[0.16em] text-white/40">{section.title}</p>
             <ul className="space-y-0.5">
               {section.items.map((item) => {
                 const Icon = item.icon
@@ -171,14 +178,14 @@ export default function AdminSidebar({ sidebarOpen, setSidebarOpen, user }: Admi
                       className={cn(
                         'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+                          ? 'bg-white text-ink shadow-sm'
+                          : 'text-white/70 hover:bg-white/10 hover:text-white',
                       )}
                     >
                       <Icon
                         className={cn(
                           'h-4 w-4 flex-shrink-0 transition-colors',
-                          isActive ? 'text-slate-900' : 'text-slate-500 group-hover:text-slate-200',
+                          isActive ? 'text-pine' : 'text-white/45 group-hover:text-white',
                         )}
                       />
                       <span className="truncate">{item.name}</span>
@@ -192,32 +199,32 @@ export default function AdminSidebar({ sidebarOpen, setSidebarOpen, user }: Admi
       </nav>
 
       {/* Footer */}
-      <div className="flex-shrink-0 border-t border-slate-800 p-3">
+      <div className="flex-shrink-0 border-t border-white/10 p-3">
         <Link
           href="/"
           target="_blank"
           rel="noopener noreferrer"
-          className="mb-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+          className="mb-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-subtle transition-colors hover:bg-char hover:text-white"
         >
-          <ExternalLink className="h-4 w-4 text-slate-500" />
+          <ExternalLink className="h-4 w-4 text-white/45" />
           View store
         </Link>
 
         <div className="flex items-center gap-3 rounded-lg px-3 py-2">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold text-white">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-pine text-xs font-medium text-white">
             {initials}
           </div>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium text-white">{displayName ?? 'Administrator'}</p>
             {user?.email && displayName !== user.email && (
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              <p className="truncate text-xs text-white/50">{user.email}</p>
             )}
           </div>
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+            className="rounded-lg p-2 text-subtle transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
             aria-label="Log out"
             title="Log out"
           >

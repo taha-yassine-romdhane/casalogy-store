@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   BadgeCheck,
@@ -80,7 +80,7 @@ function Stars({ rating, className }: { rating: number; className?: string }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <Star
           key={n}
-          className={cn('h-4 w-4', n <= rating ? 'fill-amber-400 text-amber-400' : 'fill-slate-100 text-slate-300')}
+          className={cn('h-4 w-4', n <= rating ? 'fill-amber-400 text-amber-400' : 'fill-muted text-subtle')}
           aria-hidden="true"
         />
       ))}
@@ -95,18 +95,18 @@ function ReviewComment({ title, comment }: { title: string | null; comment: stri
   const shown = expanded || !isLong ? text : `${text.slice(0, COMMENT_PREVIEW_LENGTH).trimEnd()}…`
 
   if (!title && !text) {
-    return <span className="text-sm italic text-slate-400">No comment</span>
+    return <span className="text-sm italic text-subtle">No comment</span>
   }
 
   return (
     <div className="max-w-md">
-      {title && <p className="text-sm font-medium text-slate-900">{title}</p>}
-      {text && <p className="whitespace-pre-line text-sm text-slate-600">{shown}</p>}
+      {title && <p className="text-sm font-medium text-ink">{title}</p>}
+      {text && <p className="whitespace-pre-line text-sm text-muted">{shown}</p>}
       {isLong && (
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 text-xs font-medium text-slate-700 underline-offset-2 hover:underline"
+          className="mt-1 text-xs font-medium text-ink underline-offset-2 hover:underline"
         >
           {expanded ? 'Show less' : 'Read more'}
         </button>
@@ -135,6 +135,7 @@ export default function ReviewsPage() {
   const [verified, setVerified] = useState('')
 
   const [busyId, setBusyId] = useState<string | null>(null)
+  const requestRef = useRef(0)
 
   // Debounce free-text search
   useEffect(() => {
@@ -147,6 +148,7 @@ export default function ReviewsPage() {
 
   const fetchReviews = useCallback(
     async (opts?: { silent?: boolean }) => {
+      const request = ++requestRef.current
       if (opts?.silent) setRefreshing(true)
       else setLoading(true)
       setError(null)
@@ -162,14 +164,24 @@ export default function ReviewsPage() {
           throw new Error(body?.error || `Request failed (${res.status})`)
         }
         const json: ReviewsResponse = await res.json()
+        // A newer request (filter or page changed meanwhile) owns the list now
+        if (request !== requestRef.current) return
+        // The last row of the last page was deleted: step back instead of showing an empty page
+        if (json.reviews.length === 0 && json.pagination.total > 0 && page > json.pagination.totalPages) {
+          setPage(json.pagination.totalPages)
+          return
+        }
         setData(json)
       } catch (err) {
+        if (request !== requestRef.current) return
         const message = err instanceof Error ? err.message : 'Failed to load reviews'
         if (opts?.silent) toast.error('Could not refresh reviews', message)
         else setError(message)
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        if (request === requestRef.current) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     },
     [page, search, rating, verified, toast],
@@ -298,10 +310,10 @@ export default function ReviewsPage() {
       </div>
 
       {/* Filters */}
-      <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-end">
+      <div className="mb-4 flex flex-col gap-3 rounded-xl border border-line bg-white p-4 shadow-sm lg:flex-row lg:items-end">
         <Field label="Search" htmlFor="review-search" className="flex-1">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               id="review-search"
               type="search"
@@ -352,10 +364,10 @@ export default function ReviewsPage() {
         )}
       </div>
 
-      <p className="mb-3 text-sm text-slate-500" aria-live="polite">
+      <p className="mb-3 text-sm text-muted" aria-live="polite">
         {pagination ? (
           <>
-            <span className="font-medium text-slate-700">{pagination.total}</span> review{pagination.total === 1 ? '' : 's'}
+            <span className="font-medium text-ink">{pagination.total}</span> review{pagination.total === 1 ? '' : 's'}
             {hasFilters ? ' match your filters' : ''}
           </>
         ) : null}
@@ -375,7 +387,7 @@ export default function ReviewsPage() {
               <th className={cn(thClassName, 'text-right')}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {reviews.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-0">
@@ -403,15 +415,15 @@ export default function ReviewsPage() {
                 const customer = `${review.user.firstName} ${review.user.lastName}`.trim() || 'Customer'
                 const busy = busyId === review.id
                 return (
-                  <tr key={review.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={review.id} className="transition-colors hover:bg-[#f6f7f4]">
                     <td className={tdClassName}>
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-[#f6f7f4]">
                           {image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={image.url} alt={image.altText ?? review.product.name} className="h-full w-full object-cover" />
                           ) : (
-                            <Package className="h-5 w-5 text-slate-400" />
+                            <Package className="h-5 w-5 text-subtle" />
                           )}
                         </div>
                         <div className="min-w-0">
@@ -419,18 +431,18 @@ export default function ReviewsPage() {
                             href={`/products/${review.product.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex max-w-[16rem] items-center gap-1 truncate text-sm font-medium text-slate-900 hover:underline"
+                            className="inline-flex max-w-[16rem] items-center gap-1 truncate text-sm font-medium text-ink hover:underline"
                             title={review.product.name}
                           >
                             <span className="truncate">{review.product.name}</span>
-                            <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
+                            <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-subtle" />
                           </Link>
                         </div>
                       </div>
                     </td>
                     <td className={tdClassName}>
-                      <p className="whitespace-nowrap text-sm font-medium text-slate-900">{customer}</p>
-                      {review.user.email && <p className="text-xs text-slate-500">{review.user.email}</p>}
+                      <p className="whitespace-nowrap text-sm font-medium text-ink">{customer}</p>
+                      {review.user.email && <p className="text-xs text-muted">{review.user.email}</p>}
                     </td>
                     <td className={cn(tdClassName, 'whitespace-nowrap')}>
                       <Stars rating={review.rating} />
@@ -438,7 +450,7 @@ export default function ReviewsPage() {
                     <td className={tdClassName}>
                       <ReviewComment title={review.title} comment={review.comment} />
                     </td>
-                    <td className={cn(tdClassName, 'whitespace-nowrap text-xs text-slate-500')}>{formatDate(review.createdAt)}</td>
+                    <td className={cn(tdClassName, 'whitespace-nowrap text-xs text-muted')}>{formatDate(review.createdAt)}</td>
                     <td className={tdClassName}>
                       {review.isVerified ? (
                         <Badge tone="green">

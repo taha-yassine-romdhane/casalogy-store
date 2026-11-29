@@ -77,6 +77,8 @@ async function readError(response: Response, fallback: string) {
 }
 
 const productsLabel = (count = 0) => `${count} product${count === 1 ? '' : 's'}`
+// Sizes are counted per product variant by the API, not per product.
+const variantsLabel = (count = 0) => `${count} variant${count === 1 ? '' : 's'}`
 
 /* ---------------------------------------------------------------------------
  * Page
@@ -188,8 +190,9 @@ export default function VariantsPage() {
       description:
         count > 0 ? (
           <>
-            This {noun} is used by <strong>{count}</strong> product{count === 1 ? '' : 's'}. The server will refuse to delete a {noun}
-            that is still in use — remove it from those products first. You can still try; the error will be shown here.
+            This {noun} is used by <strong>{count}</strong> {kind === 'colors' ? 'product' : 'product variant'}
+            {count === 1 ? '' : 's'}. The server will refuse to delete a {noun} that is still in use — remove it from those products
+            first. You can still try; the error will be shown here.
           </>
         ) : (
           <>
@@ -272,7 +275,7 @@ export default function VariantsPage() {
 
       <Card className="mb-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Variant type">
+          <div className="inline-flex rounded-lg border border-line bg-[#f6f7f4] p-1" role="tablist" aria-label="Variant type">
             {(
               [
                 { id: 'colors', label: 'Colours', icon: Palette, count: colors.length },
@@ -287,12 +290,12 @@ export default function VariantsPage() {
                 onClick={() => setTab(t.id)}
                 className={cn(
                   'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                  tab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900',
+                  tab === t.id ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink',
                 )}
               >
                 <t.icon className="h-4 w-4" />
                 {t.label}
-                <span className={cn('rounded-full px-1.5 text-xs', tab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-600')}>
+                <span className={cn('rounded-full px-1.5 text-xs', tab === t.id ? 'bg-ink text-white' : 'bg-stone text-muted')}>
                   {t.count}
                 </span>
               </button>
@@ -300,7 +303,7 @@ export default function VariantsPage() {
           </div>
 
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               value={searchInput}
@@ -333,9 +336,9 @@ export default function VariantsPage() {
             </Button>
           )}
         </div>
-        <p className="mt-3 text-sm text-slate-500">
-          Showing <span className="font-medium text-slate-700">{currentCount}</span> of{' '}
-          <span className="font-medium text-slate-700">{totalCount}</span> {tab === 'colors' ? 'colours' : 'sizes'}
+        <p className="mt-3 text-sm text-muted">
+          Showing <span className="font-medium text-ink">{currentCount}</span> of{' '}
+          <span className="font-medium text-ink">{totalCount}</span> {tab === 'colors' ? 'colours' : 'sizes'}
         </p>
       </Card>
 
@@ -353,7 +356,7 @@ export default function VariantsPage() {
                 <th className={`${thClassName} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {filteredColors.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-0">
@@ -383,16 +386,16 @@ export default function VariantsPage() {
                 </tr>
               ) : (
                 filteredColors.map((color) => (
-                  <tr key={color.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={color.id} className="transition-colors hover:bg-[#f6f7f4]">
                     <td className={tdClassName}>
                       <div className="flex items-center gap-3">
                         <span
-                          className="h-9 w-9 flex-shrink-0 rounded-lg border border-slate-200 shadow-inner"
+                          className="h-9 w-9 flex-shrink-0 rounded-lg border border-line shadow-inner"
                           style={{ backgroundColor: color.hexCode }}
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="flex items-center gap-2 font-medium text-slate-900">
+                          <p className="flex items-center gap-2 font-medium text-ink">
                             {color.name}
                             {color.isSystem && (
                               <Badge tone="sky">
@@ -404,13 +407,13 @@ export default function VariantsPage() {
                       </div>
                     </td>
                     <td className={tdClassName}>
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{color.hexCode}</code>
+                      <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-xs text-muted">{color.hexCode}</code>
                     </td>
-                    <td className={`${tdClassName} text-slate-500`}>{color.pantoneCode || '—'}</td>
+                    <td className={`${tdClassName} text-muted`}>{color.pantoneCode || '—'}</td>
                     <td className={`${tdClassName} text-right`}>
                       <Badge tone={(color.productCount ?? 0) > 0 ? 'blue' : 'slate'}>{productsLabel(color.productCount)}</Badge>
                     </td>
-                    <td className={`${tdClassName} text-right tabular-nums text-slate-500`}>{color.sortOrder}</td>
+                    <td className={`${tdClassName} text-right tabular-nums text-muted`}>{color.sortOrder}</td>
                     <td className={tdClassName}>
                       <Badge tone={color.isActive ? 'green' : 'slate'}>{color.isActive ? 'Active' : 'Inactive'}</Badge>
                     </td>
@@ -453,13 +456,13 @@ export default function VariantsPage() {
                 <th className={thClassName}>Size</th>
                 <th className={thClassName}>Label</th>
                 <th className={thClassName}>Category</th>
-                <th className={`${thClassName} text-right`}>Products</th>
+                <th className={`${thClassName} text-right`}>Used by</th>
                 <th className={`${thClassName} text-right`}>Order</th>
                 <th className={thClassName}>Status</th>
                 <th className={`${thClassName} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {filteredSizes.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-0">
@@ -489,9 +492,9 @@ export default function VariantsPage() {
                 </tr>
               ) : (
                 filteredSizes.map((size) => (
-                  <tr key={size.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={size.id} className="transition-colors hover:bg-[#f6f7f4]">
                     <td className={tdClassName}>
-                      <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 font-semibold text-slate-900">
+                      <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-[#f6f7f4] px-2 font-semibold text-ink">
                         {size.name}
                       </span>
                     </td>
@@ -500,9 +503,9 @@ export default function VariantsPage() {
                       <Badge tone="slate">{humanize(size.category)}</Badge>
                     </td>
                     <td className={`${tdClassName} text-right`}>
-                      <Badge tone={(size.productCount ?? 0) > 0 ? 'blue' : 'slate'}>{productsLabel(size.productCount)}</Badge>
+                      <Badge tone={(size.productCount ?? 0) > 0 ? 'blue' : 'slate'}>{variantsLabel(size.productCount)}</Badge>
                     </td>
-                    <td className={`${tdClassName} text-right tabular-nums text-slate-500`}>{size.sortOrder}</td>
+                    <td className={`${tdClassName} text-right tabular-nums text-muted`}>{size.sortOrder}</td>
                     <td className={tdClassName}>
                       <Badge tone={size.isActive ? 'green' : 'slate'}>{size.isActive ? 'Active' : 'Inactive'}</Badge>
                     </td>
@@ -749,15 +752,15 @@ function ColorFormModal({
     >
       <form id="color-form" onSubmit={handleSubmit} className="space-y-5" noValidate>
         {/* Live preview */}
-        <div className="flex items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center gap-4 rounded-lg border border-line bg-[#f6f7f4] p-3">
           <span
-            className="h-14 w-14 flex-shrink-0 rounded-lg border border-slate-200 shadow-inner"
+            className="h-14 w-14 flex-shrink-0 rounded-lg border border-line shadow-inner"
             style={{ backgroundColor: swatchHex }}
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <p className="truncate font-medium text-slate-900">{form.name.trim() || 'Untitled colour'}</p>
-            <p className="font-mono text-xs text-slate-500">{normalizedHex ?? 'Invalid hex'}</p>
+            <p className="truncate font-medium text-ink">{form.name.trim() || 'Untitled colour'}</p>
+            <p className="font-mono text-xs text-muted">{normalizedHex ?? 'Invalid hex'}</p>
           </div>
         </div>
 
@@ -782,7 +785,7 @@ function ColorFormModal({
               value={swatchHex}
               onChange={(e) => update('hexCode', e.target.value.toLowerCase())}
               disabled={saving}
-              className="h-10 w-12 flex-shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1 disabled:cursor-not-allowed"
+              className="h-10 w-12 flex-shrink-0 cursor-pointer rounded-lg border border-field bg-white p-1 disabled:cursor-not-allowed"
             />
             <input
               id="color-hex"
@@ -830,36 +833,36 @@ function ColorFormModal({
         </div>
 
         {isEdit && (
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700">
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-ink">
             <input
               type="checkbox"
               checked={form.isActive}
               onChange={(e) => update('isActive', e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+              className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
               disabled={saving}
             />
             <span>
-              <span className="font-medium text-slate-900">Active</span>
-              <span className="block text-xs text-slate-500">Inactive colours stay attached to products but are hidden from pickers.</span>
+              <span className="font-medium text-ink">Active</span>
+              <span className="block text-xs text-muted">Inactive colours stay attached to products but are hidden from pickers.</span>
             </span>
           </label>
         )}
 
         {/* Presets */}
-        <div className="rounded-lg border border-slate-200">
+        <div className="rounded-lg border border-line">
           <button
             type="button"
             onClick={() => setShowPresets((v) => !v)}
-            className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink hover:bg-[#f6f7f4]"
             aria-expanded={showPresets}
           >
             <span className="inline-flex items-center gap-2">
-              <Palette className="h-4 w-4 text-slate-400" /> Medical wear presets
+              <Palette className="h-4 w-4 text-subtle" /> Medical wear presets
             </span>
-            <span className="text-xs text-slate-500">{showPresets ? 'Hide' : 'Show'}</span>
+            <span className="text-xs text-muted">{showPresets ? 'Hide' : 'Show'}</span>
           </button>
           {showPresets && (
-            <div className="border-t border-slate-200 p-3">
+            <div className="border-t border-line p-3">
               <div className="mb-3 flex flex-wrap gap-1.5">
                 {(Object.keys(COLOR_PRESETS) as Array<keyof typeof COLOR_PRESETS>).map((group) => (
                   <button
@@ -868,7 +871,7 @@ function ColorFormModal({
                     onClick={() => setPresetGroup(group)}
                     className={cn(
                       'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-                      presetGroup === group ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                      presetGroup === group ? 'bg-ink text-white' : 'bg-mist text-muted hover:bg-stone',
                     )}
                   >
                     {group}
@@ -883,17 +886,18 @@ function ColorFormModal({
                       key={`${preset.name}-${preset.hex}`}
                       type="button"
                       disabled={saving}
-                      onClick={() =>
+                      onClick={() => {
                         setForm((f) => ({ ...f, name: preset.name, hexCode: preset.hex.toLowerCase(), pantoneCode: preset.pantone }))
-                      }
+                        setErrors((e) => ({ ...e, name: undefined, hexCode: undefined }))
+                      }}
                       className={cn(
-                        'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors hover:bg-slate-50',
-                        selected ? 'border-slate-900 bg-slate-50' : 'border-slate-200',
+                        'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors hover:bg-[#f6f7f4]',
+                        selected ? 'border-ink bg-[#f6f7f4]' : 'border-line',
                       )}
                       title={`${preset.hex} · Pantone ${preset.pantone}`}
                     >
-                      <span className="h-5 w-5 flex-shrink-0 rounded border border-slate-200" style={{ backgroundColor: preset.hex }} />
-                      <span className="truncate text-slate-700">{preset.name}</span>
+                      <span className="h-5 w-5 flex-shrink-0 rounded border border-line" style={{ backgroundColor: preset.hex }} />
+                      <span className="truncate text-ink">{preset.name}</span>
                     </button>
                   )
                 })}
@@ -1066,17 +1070,17 @@ function SizeFormModal({
         {isEdit && (
           <div>
             <span className={labelClassName}>Status</span>
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700">
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => update('isActive', e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
                 disabled={saving}
               />
               <span>
-                <span className="font-medium text-slate-900">Active</span>
-                <span className="block text-xs text-slate-500">Inactive sizes stay attached to products but are hidden from pickers.</span>
+                <span className="font-medium text-ink">Active</span>
+                <span className="block text-xs text-muted">Inactive sizes stay attached to products but are hidden from pickers.</span>
               </span>
             </label>
           </div>

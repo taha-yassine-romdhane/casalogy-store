@@ -142,12 +142,14 @@ export default function ImagesPage() {
       const data = (await res.json()) as ImageFile[]
       setImages(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load images')
+      const message = err instanceof Error ? err.message : 'Failed to load images'
+      if (silent) toast.error('Could not refresh the media library', `${message}. The grid below may be out of date.`)
+      else setError(message)
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchImages()
@@ -263,9 +265,11 @@ export default function ImagesPage() {
 
   const handleDelete = async (img: ImageFile) => {
     const ok = await confirm({
-      title: 'Delete this image?',
-      description: `"${img.originalName}" (${formatBytes(img.size)}) will be permanently removed from the server. Any page or product still using this URL will show a broken image.`,
-      confirmLabel: 'Delete',
+      title: img.isUsed ? 'Delete an image that is in use?' : 'Delete this image?',
+      description: img.isUsed
+        ? `"${img.originalName}" (${formatBytes(img.size)}) is currently used in: ${img.usedIn.join(', ') || 'the store'}. Deleting it removes the file from the server and those places will show a broken image.`
+        : `"${img.originalName}" (${formatBytes(img.size)}) will be permanently removed from the server. "Unused" only covers products, categories, the homepage, logos, community and testimonials, so check it is not used anywhere else first.`,
+      confirmLabel: img.isUsed ? 'Delete anyway' : 'Delete',
       tone: 'danger',
       onConfirm: async () => {
         setDeletingId(img.id)
@@ -355,7 +359,7 @@ export default function ImagesPage() {
         onDrop={onDrop}
         className={cn(
           'mb-6 rounded-xl border-2 border-dashed p-6 text-center transition-colors',
-          dragOver ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white hover:border-slate-400',
+          dragOver ? 'border-ink bg-mist' : 'border-field bg-white hover:border-field',
           uploading && 'pointer-events-none opacity-70',
         )}
       >
@@ -363,35 +367,35 @@ export default function ImagesPage() {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="mx-auto flex w-full max-w-md cursor-pointer flex-col items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="mx-auto flex w-full max-w-md cursor-pointer flex-col items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-pine"
         >
-          <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500')}>
+          <div className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-full', dragOver ? 'bg-ink text-white' : 'bg-mist text-muted')}>
             {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
           </div>
-          <p className="text-sm font-medium text-slate-900">
+          <p className="text-sm font-medium text-ink">
             {uploading ? 'Uploading…' : dragOver ? 'Drop to upload' : 'Drag & drop images here, or click to browse'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">JPEG, PNG, GIF or WebP · up to 5 MB each · multiple files supported</p>
+          <p className="mt-1 text-xs text-muted">JPEG, PNG, GIF or WebP · up to 5 MB each · multiple files supported</p>
         </button>
 
         {queue.length > 0 && (
           <ul className="mx-auto mt-4 max-w-xl space-y-1.5 text-left">
             {queue.map((q) => (
-              <li key={q.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                {q.status === 'uploading' && <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-slate-500" />}
-                {q.status === 'pending' && <div className="h-4 w-4 flex-shrink-0 rounded-full border-2 border-slate-300" />}
-                {q.status === 'done' && <Check className="h-4 w-4 flex-shrink-0 text-emerald-600" />}
+              <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-[#f6f7f4] px-3 py-2 text-xs sm:flex-nowrap">
+                {q.status === 'uploading' && <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-muted" />}
+                {q.status === 'pending' && <div className="h-4 w-4 flex-shrink-0 rounded-full border-2 border-field" />}
+                {q.status === 'done' && <Check className="h-4 w-4 flex-shrink-0 text-pine" />}
                 {q.status === 'error' && <X className="h-4 w-4 flex-shrink-0 text-red-600" />}
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{q.name}</span>
-                <span className="flex-shrink-0 text-slate-500">{formatBytes(q.size)}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">{q.name}</span>
+                <span className="flex-shrink-0 text-muted">{formatBytes(q.size)}</span>
                 {q.status === 'error' && (
                   <>
-                    <span className="flex-shrink-0 text-red-600">{q.error}</span>
+                    <span className="order-last w-full text-red-600 sm:order-none sm:w-auto sm:flex-shrink-0">{q.error}</span>
                     <button
                       type="button"
                       aria-label="Dismiss"
                       onClick={() => setQueue((prev) => prev.filter((x) => x.id !== q.id))}
-                      className="flex-shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                      className="flex-shrink-0 rounded p-0.5 text-subtle hover:bg-stone hover:text-ink"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -407,7 +411,7 @@ export default function ImagesPage() {
       <div className="mb-4 flex flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               aria-label="Search images by filename"
@@ -418,7 +422,7 @@ export default function ImagesPage() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-muted">
               {filtered.length === images.length
                 ? `${images.length} image${images.length === 1 ? '' : 's'}`
                 : `${filtered.length} of ${images.length} images`}
@@ -431,7 +435,7 @@ export default function ImagesPage() {
           </div>
         </div>
         {/* Usage filter pills */}
-        <div className="flex items-center gap-1 w-fit bg-slate-100 rounded-xl p-1">
+        <div className="flex items-center gap-1 w-fit bg-mist rounded-xl p-1">
           {([
             { key: 'all', label: `All (${images.length})` },
             { key: 'used', label: `In use (${usedCount})` },
@@ -443,7 +447,7 @@ export default function ImagesPage() {
               onClick={() => setUsageFilter(key)}
               className={cn(
                 'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
-                usageFilter === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700',
+                usageFilter === key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink',
               )}
             >
               {label}
@@ -457,11 +461,11 @@ export default function ImagesPage() {
         <Card padded={false}>
           <EmptyState
             icon={ImageIcon}
-            title={images.length === 0 ? 'No images yet' : 'No images match your search'}
+            title={images.length === 0 ? 'No images yet' : 'No images match your filters'}
             description={
               images.length === 0
                 ? 'Upload your first image using the area above or the Upload button.'
-                : 'Try a different filename or clear the search.'
+                : 'Try a different filename or clear the search and usage filter.'
             }
             action={
               images.length === 0 ? (
@@ -469,8 +473,14 @@ export default function ImagesPage() {
                   Upload your first image
                 </Button>
               ) : (
-                <Button variant="secondary" onClick={() => setSearch('')}>
-                  Clear search
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setUsageFilter('all')
+                  }}
+                >
+                  Clear filters
                 </Button>
               )
             }
@@ -485,7 +495,7 @@ export default function ImagesPage() {
               <div
                 key={img.id}
                 className={cn(
-                  'group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md',
+                  'group flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md',
                   deleting && 'opacity-50',
                 )}
               >
@@ -493,31 +503,31 @@ export default function ImagesPage() {
                   type="button"
                   onClick={() => setPreview(img)}
                   aria-label={`Preview ${img.originalName}`}
-                  className="relative aspect-square w-full overflow-hidden bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+                  className="relative aspect-square w-full overflow-hidden bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pine"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={img.url} alt={img.originalName} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 transition-colors group-hover:bg-slate-900/30">
+                  <div className="absolute inset-0 flex items-center justify-center bg-ink/0 transition-colors group-hover:bg-ink/30">
                     <Eye className="h-6 w-6 text-white opacity-0 transition-opacity group-hover:opacity-100" />
                   </div>
                   {img.isUsed ? (
                     <span
-                      className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-600 text-white"
+                      className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-pine text-white"
                       title={img.usedIn.length > 0 ? `Used in: ${img.usedIn.join(', ')}` : 'In use'}
                     >
                       In use
                     </span>
                   ) : (
-                    <span className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-slate-500/80 text-white">
+                    <span className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-ink/70 text-white">
                       Unused
                     </span>
                   )}
                 </button>
                 <div className="flex flex-1 flex-col gap-1 p-3">
-                  <p className="truncate text-sm font-medium text-slate-900" title={img.filename}>
+                  <p className="truncate text-sm font-medium text-ink" title={img.filename}>
                     {img.originalName}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {formatBytes(img.size)} · {formatDate(img.uploadedAt)}
                   </p>
                   <div className="mt-2 flex items-center gap-1">
@@ -526,7 +536,7 @@ export default function ImagesPage() {
                       size="sm"
                       icon={copied ? Check : Copy}
                       onClick={() => handleCopy(img)}
-                      className={cn('flex-1', copied && 'border-emerald-300 text-emerald-700')}
+                      className={cn('flex-1', copied && 'border-[#cae1d6] text-pine')}
                     >
                       {copied ? 'Copied' : 'Copy URL'}
                     </Button>
@@ -564,7 +574,7 @@ export default function ImagesPage() {
         footer={
           preview ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700">{preview.url}</code>
+              <code className="min-w-0 flex-1 truncate rounded-md bg-mist px-2 py-1 text-xs text-ink">{preview.url}</code>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" icon={copiedUrl === preview.url ? Check : Copy} onClick={() => handleCopy(preview)}>
                   {copiedUrl === preview.url ? 'Copied' : 'Copy URL'}
@@ -578,7 +588,7 @@ export default function ImagesPage() {
         }
       >
         {preview && (
-          <div className="flex items-center justify-center rounded-lg bg-slate-100 p-2">
+          <div className="flex items-center justify-center rounded-lg bg-mist p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={preview.url} alt={preview.originalName} className="max-h-[65vh] w-auto max-w-full rounded-md object-contain" />
           </div>

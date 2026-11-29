@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { deductOrderStock, restoreOrderStock, orderHoldsStock, InsufficientStockError, RELEASED_STATUSES } from '@/lib/stock'
 
 
 // PUT /api/admin/orders/[id] - Update order status
@@ -37,112 +38,29 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
 
-    // Check if order is being confirmed (status changes from PENDING to CONFIRMED)
-    const isBeingConfirmed = currentOrder.status === 'PENDING' && status === 'CONFIRMED'
+    // Stock is taken when the order is placed and given back when it is
+    // cancelled or returned. Re-opening a cancelled order takes it again.
+    let updatedOrder
+    try {
+      updatedOrder = await prisma.$transaction(async (tx) => {
+        if (status && status !== currentOrder.status) {
+          const holdsStock = await orderHoldsStock(tx, id, currentOrder.status)
+          const shouldHold = !RELEASED_STATUSES.includes(status)
 
-    // Check if confirmed order is being cancelled (status changes from CONFIRMED to CANCELLED)
-    const isBeingCancelled = currentOrder.status === 'CONFIRMED' && status === 'CANCELLED'
-
-    console.log(`🔍 Order status check:`, {
-      orderId: id,
-      currentStatus: currentOrder.status,
-      newStatus: status,
-      isBeingConfirmed,
-      isBeingCancelled,
-      itemCount: currentOrder.items.length
-    })
-
-    // If order is being confirmed, decrement stock quantities
-    if (isBeingConfirmed) {
-      console.log(`🔄 Order ${id} is being confirmed, decrementing stock...`)
-
-      for (const item of currentOrder.items) {
-        console.log(`📦 Processing item:`, {
-          productId: item.productId,
-          variantId: item.variantId,
-          quantity: item.quantity,
-          colorName: item.colorName,
-          sizeName: item.sizeName
-        })
-
-        if (item.variantId) {
-          const variant = await prisma.productVariant.findUnique({
-            where: { id: item.variantId },
-            include: {
-              color: { select: { colorName: true } },
-              size: { select: { name: true } }
-            }
-          })
-
-          console.log(`📋 Found variant:`, {
-            variantId: item.variantId,
-            currentStock: variant?.quantity,
-            variantExists: !!variant
-          })
-
-          if (variant) {
-            // Check if there's enough stock
-            if (variant.quantity < item.quantity) {
-              console.log(`❌ Insufficient stock for variant ${item.variantId}: available=${variant.quantity}, required=${item.quantity}`)
-              return NextResponse.json(
-                {
-                  error: `Insufficient stock for product variant. Available: ${variant.quantity}, Required: ${item.quantity}`,
-                  productId: item.productId,
-                  variantId: item.variantId
-                },
-                { status: 400 }
-              )
-            }
-
-            // Decrement stock
-            const updatedVariant = await prisma.productVariant.update({
-              where: { id: item.variantId },
-              data: {
-                quantity: {
-                  decrement: item.quantity
-                }
-              }
-            })
-
-            console.log(`✅ Decremented stock for variant ${item.variantId}: ${variant.quantity} -> ${updatedVariant.quantity} (-${item.quantity})`)
-          } else {
-            console.log(`⚠️  Variant not found: ${item.variantId}`)
+          if (holdsStock && !shouldHold) {
+            await restoreOrderStock(tx, id, currentOrder.items, `Order ${currentOrder.orderNumber} ${status.toLowerCase()}`)
+          } else if (!holdsStock && shouldHold) {
+            await deductOrderStock(tx, id, currentOrder.items, `Order ${currentOrder.orderNumber} ${status.toLowerCase()}`)
           }
-        } else {
-          console.log(`⚠️  Item has no variantId: productId=${item.productId}`)
         }
-      }
-    }
-    
-    // If confirmed order is being cancelled, restore stock quantities
-    if (isBeingCancelled) {
-      console.log(`Order ${id} is being cancelled, restoring stock...`)
-      
-      for (const item of currentOrder.items) {
-        if (item.variantId) {
-          // Increment stock back
-          await prisma.productVariant.update({
-            where: { id: item.variantId },
-            data: {
-              quantity: {
-                increment: item.quantity
-              }
-            }
-          })
-          
-          console.log(`Restored stock for variant ${item.variantId}: +${item.quantity}`)
-        }
-      }
-    }
 
-    // Update order status
-    const updatedOrder = await prisma.order.update({
-      where: { id },
-      data: {
-        ...(status && { status }),
-        ...(paymentStatus && { paymentStatus }),
-        updatedAt: new Date()
-      },
+        return tx.order.update({
+          where: { id },
+          data: {
+            ...(status && { status }),
+            ...(paymentStatus && { paymentStatus }),
+            updatedAt: new Date()
+          },
       include: {
         user: true,
         address: true,
@@ -173,7 +91,20 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           }
         }
       }
-    })
+        })
+      })
+    } catch (error) {
+      if (error instanceof InsufficientStockError) {
+        return NextResponse.json(
+          {
+            error: `Insufficient stock for ${error.variantLabel}. Available: ${error.available}, Required: ${error.requested}`,
+            variantId: error.variantId
+          },
+          { status: 400 }
+        )
+      }
+      throw error
+    }
 
     return NextResponse.json(updatedOrder)
   } catch (error) {
@@ -205,9 +136,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       )
     }
 
-    // Delete order (cascade will handle order items)
-    await prisma.order.delete({
-      where: { id }
+    // Delete order (cascade will handle order items). An order that was never
+    // delivered still holds its stock, so give it back first.
+    await prisma.$transaction(async (tx) => {
+      if (existingOrder.status !== 'DELIVERED' && (await orderHoldsStock(tx, id, existingOrder.status))) {
+        await restoreOrderStock(tx, id, existingOrder.items, `Order ${existingOrder.orderNumber} deleted`)
+      }
+      await tx.order.delete({ where: { id } })
     })
 
     return NextResponse.json({ message: 'Order deleted successfully' })

@@ -1,17 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
 import { ConditionalLayout } from "@/components/conditional-layout";
 import { CartProvider } from "@/contexts/cart-context";
 import { AuthProvider } from "@/contexts/auth-context";
+import { WishlistProvider } from "@/contexts/wishlist-context";
+import { StoreConfigProvider } from "@/contexts/store-config-context";
 import FacebookPixel from "@/components/facebook-pixel";
+import { PwaRegister } from "@/components/pwa-register";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Casalogy - Professional Medical Clothing",
   description: "High-quality medical scrubs, lab coats, and accessories for medical students and healthcare professionals in Tunisia",
+  applicationName: "Casalogy",
+  appleWebApp: { capable: true, title: "Casalogy", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/favicon/favicon-16x16.png", sizes: "16x16", type: "image/png" },
@@ -24,6 +29,12 @@ export const metadata: Metadata = {
       { url: "/favicon/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#1f2927",
 };
 
 export default function RootLayout({
@@ -62,13 +73,18 @@ export default function RootLayout({
         </noscript>
         {/* End Meta Pixel Code */}
       </head>
-      <body className={`${inter.className} antialiased`}>
+      <body className={`${inter.className} ${inter.variable} antialiased`}>
         <FacebookPixel />
+        <PwaRegister />
         <AuthProvider>
           <CartProvider>
-            <ConditionalLayout>
-              {children}
-            </ConditionalLayout>
+            <WishlistProvider>
+              <StoreConfigProvider>
+                <ConditionalLayout>
+                  {children}
+                </ConditionalLayout>
+              </StoreConfigProvider>
+            </WishlistProvider>
           </CartProvider>
         </AuthProvider>
       </body>

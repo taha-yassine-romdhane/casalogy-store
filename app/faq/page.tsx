@@ -54,7 +54,7 @@ const faqData: FAQItem[] = [
     id: "7",
     category: "Shipping & Delivery",
     question: "Do you offer free shipping in Tunisia?",
-    answer: "Yes, we offer free standard shipping within Tunisia for orders over 200 TND. For orders under 200 TND, shipping costs 15 TND for standard delivery and 25 TND for express delivery."
+    answer: "Delivery anywhere in Tunisia has one flat price, and orders above our free-shipping amount are delivered free. The exact price and free-shipping amount are shown at the top of the site, in your cart and at checkout."
   },
   {
     id: "8",
@@ -105,26 +105,6 @@ const faqData: FAQItem[] = [
     category: "Orders & Payment",
     question: "Do you offer bulk discounts for medical schools or hospitals?",
     answer: "Yes, we offer special pricing for bulk orders (10+ items) for medical institutions, schools, and healthcare facilities. Contact us at info@casalogy.tn for custom quotes and institutional accounts."
-  },
-
-  // Student Discounts & Policies
-  {
-    id: "16",
-    category: "Student Discounts",
-    question: "How do I get the 15% student discount?",
-    answer: "Medical students can get 15% off by verifying their student status. Upload a photo of your current student ID or enrollment certificate during checkout. Verification typically takes 24-48 hours."
-  },
-  {
-    id: "17",
-    category: "Student Discounts",
-    question: "Which students are eligible for discounts?",
-    answer: "The discount is available to medical students, nursing students, pharmacy students, and other healthcare-related program students from accredited institutions in Tunisia and internationally."
-  },
-  {
-    id: "18",
-    category: "Student Discounts",
-    question: "Can I use the student discount with other promotions?",
-    answer: "Student discounts cannot be combined with other promotional codes or sale prices. The best available discount will be automatically applied to your order."
   },
 
   // Returns & Exchanges
@@ -193,7 +173,6 @@ const categories = [
   { id: "Medical Clothing", name: "Medical Clothing", icon: Shirt },
   { id: "Shipping & Delivery", name: "Shipping & Delivery", icon: Truck },
   { id: "Orders & Payment", name: "Orders & Payment", icon: CreditCard },
-  { id: "Student Discounts", name: "Student Discounts", icon: Users },
   { id: "Returns & Exchanges", name: "Returns & Exchanges", icon: Package },
   { id: "Website & Account", name: "Website & Account", icon: Shield },
   { id: "Policies", name: "Policies", icon: HelpCircle }
@@ -220,27 +199,27 @@ export default function FAQPage() {
   })
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-paper">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-blue-50 to-gray-50 py-20">
+      <section className="bg-gradient-to-br from-mist to-gray-50 py-20">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-3xl mx-auto text-center">
-            <h1 className="text-4xl lg:text-6xl font-bold text-[#282828] mb-6">
-              Frequently Asked <span className="text-blue-600">Questions</span>
+            <h1 className="text-4xl lg:text-6xl font-normal tracking-[-0.03em] text-ink mb-6">
+              Frequently Asked <span className="text-pine">Questions</span>
             </h1>
-            <p className="text-xl text-gray-700 mb-8">
+            <p className="text-xl text-ink mb-8">
               Everything you need to know about our medical clothing, shipping, and services for Tunisia's healthcare community.
             </p>
             
             {/* Search Bar */}
             <div className="relative max-w-2xl mx-auto">
-              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-subtle w-5 h-5" />
               <input
                 type="text"
                 placeholder="Search for answers..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-12 pr-4 py-4 text-lg border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600 transition-colors"
+                className="w-full pl-12 pr-4 py-4 text-lg border border-field rounded-lg focus:outline-none focus:border-pine transition-colors"
               />
             </div>
           </div>
@@ -254,7 +233,7 @@ export default function FAQPage() {
             
             {/* Category Sidebar */}
             <div className="lg:col-span-1">
-              <h2 className="text-2xl font-bold text-[#282828] mb-6">Categories</h2>
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-6">Categories</h2>
               <div className="space-y-2">
                 {categories.map((category) => {
                   const Icon = category.icon
@@ -266,8 +245,8 @@ export default function FAQPage() {
                       onClick={() => setSelectedCategory(category.id)}
                       className={`w-full flex items-center justify-between px-4 py-3 rounded-lg text-left transition-all duration-200 ${
                         selectedCategory === category.id
-                          ? 'bg-[#282828] text-white'
-                          : 'bg-white text-[#282828] hover:bg-gray-100 border border-gray-200'
+                          ? 'bg-ink text-white'
+                          : 'bg-white text-ink hover:bg-mist border border-line'
                       }`}
                     >
                       <div className="flex items-center">
@@ -277,7 +256,7 @@ export default function FAQPage() {
                       <span className={`text-sm px-2 py-1 rounded-full ${
                         selectedCategory === category.id
                           ? 'bg-white/20 text-white'
-                          : 'bg-gray-200 text-gray-600'
+                          : 'bg-stone text-muted'
                       }`}>
                         {count}
                       </span>
@@ -287,14 +266,14 @@ export default function FAQPage() {
               </div>
 
               {/* Quick Contact */}
-              <div className="mt-12 p-6 bg-white rounded-lg border border-gray-200">
-                <h3 className="font-bold text-[#282828] mb-4">Still have questions?</h3>
-                <p className="text-gray-600 text-sm mb-4">
+              <div className="mt-12 p-6 bg-white rounded-lg border border-line">
+                <h3 className="font-medium text-ink mb-4">Still have questions?</h3>
+                <p className="text-muted text-sm mb-4">
                   Can't find what you're looking for? Our support team is here to help.
                 </p>
                 <a 
                   href="/contact"
-                  className="inline-block w-full px-4 py-2 bg-blue-600 text-white text-center font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                  className="inline-block w-full px-4 py-2 bg-ink text-white text-center font-medium rounded-lg hover:bg-ink transition-colors"
                 >
                   Contact Support
                 </a>
@@ -304,10 +283,10 @@ export default function FAQPage() {
             {/* FAQ Content */}
             <div className="lg:col-span-3">
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-2xl font-bold text-[#282828]">
+                <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">
                   {selectedCategory === 'all' ? 'All Questions' : selectedCategory}
                 </h2>
-                <span className="text-gray-500">
+                <span className="text-muted">
                   {filteredFAQs.length} question{filteredFAQs.length !== 1 ? 's' : ''}
                 </span>
               </div>
@@ -315,34 +294,34 @@ export default function FAQPage() {
               {filteredFAQs.length === 0 ? (
                 <div className="text-center py-12">
                   <Search className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                  <h3 className="text-xl font-medium text-gray-600 mb-2">No results found</h3>
-                  <p className="text-gray-500">Try adjusting your search terms or browse different categories.</p>
+                  <h3 className="text-xl font-medium text-muted mb-2">No results found</h3>
+                  <p className="text-muted">Try adjusting your search terms or browse different categories.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {filteredFAQs.map((faq) => (
-                    <div key={faq.id} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                    <div key={faq.id} className="bg-white rounded-lg border border-line overflow-hidden">
                       <button
                         onClick={() => toggleItem(faq.id)}
-                        className="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-50 transition-colors"
+                        className="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-mist transition-colors"
                       >
                         <div className="flex-1">
-                          <h3 className="font-medium text-[#282828] pr-4">{faq.question}</h3>
-                          <span className="inline-block mt-2 px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
+                          <h3 className="font-medium text-ink pr-4">{faq.question}</h3>
+                          <span className="inline-block mt-2 px-2 py-1 text-xs bg-mint text-ink rounded-full">
                             {faq.category}
                           </span>
                         </div>
                         {openItems.includes(faq.id) ? (
-                          <ChevronUp className="w-5 h-5 text-gray-500 flex-shrink-0" />
+                          <ChevronUp className="w-5 h-5 text-muted flex-shrink-0" />
                         ) : (
-                          <ChevronDown className="w-5 h-5 text-gray-500 flex-shrink-0" />
+                          <ChevronDown className="w-5 h-5 text-muted flex-shrink-0" />
                         )}
                       </button>
                       
                       {openItems.includes(faq.id) && (
                         <div className="px-6 pb-6">
-                          <div className="pt-4 border-t border-gray-100">
-                            <p className="text-gray-700 leading-relaxed">{faq.answer}</p>
+                          <div className="pt-4 border-t border-line">
+                            <p className="text-ink leading-relaxed">{faq.answer}</p>
                           </div>
                         </div>
                       )}
@@ -356,22 +335,22 @@ export default function FAQPage() {
       </section>
 
       {/* Bottom CTA */}
-      <section className="py-16 bg-[#282828] text-white">
+      <section className="py-16 bg-ink text-white">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">Need More Help?</h2>
+          <h2 className="text-3xl font-normal tracking-[-0.03em] mb-4">Need More Help?</h2>
           <p className="text-gray-300 mb-8 max-w-2xl mx-auto">
             Our customer support team is ready to assist you with any questions about our medical clothing, orders, or services.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
               href="/contact"
-              className="inline-block px-8 py-4 bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors rounded-lg"
+              className="inline-block px-8 py-4 bg-ink text-white font-medium hover:bg-ink transition-colors rounded-lg"
             >
               Contact Support
             </a>
             <a
               href="tel:+21671123456"
-              className="inline-block px-8 py-4 bg-white text-[#282828] font-medium hover:bg-gray-100 transition-colors rounded-lg"
+              className="inline-block px-8 py-4 bg-white text-ink font-medium hover:bg-mist transition-colors rounded-lg"
             >
               Call +216 71 123 456
             </a>

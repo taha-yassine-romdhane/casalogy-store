@@ -18,8 +18,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Get user's address (should be only one)
+    // The most recent address the customer chose to save
     const address = await prisma.address.findFirst({
-      where: { userId: payload.userId }
+      where: { userId: payload.userId, isDefault: true },
+      orderBy: { id: 'desc' }
     })
 
     return NextResponse.json({ address })

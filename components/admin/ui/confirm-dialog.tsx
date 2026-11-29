@@ -89,7 +89,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => close(false)}
                 disabled={busy}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center justify-center rounded-lg border border-field bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-[#f6f7f4] disabled:opacity-50"
               >
                 {pending.cancelLabel ?? 'Cancel'}
               </button>
@@ -99,7 +99,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 disabled={busy}
                 className={cn(
                   'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-60',
-                  tone === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-slate-900 hover:bg-slate-800',
+                  tone === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-ink hover:bg-char',
                 )}
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -114,14 +114,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             <div
               className={cn(
                 'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full',
-                tone === 'danger' ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-700',
+                tone === 'danger' ? 'bg-red-100 text-red-600' : 'bg-mist text-ink',
               )}
             >
               <Icon className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-base font-semibold text-slate-900">{pending.title}</h2>
-              {pending.description && <div className="mt-1.5 text-sm text-slate-600">{pending.description}</div>}
+              <h2 className="text-base font-semibold text-ink">{pending.title}</h2>
+              {pending.description && <div className="mt-1.5 text-sm text-muted">{pending.description}</div>}
               {error && (
                 <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
                   {error}

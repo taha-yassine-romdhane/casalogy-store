@@ -183,9 +183,9 @@ function Avatar({ customer, size = 'md' }: { customer: Pick<Customer, 'firstName
       aria-hidden
       className={
         size === 'lg'
-          ? 'flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-base font-semibold text-white'
+          ? 'flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-ink text-base font-semibold text-white'
           : `flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-              customer.isActive ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-500'
+              customer.isActive ? 'bg-ink text-white' : 'bg-stone text-muted'
             }`
       }
     >
@@ -212,8 +212,8 @@ function CustomerBadges({ customer, compact = false }: { customer: Customer; com
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <div className="mt-0.5 text-sm text-slate-900">{children}</div>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+      <div className="mt-0.5 text-sm text-ink">{children}</div>
     </div>
   )
 }
@@ -352,6 +352,11 @@ export default function CustomersPage() {
     })
   }
 
+  const updateField = <K extends keyof EditForm>(key: K, value: EditForm[K]) => {
+    setForm((f) => ({ ...f, [key]: value }))
+    setFormErrors((e) => (e[key] ? { ...e, [key]: undefined } : e))
+  }
+
   const validate = (f: EditForm) => {
     const errors: Partial<Record<keyof EditForm, string>> = {}
     if (!f.firstName.trim()) errors.firstName = 'First name is required'
@@ -396,8 +401,8 @@ export default function CustomersPage() {
     const ok = await confirm({
       title: deactivating ? `Deactivate ${fullName(c)}?` : `Reactivate ${fullName(c)}?`,
       description: deactivating
-        ? 'The customer will no longer be able to sign in or place orders. Their orders and data are kept, and the account can be reactivated at any time.'
-        : 'The customer will be able to sign in and place orders again.',
+        ? 'The account will be marked inactive in the admin. This does not block the customer from signing in or ordering. Their orders and data are kept, and the account can be reactivated at any time.'
+        : 'The account will be marked active again.',
       confirmLabel: deactivating ? 'Deactivate' : 'Reactivate',
       tone: deactivating ? 'danger' : 'default',
       onConfirm: async () => {
@@ -424,9 +429,12 @@ export default function CustomersPage() {
   }
 
   const deleteCustomer = async (c: Customer) => {
+    const hasOrders = c.totalOrders > 0
     const ok = await confirm({
       title: `Delete ${fullName(c)} permanently?`,
-      description: `This permanently removes the customer account (${c.email ?? 'no email'}) together with their cart, reviews and saved addresses. This cannot be undone. If you only want to block access, deactivate the account instead.`,
+      description: hasOrders
+        ? `This customer has ${c.totalOrders} order${c.totalOrders === 1 ? '' : 's'} on record. The server refuses to delete an account that still has orders, so this will most likely fail — deactivate the account instead. You can still try; the error will be shown here.`
+        : `This permanently removes the customer account (${c.email ?? 'no email'}) together with their cart, reviews and saved addresses. This cannot be undone.`,
       confirmLabel: 'Delete permanently',
       tone: 'danger',
       onConfirm: async () => {
@@ -438,7 +446,12 @@ export default function CustomersPage() {
             body: JSON.stringify({ customerId: c.id }),
           })
           const data = await res.json().catch(() => ({}))
-          if (!res.ok || !data.success) throw new Error(data.error || `Request failed (${res.status})`)
+          if (!res.ok || !data.success) {
+            if (hasOrders && res.status === 500) {
+              throw new Error('This account could not be deleted because it still has orders. Deactivate it instead.')
+            }
+            throw new Error(data.error || `Request failed (${res.status})`)
+          }
         } finally {
           setBusyId(null)
         }
@@ -513,7 +526,7 @@ export default function CustomersPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <Field label="Search" htmlFor="customer-search" className="flex-1">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
               <input
                 id="customer-search"
                 type="search"
@@ -558,9 +571,9 @@ export default function CustomersPage() {
             </Button>
           )}
         </div>
-        <p className="mt-3 text-sm text-slate-500">
-          Showing <span className="font-medium text-slate-700">{filtered.length}</span> of{' '}
-          <span className="font-medium text-slate-700">{customers.length}</span> customers
+        <p className="mt-3 text-sm text-muted">
+          Showing <span className="font-medium text-ink">{filtered.length}</span> of{' '}
+          <span className="font-medium text-ink">{customers.length}</span> customers
           {hasFilters && ' (filtered)'}
         </p>
       </Card>
@@ -580,7 +593,7 @@ export default function CustomersPage() {
               <th className={`${thClassName} text-right`}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-line bg-white">
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="p-0">
@@ -606,37 +619,37 @@ export default function CustomersPage() {
               pageRows.map((c) => {
                 const busy = busyId === c.id
                 return (
-                  <tr key={c.id} className={`transition-colors hover:bg-slate-50 ${!c.isActive ? 'bg-slate-50/60' : ''}`}>
+                  <tr key={c.id} className={`transition-colors hover:bg-[#f6f7f4] ${!c.isActive ? 'bg-[#f6f7f4]/60' : ''}`}>
                     <td className={tdClassName}>
                       <div className="flex items-center gap-3">
                         <Avatar customer={c} />
                         <div className="min-w-0">
-                          <p className={`truncate font-medium ${c.isActive ? 'text-slate-900' : 'text-slate-500'}`}>{fullName(c)}</p>
-                          {c.faculty && <p className="truncate text-xs text-slate-500">{c.faculty}</p>}
+                          <p className={`truncate font-medium ${c.isActive ? 'text-ink' : 'text-muted'}`}>{fullName(c)}</p>
+                          {c.faculty && <p className="truncate text-xs text-muted">{c.faculty}</p>}
                         </div>
                       </div>
                     </td>
                     <td className={tdClassName}>
                       <div className="space-y-0.5 text-xs">
-                        <p className="flex items-center gap-1.5 text-slate-700">
-                          <Mail className="h-3.5 w-3.5 text-slate-400" />
+                        <p className="flex items-center gap-1.5 text-ink">
+                          <Mail className="h-3.5 w-3.5 text-subtle" />
                           <span className="truncate">{c.email || '—'}</span>
                         </p>
-                        <p className="flex items-center gap-1.5 text-slate-500">
-                          <Phone className="h-3.5 w-3.5 text-slate-400" />
+                        <p className="flex items-center gap-1.5 text-muted">
+                          <Phone className="h-3.5 w-3.5 text-subtle" />
                           {c.phone || '—'}
                         </p>
                       </div>
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap`}>{regionLabel(c.region)}</td>
                     <td className={`${tdClassName} whitespace-nowrap`}>
-                      <p className="flex items-center gap-1.5 text-slate-900">
-                        <ShoppingBag className="h-3.5 w-3.5 text-slate-400" />
+                      <p className="flex items-center gap-1.5 text-ink">
+                        <ShoppingBag className="h-3.5 w-3.5 text-subtle" />
                         {c.totalOrders}
                       </p>
-                      {c.lastOrderDate && <p className="text-xs text-slate-500">Last {formatDate(c.lastOrderDate)}</p>}
+                      {c.lastOrderDate && <p className="text-xs text-muted">Last {formatDate(c.lastOrderDate)}</p>}
                     </td>
-                    <td className={`${tdClassName} whitespace-nowrap text-right font-medium text-slate-900`}>{formatCurrency(c.totalSpent)}</td>
+                    <td className={`${tdClassName} whitespace-nowrap text-right font-medium text-ink`}>{formatCurrency(c.totalSpent)}</td>
                     <td className={`${tdClassName} whitespace-nowrap`}>{formatDate(c.registeredAt)}</td>
                     <td className={tdClassName}>
                       <CustomerBadges customer={c} />
@@ -653,7 +666,7 @@ export default function CustomersPage() {
                           title={c.isActive ? 'Deactivate account' : 'Reactivate account'}
                           loading={busy}
                           onClick={() => toggleActive(c)}
-                          className={c.isActive ? 'text-amber-600 hover:text-amber-700' : 'text-emerald-600 hover:text-emerald-700'}
+                          className={c.isActive ? 'text-amber-600 hover:text-amber-700' : 'text-pine hover:text-pine'}
                         />
                         <Button
                           variant="ghost"
@@ -712,8 +725,8 @@ export default function CustomersPage() {
             <div className="flex items-start gap-4">
               <Avatar customer={viewing} size="lg" />
               <div className="min-w-0 flex-1">
-                <p className="text-lg font-semibold text-slate-900">{fullName(viewing)}</p>
-                <p className="truncate text-sm text-slate-500">{viewing.email || 'No email on file'}</p>
+                <p className="text-lg font-semibold text-ink">{fullName(viewing)}</p>
+                <p className="truncate text-sm text-muted">{viewing.email || 'No email on file'}</p>
                 <div className="mt-2">
                   <CustomerBadges customer={viewing} />
                 </div>
@@ -721,22 +734,22 @@ export default function CustomersPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Orders</p>
-                <p className="text-xl font-bold text-slate-900">{viewing.totalOrders}</p>
+              <div className="rounded-lg bg-[#f6f7f4] p-3">
+                <p className="text-xs text-muted">Orders</p>
+                <p className="text-xl font-bold text-ink">{viewing.totalOrders}</p>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Total spent</p>
-                <p className="truncate text-xl font-bold text-slate-900">{formatCurrency(viewing.totalSpent)}</p>
+              <div className="rounded-lg bg-[#f6f7f4] p-3">
+                <p className="text-xs text-muted">Total spent</p>
+                <p className="break-words text-base font-bold text-ink sm:text-xl">{formatCurrency(viewing.totalSpent)}</p>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Last order</p>
-                <p className="text-sm font-semibold text-slate-900">{formatDate(viewing.lastOrderDate)}</p>
+              <div className="rounded-lg bg-[#f6f7f4] p-3">
+                <p className="text-xs text-muted">Last order</p>
+                <p className="text-sm font-semibold text-ink">{formatDate(viewing.lastOrderDate)}</p>
               </div>
             </div>
 
             <section>
-              <h4 className="mb-3 text-sm font-semibold text-slate-900">Profile</h4>
+              <h4 className="mb-3 text-sm font-semibold text-ink">Profile</h4>
               <div className="grid gap-4 sm:grid-cols-2">
                 <DetailRow label="Phone">{viewing.phone || '—'}</DetailRow>
                 <DetailRow label="Region">{regionLabel(viewing.region)}</DetailRow>
@@ -749,14 +762,14 @@ export default function CustomersPage() {
             </section>
 
             <section>
-              <h4 className="mb-3 text-sm font-semibold text-slate-900">Saved addresses</h4>
+              <h4 className="mb-3 text-sm font-semibold text-ink">Saved addresses</h4>
               {viewing.addresses && viewing.addresses.length > 0 ? (
                 <ul className="space-y-2">
                   {viewing.addresses.map((a) => (
-                    <li key={a.id} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
-                      <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400" />
+                    <li key={a.id} className="flex items-start gap-3 rounded-lg border border-line p-3 text-sm">
+                      <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-subtle" />
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-slate-900">
+                        <p className="font-medium text-ink">
                           {a.firstName} {a.lastName}
                           {a.isDefault && (
                             <Badge tone="slate" className="ml-2">
@@ -764,8 +777,8 @@ export default function CustomersPage() {
                             </Badge>
                           )}
                         </p>
-                        <p className="text-slate-600">{a.address}</p>
-                        <p className="text-slate-500">
+                        <p className="text-muted">{a.address}</p>
+                        <p className="text-muted">
                           {regionLabel(a.region)} · {a.phone}
                         </p>
                       </div>
@@ -773,14 +786,14 @@ export default function CustomersPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-500">No saved delivery addresses.</p>
+                <p className="text-sm text-muted">No saved delivery addresses.</p>
               )}
             </section>
 
             <section>
-              <h4 className="mb-3 text-sm font-semibold text-slate-900">Recent orders</h4>
+              <h4 className="mb-3 text-sm font-semibold text-ink">Recent orders</h4>
               {viewing.recentOrders && viewing.recentOrders.length > 0 ? (
-                <div className="overflow-hidden rounded-lg border border-slate-200">
+                <div className="overflow-x-auto rounded-lg border border-line">
                   <table className={tableClassName}>
                     <thead>
                       <tr>
@@ -790,10 +803,10 @@ export default function CustomersPage() {
                         <th className={`${thClassName} text-right`}>Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line">
                       {viewing.recentOrders.map((o) => (
                         <tr key={o.id}>
-                          <td className={`${tdClassName} font-medium text-slate-900`}>#{o.orderNumber}</td>
+                          <td className={`${tdClassName} font-medium text-ink`}>#{o.orderNumber}</td>
                           <td className={`${tdClassName} whitespace-nowrap`}>{formatDate(o.createdAt)}</td>
                           <td className={tdClassName}>
                             <Badge tone={ORDER_STATUS_TONE[o.status] ?? 'slate'}>{titleCase(o.status)}</Badge>
@@ -805,7 +818,7 @@ export default function CustomersPage() {
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">This customer has not placed any orders yet.</p>
+                <p className="text-sm text-muted">This customer has not placed any orders yet.</p>
               )}
             </section>
           </div>
@@ -839,7 +852,7 @@ export default function CustomersPage() {
                 className={inputClassName}
                 value={form.firstName}
                 disabled={saving}
-                onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                onChange={(e) => updateField('firstName', e.target.value)}
               />
             </Field>
             <Field label="Last name" htmlFor="edit-last" required error={formErrors.lastName}>
@@ -848,7 +861,7 @@ export default function CustomersPage() {
                 className={inputClassName}
                 value={form.lastName}
                 disabled={saving}
-                onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                onChange={(e) => updateField('lastName', e.target.value)}
               />
             </Field>
           </div>
@@ -859,7 +872,7 @@ export default function CustomersPage() {
               className={inputClassName}
               value={form.email}
               disabled={saving}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => updateField('email', e.target.value)}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -905,7 +918,7 @@ export default function CustomersPage() {
               checked={form.isVerified}
               disabled={saving}
               onChange={(e) => setForm({ ...form, isVerified: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
+              className="h-4 w-4 rounded border-field text-ink focus:ring-pine"
             />
             Account verified
           </label>

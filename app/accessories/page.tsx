@@ -1,18 +1,19 @@
-import CategoryPage from '@/components/category-page'
+import type { Metadata } from 'next'
+import { ProductListing } from '@/components/shop/product-listing'
+
+export const metadata: Metadata = {
+  title: 'Medical accessories | Casalogy',
+  description: 'Accessories that complete your professional look.',
+}
 
 export default function AccessoriesPage() {
   return (
-    <CategoryPage
-      categorySlug="accessories"
-      categoryDisplayName="Medical Accessories"
-      categoryDescription="Essential accessories for healthcare professionals including badges, lanyards, caps, and other medical accessories to complete your professional look."
-      iconName="package"
-      features={[
-        "Professional accessories",
-        "Durable materials",
-        "ID badge holders",
-        "Medical caps"
-      ]}
+    <ProductListing
+      endpoint="/api/products/category/accessories"
+      eyebrow="The finishing touches"
+      title="Accessories"
+      description="Socks, caps, badges and other essentials to complete your professional look."
+      listTitle="All accessories"
     />
   )
 }

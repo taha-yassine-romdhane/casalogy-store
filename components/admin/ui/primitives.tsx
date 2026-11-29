@@ -30,14 +30,14 @@ export function PageHeader({ title, description, actions, backHref, backLabel, c
         {backHref && (
           <Link
             href={backHref}
-            className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 transition-colors hover:text-slate-900"
+            className="mb-2 inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-ink"
           >
             <ChevronLeft className="h-4 w-4" />
             {backLabel ?? 'Back'}
           </Link>
         )}
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -58,7 +58,7 @@ export function Card({
   padded?: boolean
 }) {
   return (
-    <div className={cn('rounded-xl border border-slate-200 bg-white shadow-sm', padded && 'p-5 sm:p-6', className)}>
+    <div className={cn('rounded-xl border border-line bg-white shadow-sm', padded && 'p-5 sm:p-6', className)}>
       {children}
     </div>
   )
@@ -78,8 +78,8 @@ export function CardHeader({
   return (
     <div className={cn('mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
       <div className="min-w-0">
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-        {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -100,12 +100,12 @@ export interface StatCardProps {
 }
 
 const CHIP_COLORS: Record<NonNullable<StatCardProps['color']>, string> = {
-  blue: 'bg-blue-50 text-blue-600',
-  emerald: 'bg-emerald-50 text-emerald-600',
+  blue: 'bg-[#edf7f2] text-pine',
+  emerald: 'bg-[#edf7f2] text-pine',
   amber: 'bg-amber-50 text-amber-600',
   violet: 'bg-violet-50 text-violet-600',
   rose: 'bg-rose-50 text-rose-600',
-  slate: 'bg-slate-100 text-slate-600',
+  slate: 'bg-mist text-muted',
   sky: 'bg-sky-50 text-sky-600',
 }
 
@@ -116,22 +116,22 @@ export function StatCard({ label, value, hint, icon: Icon, color = 'slate', tren
       onClick={onClick}
       type={onClick ? 'button' : undefined}
       className={cn(
-        'flex w-full items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm',
-        onClick && 'transition-all hover:border-slate-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
+        'flex w-full items-start justify-between gap-4 rounded-xl border border-line bg-white p-5 text-left shadow-sm',
+        onClick && 'transition-all hover:border-field hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-pine',
         className,
       )}
     >
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
-        <p className="mt-1 truncate text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{value}</p>
+        <p className="text-sm font-medium text-muted">{label}</p>
+        <p className="mt-1 truncate text-2xl font-bold tracking-tight text-ink sm:text-3xl">{value}</p>
         {(trend !== undefined && trend !== null) ? (
-          <p className={cn('mt-1 text-xs font-medium', trend > 0 ? 'text-emerald-600' : trend < 0 ? 'text-red-600' : 'text-slate-500')}>
+          <p className={cn('mt-1 text-xs font-medium', trend > 0 ? 'text-pine' : trend < 0 ? 'text-red-600' : 'text-muted')}>
             {trend > 0 ? '+' : ''}
             {typeof trend === 'number' && Number.isInteger(trend) ? trend : trend.toFixed(2)}
             {trendLabel ? ` ${trendLabel}` : ''}
           </p>
         ) : hint ? (
-          <p className="mt-1 text-xs text-slate-500">{hint}</p>
+          <p className="mt-1 text-xs text-muted">{hint}</p>
         ) : null}
       </div>
       {Icon && (
@@ -149,8 +149,8 @@ export function StatCard({ label, value, hint, icon: Icon, color = 'slate', tren
 
 export function LoadingState({ label = 'Loading…', className }: { label?: string; className?: string }) {
   return (
-    <div className={cn('flex min-h-[40vh] flex-col items-center justify-center gap-3 text-slate-500', className)} role="status">
-      <Loader2 className="h-7 w-7 animate-spin text-slate-400" />
+    <div className={cn('flex min-h-[40vh] flex-col items-center justify-center gap-3 text-muted', className)} role="status">
+      <Loader2 className="h-7 w-7 animate-spin text-subtle" />
       <p className="text-sm">{label}</p>
     </div>
   )
@@ -173,14 +173,14 @@ export function ErrorState({
         <AlertCircle className="h-6 w-6" />
       </div>
       <div>
-        <p className="text-base font-semibold text-slate-900">{title}</p>
-        {message && <p className="mt-1 max-w-md text-sm text-slate-500">{message}</p>}
+        <p className="text-base font-semibold text-ink">{title}</p>
+        {message && <p className="mt-1 max-w-md text-sm text-muted">{message}</p>}
       </div>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="mt-1 inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-char"
         >
           <RefreshCw className="h-4 w-4" />
           Try again
@@ -206,12 +206,12 @@ export function EmptyState({
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
       {Icon && (
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-mist text-subtle">
           <Icon className="h-7 w-7" />
         </div>
       )}
-      <p className="text-base font-semibold text-slate-900">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>}
+      <p className="text-base font-semibold text-ink">{title}</p>
+      {description && <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   )
@@ -224,11 +224,11 @@ export function EmptyState({
 export type BadgeTone = 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'violet' | 'sky' | 'orange'
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  slate: 'bg-mist text-ink ring-line',
+  green: 'bg-[#edf7f2] text-pine ring-[#cae1d6]',
   red: 'bg-red-50 text-red-700 ring-red-200',
   amber: 'bg-amber-50 text-amber-800 ring-amber-200',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200',
+  blue: 'bg-sky-50 text-sky-700 ring-sky-200',
   violet: 'bg-violet-50 text-violet-700 ring-violet-200',
   sky: 'bg-sky-50 text-sky-700 ring-sky-200',
   orange: 'bg-orange-50 text-orange-700 ring-orange-200',
@@ -252,10 +252,10 @@ type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
 type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-500',
-  secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-slate-400',
+  primary: 'bg-ink text-white hover:bg-char focus-visible:ring-pine',
+  secondary: 'border border-field bg-white text-ink hover:bg-[#f6f7f4] focus-visible:ring-pine',
   danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500',
-  ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400',
+  ghost: 'text-muted hover:bg-mist hover:text-ink focus-visible:ring-pine',
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -290,9 +290,9 @@ export function Button({ variant = 'primary', size = 'md', loading, icon: Icon, 
 }
 
 export const inputClassName =
-  'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 disabled:text-slate-500'
+  'block w-full rounded-lg border border-field bg-white px-3 py-2 text-sm text-ink placeholder:text-subtle shadow-sm transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-pine disabled:bg-[#f6f7f4] disabled:text-muted'
 
-export const labelClassName = 'mb-1.5 block text-sm font-medium text-slate-700'
+export const labelClassName = 'mb-1.5 block text-sm font-medium text-ink'
 
 export function Field({
   label,
@@ -321,7 +321,7 @@ export function Field({
       {error ? (
         <p className="mt-1 text-xs text-red-600">{error}</p>
       ) : hint ? (
-        <p className="mt-1 text-xs text-slate-500">{hint}</p>
+        <p className="mt-1 text-xs text-muted">{hint}</p>
       ) : null}
     </div>
   )
@@ -333,15 +333,15 @@ export function Field({
 
 export function TableWrapper({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
+    <div className={cn('overflow-hidden rounded-xl border border-line bg-white shadow-sm', className)}>
       <div className="overflow-x-auto">{children}</div>
     </div>
   )
 }
 
-export const tableClassName = 'min-w-full divide-y divide-slate-200 text-sm'
-export const thClassName = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 whitespace-nowrap'
-export const tdClassName = 'px-4 py-3 align-middle text-slate-700'
+export const tableClassName = 'min-w-full divide-y divide-line text-sm'
+export const thClassName = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted bg-[#f6f7f4] whitespace-nowrap'
+export const tdClassName = 'px-4 py-3 align-middle text-ink'
 
 export function Pagination({
   page,
@@ -362,18 +362,18 @@ export function Pagination({
   const from = total && pageSize ? Math.min((page - 1) * pageSize + 1, total) : undefined
   const to = total && pageSize ? Math.min(page * pageSize, total) : undefined
   return (
-    <div className={cn('flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row', className)}>
-      <p className="text-sm text-slate-500">
+    <div className={cn('flex flex-col items-center justify-between gap-3 border-t border-line px-4 py-3 sm:flex-row', className)}>
+      <p className="text-sm text-muted">
         {total !== undefined && from !== undefined ? (
           <>
-            Showing <span className="font-medium text-slate-700">{total === 0 ? 0 : from}</span>–
-            <span className="font-medium text-slate-700">{to}</span> of{' '}
-            <span className="font-medium text-slate-700">{total}</span>
+            Showing <span className="font-medium text-ink">{total === 0 ? 0 : from}</span>–
+            <span className="font-medium text-ink">{to}</span> of{' '}
+            <span className="font-medium text-ink">{total}</span>
           </>
         ) : (
           <>
-            Page <span className="font-medium text-slate-700">{page}</span> of{' '}
-            <span className="font-medium text-slate-700">{Math.max(totalPages, 1)}</span>
+            Page <span className="font-medium text-ink">{page}</span> of{' '}
+            <span className="font-medium text-ink">{Math.max(totalPages, 1)}</span>
           </>
         )}
       </p>

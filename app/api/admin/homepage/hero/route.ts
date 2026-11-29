@@ -11,12 +11,13 @@ export async function GET() {
 
     if (!heroSection) {
       return NextResponse.json({
-        title: "Premium Medical Wear for Healthcare Professionals",
-        subtitle: "Comfortable, durable, and stylish scrubs designed for medical students and healthcare workers in Tunisia",
-        buttonText: "Shop Now",
-        buttonLink: "/products",
+        // Same built-in content the home page shows when no hero is saved
+        title: "Feel good through every shift.",
+        subtitle: "Comfort-first scrubs and lab coats made locally for medical students and healthcare professionals who do their best work every day.",
+        buttonText: "Shop the collection",
+        buttonLink: "/shop",
         mediaType: 'image',
-        mediaUrl: "/hero-bg.jpg",
+        mediaUrl: "/hero-team.jpg",
         isActive: true
       })
     }

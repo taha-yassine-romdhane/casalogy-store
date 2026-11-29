@@ -48,6 +48,13 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    // "Needs attention" shortcuts used by the admin list
+    const attention = searchParams.get('attention')
+    if (attention === 'no-cost') andConditions.push({ costPrice: null })
+    if (attention === 'out-of-stock') andConditions.push({ isPreOrder: false, variants: { none: { quantity: { gt: 0 } } } })
+    if (attention === 'pre-order') andConditions.push({ isPreOrder: true })
+    if (attention === 'drop') andConditions.push({ dropAt: { gt: new Date() } })
+
     if (andConditions.length > 0) {
       where.AND = andConditions
     }
@@ -103,6 +110,9 @@ export async function GET(request: NextRequest) {
         sku: product.sku,
         price: product.price,
         comparePrice: product.comparePrice,
+        costPrice: product.costPrice,
+        dropAt: product.dropAt,
+        isPreOrder: product.isPreOrder,
         category: product.category,
         categories: product.categories?.map((pc: any) => pc.category) || [],
         colors: product.colors, // Include colors data with images
@@ -155,6 +165,9 @@ export async function POST(request: NextRequest) {
       shortDescription,
       price,
       comparePrice,
+      costPrice,
+      dropAt,
+      isPreOrder,
       categoryId,
       categoryIds,
       fabricType,
@@ -272,6 +285,9 @@ export async function POST(request: NextRequest) {
         sku: finalSku,
         price: parseFloat(price),
         comparePrice: comparePrice ? parseFloat(comparePrice) : null,
+        costPrice: costPrice !== undefined && costPrice !== null && costPrice !== '' ? parseFloat(costPrice) : null,
+        dropAt: dropAt ? new Date(dropAt) : null,
+        isPreOrder: isPreOrder === true,
         categoryId: primaryCategoryId,
         categories: {
           create: allCategoryIds.map((cid: string) => ({ categoryId: cid }))

@@ -36,6 +36,9 @@ interface ProductListItem {
   sku: string
   price: string | number
   comparePrice?: string | number | null
+  costPrice?: string | number | null
+  dropAt?: string | null
+  isPreOrder?: boolean
   category: { name: string }
   colors?: {
     images?: { url: string; isMain: boolean }[]
@@ -56,6 +59,9 @@ interface ProductDetail {
   shortDescription: string | null
   price: string | number
   comparePrice: string | number | null
+  costPrice?: string | number | null
+  dropAt?: string | null
+  isPreOrder?: boolean
   categoryId: string
   fabricType: string | null
   gender: string | null
@@ -152,7 +158,7 @@ async function readJsonOrThrow(response: Response, fallback: string) {
   return data
 }
 
-/** Builds the full PUT payload from a product detail (the API replaces colours/variants/images wholesale). */
+/** Builds the full PUT payload from a product detail (the API syncs colours, variants and images to match it). */
 function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, number>) {
   return {
     name: product.name,
@@ -161,6 +167,9 @@ function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, 
     shortDescription: product.shortDescription ?? '',
     price: toNumber(product.price),
     comparePrice: product.comparePrice !== null && product.comparePrice !== undefined ? toNumber(product.comparePrice) : null,
+    costPrice: product.costPrice !== null && product.costPrice !== undefined ? toNumber(product.costPrice) : null,
+    dropAt: product.dropAt ?? null,
+    isPreOrder: Boolean(product.isPreOrder),
     categoryId: product.categoryId,
     fabricType: product.fabricType,
     gender: product.gender ?? 'unisex',
@@ -187,6 +196,7 @@ function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, 
         sizeId: variant.sizeId,
         sizeName: variant.size?.name,
         quantity: quantities?.[variant.id] ?? variant.quantity,
+        loadedQuantity: variant.quantity,
         price: variant.price !== null && variant.price !== undefined ? toNumber(variant.price) : null,
         barcode: variant.barcode,
         sku: variant.sku,
@@ -284,18 +294,18 @@ function QuickStockModal({
         />
       ) : (
         <div className="space-y-5">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted">
             Enter the quantity on hand for each colour and size. Total:{' '}
-            <span className="font-medium text-slate-700">{total}</span> units.
+            <span className="font-medium text-ink">{total}</span> units.
           </p>
           {product.colors.map((color) => (
             <div key={color.id}>
               <div className="mb-2 flex items-center gap-2">
-                <span className="h-4 w-4 rounded-full border border-slate-300" style={{ backgroundColor: color.colorCode }} />
-                <span className="text-sm font-semibold text-slate-900">{color.colorName}</span>
+                <span className="h-4 w-4 rounded-full border border-field" style={{ backgroundColor: color.colorCode }} />
+                <span className="text-sm font-semibold text-ink">{color.colorName}</span>
               </div>
               {color.variants.length === 0 ? (
-                <p className="text-xs text-slate-500">No sizes for this colour.</p>
+                <p className="text-xs text-muted">No sizes for this colour.</p>
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
                   {color.variants.map((variant) => {
@@ -306,7 +316,7 @@ function QuickStockModal({
                         label={variant.size?.name ?? 'Size'}
                         htmlFor={`qty-${variant.id}`}
                         error={error}
-                        className="rounded-lg border border-slate-200 bg-slate-50 p-2 [&>label]:mb-1 [&>label]:text-center [&>label]:text-xs"
+                        className="rounded-lg border border-line bg-[#f6f7f4] p-2 [&>label]:mb-1 [&>label]:text-center [&>label]:text-xs"
                       >
                         <input
                           id={`qty-${variant.id}`}
@@ -355,6 +365,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [attentionFilter, setAttentionFilter] = useState('')
   const [page, setPage] = useState(1)
 
   const [showAddModal, setShowAddModal] = useState(false)
@@ -384,6 +395,7 @@ export default function ProductsPage() {
       if (search) params.set('search', search)
       if (selectedCategory) params.set('category', selectedCategory)
       if (statusFilter) params.set('isActive', statusFilter)
+      if (attentionFilter) params.set('attention', attentionFilter)
 
       const response = await fetch(`/api/admin/products?${params}`, { cache: 'no-store' })
       const data = await readJsonOrThrow(response, 'Failed to load products')
@@ -397,7 +409,7 @@ export default function ProductsPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [page, search, selectedCategory, statusFilter])
+  }, [page, search, selectedCategory, statusFilter, attentionFilter])
 
   const fetchCounts = useCallback(async () => {
     try {
@@ -560,13 +572,14 @@ export default function ProductsPage() {
 
   /* ----- Derived ----- */
 
-  const hasActiveFilters = Boolean(searchInput || selectedCategory || statusFilter)
+  const hasActiveFilters = Boolean(searchInput || selectedCategory || statusFilter || attentionFilter)
 
   const clearFilters = () => {
     setSearchInput('')
     setSearch('')
     setSelectedCategory('')
     setStatusFilter('')
+    setAttentionFilter('')
     setPage(1)
   }
 
@@ -619,7 +632,7 @@ export default function ProductsPage() {
       <Card className="mb-6" padded={false}>
         <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               type="search"
               aria-label="Search products"
@@ -659,6 +672,21 @@ export default function ProductsPage() {
               <option value="true">Active</option>
               <option value="false">Inactive</option>
             </select>
+            <select
+              aria-label="Show products that need attention"
+              value={attentionFilter}
+              onChange={(e) => {
+                setAttentionFilter(e.target.value)
+                setPage(1)
+              }}
+              className={cn(inputClassName, 'w-auto min-w-[10rem]')}
+            >
+              <option value="">Everything</option>
+              <option value="out-of-stock">Out of stock</option>
+              <option value="no-cost">No cost set</option>
+              <option value="pre-order">Pre-order</option>
+              <option value="drop">Upcoming drop</option>
+            </select>
             {hasActiveFilters && (
               <Button variant="ghost" icon={X} onClick={clearFilters}>
                 Clear filters
@@ -666,13 +694,13 @@ export default function ProductsPage() {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-xs text-muted">
           <span>
             {loading
               ? 'Loading…'
               : `${pagination.total} product${pagination.total === 1 ? '' : 's'}${hasActiveFilters ? ' match your filters' : ''}`}
           </span>
-          {refreshing && <span className="text-slate-400">Refreshing…</span>}
+          {refreshing && <span className="text-subtle">Refreshing…</span>}
         </div>
       </Card>
 
@@ -695,7 +723,7 @@ export default function ProductsPage() {
                 <th className={cn(thClassName, 'text-right')}>Actions</th>
               </tr>
             </thead>
-            <tbody className={cn('divide-y divide-slate-100 bg-white', refreshing && 'opacity-60')}>
+            <tbody className={cn('divide-y divide-line bg-white', refreshing && 'opacity-60')}>
               {products.length === 0 ? (
                 <tr>
                   <td colSpan={7}>
@@ -726,23 +754,33 @@ export default function ProductsPage() {
                   const imageUrl = getMainImageUrl(product)
                   const busy = busyProductId === product.id
                   return (
-                    <tr key={product.id} className="hover:bg-slate-50">
+                    <tr key={product.id} className="hover:bg-[#f6f7f4]">
                       <td className={tdClassName}>
                         <div className="flex items-center gap-3">
-                          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+                          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-mist">
                             {imageUrl ? (
                               <img src={imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                             ) : (
-                              <Package className="h-5 w-5 text-slate-400" />
+                              <Package className="h-5 w-5 text-subtle" />
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p className="max-w-[16rem] truncate font-medium text-slate-900">{product.name}</p>
-                            <p className="text-xs text-slate-500">
+                            <p className="max-w-[16rem] truncate font-medium text-ink">{product.name}</p>
+                            <p className="text-xs text-muted">
                               {product.variantCount} variant{product.variantCount === 1 ? '' : 's'}
                               {product.isFeatured && (
                                 <Badge tone="violet" className="ml-2">
                                   Featured
+                                </Badge>
+                              )}
+                              {product.isPreOrder && (
+                                <Badge tone="blue" className="ml-2">
+                                  Pre-order
+                                </Badge>
+                              )}
+                              {product.dropAt && new Date(product.dropAt).getTime() > Date.now() && (
+                                <Badge tone="amber" className="ml-2">
+                                  Drops {new Date(product.dropAt).toLocaleString()}
                                 </Badge>
                               )}
                             </p>
@@ -752,9 +790,16 @@ export default function ProductsPage() {
                       <td className={cn(tdClassName, 'font-mono text-xs')}>{product.sku}</td>
                       <td className={tdClassName}>{product.category?.name ?? '—'}</td>
                       <td className={cn(tdClassName, 'whitespace-nowrap')}>
-                        <div className="font-medium text-slate-900">{formatPrice(product.price)}</div>
+                        <div className="font-medium text-ink">{formatPrice(product.price)}</div>
                         {product.comparePrice !== null && product.comparePrice !== undefined && toNumber(product.comparePrice) > 0 && (
-                          <div className="text-xs text-slate-400 line-through">{formatPrice(product.comparePrice)}</div>
+                          <div className="text-xs text-subtle line-through">{formatPrice(product.comparePrice)}</div>
+                        )}
+                        {product.costPrice !== null && product.costPrice !== undefined ? (
+                          <div className="text-xs text-muted">
+                            Margin {formatPrice(toNumber(product.price) - toNumber(product.costPrice))}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-amber-700">No cost set</div>
                         )}
                       </td>
                       <td className={tdClassName}>{stockBadge(product.totalStock)}</td>
@@ -834,33 +879,33 @@ export default function ProductsPage() {
       >
         {deleteWarning && (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">
-              <span className="font-semibold text-slate-900">{deleteWarning.productName}</span> is referenced by other
+            <p className="text-sm text-muted">
+              <span className="font-semibold text-ink">{deleteWarning.productName}</span> is referenced by other
               records. Deleting it will also <span className="font-semibold text-red-600">permanently delete</span> the
               following:
             </p>
-            <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50 text-sm">
+            <dl className="divide-y divide-line rounded-lg border border-line bg-[#f6f7f4] text-sm">
               {deleteWarning.relations.orderItems > 0 && (
                 <div className="flex items-center justify-between px-4 py-2">
-                  <dt className="text-slate-600">Order line items</dt>
+                  <dt className="text-muted">Order line items</dt>
                   <dd className="font-medium text-red-600">{deleteWarning.relations.orderItems}</dd>
                 </div>
               )}
               {deleteWarning.relations.cartItems > 0 && (
                 <div className="flex items-center justify-between px-4 py-2">
-                  <dt className="text-slate-600">Items in customer carts</dt>
+                  <dt className="text-muted">Items in customer carts</dt>
                   <dd className="font-medium text-amber-700">{deleteWarning.relations.cartItems}</dd>
                 </div>
               )}
               {deleteWarning.relations.reviews > 0 && (
                 <div className="flex items-center justify-between px-4 py-2">
-                  <dt className="text-slate-600">Customer reviews</dt>
+                  <dt className="text-muted">Customer reviews</dt>
                   <dd className="font-medium text-amber-700">{deleteWarning.relations.reviews}</dd>
                 </div>
               )}
               <div className="flex items-center justify-between px-4 py-2">
-                <dt className="text-slate-600">Size variants</dt>
-                <dd className="font-medium text-slate-800">{deleteWarning.relations.variants}</dd>
+                <dt className="text-muted">Size variants</dt>
+                <dd className="font-medium text-ink">{deleteWarning.relations.variants}</dd>
               </div>
             </dl>
             {deleteWarning.relations.orderItems > 0 && (

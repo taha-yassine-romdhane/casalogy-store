@@ -41,26 +41,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+        <div className="flex h-screen overflow-hidden bg-[#f6f7f4] text-ink">
           <AdminSidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} user={user} />
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Mobile top bar */}
-            <header className="flex h-14 flex-shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
+            <header className="flex h-14 flex-shrink-0 items-center justify-between border-b border-line bg-white px-4 lg:hidden">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="-ml-2 rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="-ml-2 rounded-lg p-2 text-muted hover:bg-mist hover:text-ink"
                 aria-label="Open navigation"
               >
                 <Menu className="h-6 w-6" />
               </button>
-              <span className="truncate text-sm font-semibold text-slate-900">{current?.name ?? 'Admin'}</span>
+              <span className="truncate text-sm font-semibold text-ink">{current?.name ?? 'Admin'}</span>
               <Link
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="-mr-2 inline-flex items-center gap-1 rounded-lg p-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="-mr-2 inline-flex items-center gap-1 rounded-lg p-2 text-sm font-medium text-muted hover:bg-mist hover:text-ink"
               >
                 Store
                 <ExternalLink className="h-4 w-4" />
@@ -73,7 +73,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {/* Mobile overlay */}
           {sidebarOpen && (
             <div
-              className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] lg:hidden"
+              className="fixed inset-0 z-40 bg-ink/60 backdrop-blur-[1px] lg:hidden"
               onClick={() => setSidebarOpen(false)}
               aria-hidden="true"
             />

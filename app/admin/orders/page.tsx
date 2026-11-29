@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   Banknote,
   RefreshCw,
+  Phone,
+  MessageCircle,
+  ArrowRight,
   User,
   MapPin,
   ImageIcon,
@@ -55,6 +58,7 @@ interface OrderItem {
   colorName?: string | null
   sizeName?: string | null
   customization?: string | null
+  isPreOrder?: boolean
   product: {
     id: string
     name: string
@@ -164,6 +168,20 @@ function useDebounced<T>(value: T, delay = 300) {
  * Page
  * ------------------------------------------------------------------------- */
 
+/** The usual next step for each status, offered as a one-click button in the list. */
+const NEXT_STEP: Partial<Record<OrderStatus, { status: OrderStatus; label: string; done: string }>> = {
+  PENDING: { status: 'CONFIRMED', label: 'Confirm', done: 'confirmed' },
+  CONFIRMED: { status: 'SHIPPED', label: 'Mark shipped', done: 'marked as shipped' },
+  PROCESSING: { status: 'SHIPPED', label: 'Mark shipped', done: 'marked as shipped' },
+  SHIPPED: { status: 'DELIVERED', label: 'Mark delivered', done: 'marked as delivered' },
+}
+
+/** Tunisian numbers are stored as 8 digits; WhatsApp needs the country code. */
+function whatsappLink(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return `https://wa.me/${digits.length === 8 ? `216${digits}` : digits}`
+}
+
 export default function OrdersPage() {
   const toast = useToast()
   const confirm = useConfirm()
@@ -188,6 +206,7 @@ export default function OrdersPage() {
   const [draftPayment, setDraftPayment] = useState<PaymentStatus>('PENDING')
   const [updating, setUpdating] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [advancingId, setAdvancingId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
 
   const fetchOrders = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
@@ -310,6 +329,21 @@ export default function OrdersPage() {
     setDraftPayment(updated.paymentStatus)
   }
 
+  /** One-click move to the next step of the usual flow, straight from the list. */
+  const handleAdvance = async (order: Order) => {
+    const next = NEXT_STEP[order.status]
+    if (!next) return
+    setAdvancingId(order.id)
+    try {
+      await updateOrder(order, next.status, order.paymentStatus)
+      toast.success(`Order ${next.done}`, `${order.orderNumber} is now ${statusMeta(next.status).label.toLowerCase()}.`)
+    } catch (err) {
+      toast.error('Could not update order', err instanceof Error ? err.message : undefined)
+    } finally {
+      setAdvancingId(null)
+    }
+  }
+
   const handleSaveStatus = async () => {
     if (!selectedOrder) return
     const order = selectedOrder
@@ -325,11 +359,12 @@ export default function OrdersPage() {
       const parts: string[] = []
       if (statusChanged) parts.push(`order status to "${statusMeta(draftStatus).label}"`)
       if (paymentChanged) parts.push(`payment status to "${paymentMeta(draftPayment).label}"`)
-      const restoresStock = statusChanged && draftStatus === 'CANCELLED' && order.status === 'CONFIRMED'
+      const releasing = ['CANCELLED', 'RETURNED']
+      const restoresStock = statusChanged && releasing.includes(draftStatus) && !releasing.includes(order.status)
       const ok = await confirm({
         title: `Update order ${order.orderNumber}?`,
         description: `This will set the ${parts.join(' and ')}.${
-          restoresStock ? ' Stock reserved for this order will be returned to inventory.' : ''
+          restoresStock ? ' The stock taken by this order will be returned to inventory.' : ''
         } The customer will see this change.`,
         confirmLabel: 'Yes, update',
         tone: 'danger',
@@ -355,7 +390,7 @@ export default function OrdersPage() {
   const handleDelete = async (order: Order) => {
     const ok = await confirm({
       title: `Delete order ${order.orderNumber}?`,
-      description: `This permanently removes the order and its ${itemCount(order)} item(s). Stock is not adjusted. This cannot be undone.`,
+      description: `This permanently removes the order and its ${itemCount(order)} item(s). Unless the order was delivered, its stock is returned to inventory. This cannot be undone.`,
       confirmLabel: 'Delete order',
       tone: 'danger',
       onConfirm: async () => {
@@ -479,7 +514,7 @@ export default function OrdersPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
           <Field label="Search" htmlFor="orders-search">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
               <input
                 id="orders-search"
                 type="search"
@@ -527,10 +562,10 @@ export default function OrdersPage() {
             <input id="orders-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className={inputClassName} />
           </Field>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
           <span>
-            Showing <span className="font-medium text-slate-700">{filtered.length}</span> of{' '}
-            <span className="font-medium text-slate-700">{orders.length}</span> orders
+            Showing <span className="font-medium text-ink">{filtered.length}</span> of{' '}
+            <span className="font-medium text-ink">{orders.length}</span> orders
           </span>
           {hasFilters && (
             <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
@@ -555,7 +590,7 @@ export default function OrdersPage() {
               <th className={`${thClassName} text-right`}>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="p-0">
@@ -587,33 +622,38 @@ export default function OrdersPage() {
                 return (
                   <tr
                     key={order.id}
-                    className="cursor-pointer transition-colors hover:bg-slate-50"
+                    className="cursor-pointer transition-colors hover:bg-[#f6f7f4]"
                     onClick={() => openOrder(order)}
                   >
                     <td className={`${tdClassName} whitespace-nowrap`}>
-                      <span className="font-mono text-sm font-semibold text-slate-900">{order.orderNumber}</span>
+                      <span className="font-mono text-sm font-semibold text-ink">{order.orderNumber}</span>
                       {order.promoCodeUsed && (
-                        <div className="mt-1 flex items-center gap-1 text-xs text-emerald-700">
+                        <div className="mt-1 flex items-center gap-1 text-xs text-pine">
                           <Ticket className="h-3 w-3" />
                           <span className="font-mono">{order.promoCodeUsed}</span>
                         </div>
                       )}
                     </td>
                     <td className={tdClassName}>
-                      <div className="font-medium text-slate-900">{customerName(order) || '—'}</div>
-                      <div className="text-xs text-slate-500">{order.user.email || order.user.phone || order.address.phone || '—'}</div>
+                      <div className="font-medium text-ink">{customerName(order) || '—'}</div>
+                      <div className="text-xs text-muted">{order.address.phone || order.user.phone || order.user.email || '—'}</div>
+                      {order.items.some((i) => i.isPreOrder) && (
+                        <Badge tone="blue" className="mt-1">
+                          Pre-order
+                        </Badge>
+                      )}
                     </td>
-                    <td className={`${tdClassName} whitespace-nowrap text-slate-600`}>{formatDateTime(order.createdAt)}</td>
+                    <td className={`${tdClassName} whitespace-nowrap text-muted`}>{formatDateTime(order.createdAt)}</td>
                     <td className={`${tdClassName} whitespace-nowrap text-right`}>
                       {itemCount(order)}
                       {hasCustomization && (
-                        <div className="mt-1 flex items-center justify-end gap-1 text-xs text-blue-700">
+                        <div className="mt-1 flex items-center justify-end gap-1 text-xs text-pine">
                           <Pencil className="h-3 w-3" />
                           Custom
                         </div>
                       )}
                     </td>
-                    <td className={`${tdClassName} whitespace-nowrap text-right font-semibold text-slate-900`}>{formatPrice(order.total)}</td>
+                    <td className={`${tdClassName} whitespace-nowrap text-right font-semibold text-ink`}>{formatPrice(order.total)}</td>
                     <td className={tdClassName}>
                       <Badge tone={st.tone}>{st.label}</Badge>
                     </td>
@@ -622,6 +662,17 @@ export default function OrdersPage() {
                     </td>
                     <td className={`${tdClassName} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
+                        {NEXT_STEP[order.status] && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={ArrowRight}
+                            loading={advancingId === order.id}
+                            onClick={() => handleAdvance(order)}
+                          >
+                            {NEXT_STEP[order.status]!.label}
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" icon={Eye} onClick={() => openOrder(order)} aria-label={`View order ${order.orderNumber}`}>
                           View
                         </Button>
@@ -697,28 +748,50 @@ export default function OrdersPage() {
 
             {/* Customer + address */}
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <User className="h-4 w-4 text-slate-500" />
+              <div className="rounded-lg border border-line bg-[#f6f7f4] p-4">
+                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+                  <User className="h-4 w-4 text-muted" />
                   Customer
                 </h4>
-                <dl className="space-y-1 text-sm text-slate-700">
+                <dl className="space-y-1 text-sm text-ink">
                   <div>
                     <dt className="sr-only">Name</dt>
-                    <dd className="font-medium text-slate-900">{customerName(selectedOrder) || '—'}</dd>
+                    <dd className="font-medium text-ink">{customerName(selectedOrder) || '—'}</dd>
                   </div>
                   {selectedOrder.user.email && <dd className="break-all">{selectedOrder.user.email}</dd>}
-                  {(selectedOrder.user.phone || selectedOrder.address.phone) && <dd>{selectedOrder.user.phone || selectedOrder.address.phone}</dd>}
+                  {(() => {
+                    const phone = selectedOrder.address.phone || selectedOrder.user.phone
+                    if (!phone) return null
+                    return (
+                      <dd className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="font-mono">{phone}</span>
+                        <a
+                          href={`tel:${phone.replace(/\s+/g, '')}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-field bg-white px-2.5 py-1 text-xs text-ink hover:border-ink"
+                        >
+                          <Phone className="h-3 w-3" /> Call
+                        </a>
+                        <a
+                          href={whatsappLink(phone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#cae1d6] bg-[#edf7f2] px-2.5 py-1 text-xs text-pine hover:border-pine"
+                        >
+                          <MessageCircle className="h-3 w-3" /> WhatsApp
+                        </a>
+                      </dd>
+                    )
+                  })()}
                 </dl>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <MapPin className="h-4 w-4 text-slate-500" />
+              <div className="rounded-lg border border-line bg-[#f6f7f4] p-4">
+                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+                  <MapPin className="h-4 w-4 text-muted" />
                   Shipping address
                 </h4>
-                <div className="space-y-1 text-sm text-slate-700">
+                <div className="space-y-1 text-sm text-ink">
                   {(selectedOrder.address.firstName || selectedOrder.address.lastName) && (
-                    <p className="font-medium text-slate-900">
+                    <p className="font-medium text-ink">
                       {selectedOrder.address.firstName} {selectedOrder.address.lastName}
                     </p>
                   )}
@@ -731,8 +804,8 @@ export default function OrdersPage() {
 
             {/* Items */}
             <div>
-              <h4 className="mb-2 text-sm font-semibold text-slate-900">Items ({itemCount(selectedOrder)})</h4>
-              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <h4 className="mb-2 text-sm font-semibold text-ink">Items ({itemCount(selectedOrder)})</h4>
+              <ul className="divide-y divide-line rounded-lg border border-line">
                 {selectedOrder.items.map((item) => {
                   const img = item.product.images?.[0]
                   const color = item.variant?.color.colorName ?? item.colorName
@@ -741,48 +814,49 @@ export default function OrdersPage() {
                   const lineTotal = toNumber(item.price) * item.quantity
                   return (
                     <li key={item.id} className="flex gap-3 p-3">
-                      <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                      <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-mist">
                         {img ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={img.url} alt={img.altText ?? item.product.name} className="h-full w-full object-cover" />
                         ) : (
-                          <ImageIcon className="h-5 w-5 text-slate-400" />
+                          <ImageIcon className="h-5 w-5 text-subtle" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-900">{item.product.name}</p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <p className="truncate font-medium text-ink">{item.product.name}</p>
+                            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                               {item.product.sku && <span className="font-mono">{item.product.sku}</span>}
                               {color && (
                                 <span className="inline-flex items-center gap-1">
-                                  {colorCode && <span className="inline-block h-3 w-3 rounded-full border border-slate-300" style={{ backgroundColor: colorCode }} />}
+                                  {colorCode && <span className="inline-block h-3 w-3 rounded-full border border-field" style={{ backgroundColor: colorCode }} />}
                                   {color}
                                 </span>
                               )}
                               {size && <span>Size {size}</span>}
                               {!color && !size && <span className="text-amber-700">No variant recorded</span>}
+                              {item.isPreOrder && <Badge tone="blue">Pre-order</Badge>}
                             </p>
                           </div>
                           <div className="whitespace-nowrap text-right text-sm">
-                            <p className="font-semibold text-slate-900">{formatPrice(lineTotal)}</p>
-                            <p className="text-xs text-slate-500">
+                            <p className="font-semibold text-ink">{formatPrice(lineTotal)}</p>
+                            <p className="text-xs text-muted">
                               {item.quantity} × {formatPrice(item.price)}
                             </p>
                           </div>
                         </div>
-                        {item.variant && (
-                          <p className="mt-1 text-xs text-slate-500">
+                        {item.variant && !item.isPreOrder && (
+                          <p className="mt-1 text-xs text-muted">
                             Current stock:{' '}
-                            <span className={item.variant.quantity < 10 ? 'font-medium text-red-600' : item.variant.quantity < 20 ? 'font-medium text-amber-700' : 'text-slate-700'}>
+                            <span className={item.variant.quantity < 10 ? 'font-medium text-red-600' : item.variant.quantity < 20 ? 'font-medium text-amber-700' : 'text-ink'}>
                               {item.variant.quantity}
                             </span>
                           </p>
                         )}
                         {item.customization && (
-                          <div className="mt-2 flex items-start gap-1.5 rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-800">
-                            <Pencil className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-blue-600" />
+                          <div className="mt-2 flex items-start gap-1.5 rounded-md border border-[#cae1d6] bg-[#edf7f2] p-2 text-xs text-ink">
+                            <Pencil className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-pine" />
                             <div>
                               <span className="font-medium">Customization: </span>
                               {item.customization}
@@ -797,19 +871,19 @@ export default function OrdersPage() {
             </div>
 
             {/* Totals */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <dl className="space-y-1.5 text-sm text-slate-700">
+            <div className="rounded-lg border border-line bg-[#f6f7f4] p-4">
+              <dl className="space-y-1.5 text-sm text-ink">
                 <div className="flex justify-between">
                   <dt>Subtotal</dt>
                   <dd>{formatPrice(selectedOrder.subtotal)}</dd>
                 </div>
                 {toNumber(selectedOrder.discountAmount) > 0 && (
-                  <div className="flex justify-between text-emerald-700">
+                  <div className="flex justify-between text-pine">
                     <dt className="flex items-center gap-1.5">
                       <Ticket className="h-4 w-4" />
                       Discount
                       {selectedOrder.promoCodeUsed && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-xs">{selectedOrder.promoCodeUsed}</span>
+                        <span className="rounded bg-[#e6f0ec] px-1.5 py-0.5 font-mono text-xs">{selectedOrder.promoCodeUsed}</span>
                       )}
                     </dt>
                     <dd>-{formatPrice(selectedOrder.discountAmount)}</dd>
@@ -819,7 +893,7 @@ export default function OrdersPage() {
                   <dt>Shipping</dt>
                   <dd>{formatPrice(selectedOrder.shippingCost)}</dd>
                 </div>
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+                <div className="flex justify-between border-t border-line pt-2 text-base font-bold text-ink">
                   <dt>Total</dt>
                   <dd>{formatPrice(selectedOrder.total)}</dd>
                 </div>
@@ -834,18 +908,18 @@ export default function OrdersPage() {
             )}
 
             {/* Status change */}
-            <div className="rounded-lg border border-slate-200 p-4">
-              <h4 className="mb-3 text-sm font-semibold text-slate-900">Update status</h4>
+            <div className="rounded-lg border border-line p-4">
+              <h4 className="mb-3 text-sm font-semibold text-ink">Update status</h4>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field
                   label="Order status"
                   htmlFor="order-status"
                   hint={
-                    selectedOrder.status === 'PENDING' && draftStatus === 'CONFIRMED'
-                      ? 'Confirming reserves stock for each item.'
-                      : selectedOrder.status === 'CONFIRMED' && draftStatus === 'CANCELLED'
-                        ? 'Cancelling returns reserved stock.'
-                        : undefined
+                    ['CANCELLED', 'RETURNED'].includes(draftStatus) && !['CANCELLED', 'RETURNED'].includes(selectedOrder.status)
+                      ? 'This returns the order\'s stock to inventory.'
+                      : ['CANCELLED', 'RETURNED'].includes(selectedOrder.status) && !['CANCELLED', 'RETURNED'].includes(draftStatus)
+                        ? 'Re-opening takes the items out of stock again.'
+                        : 'Stock was taken when the customer placed the order.'
                   }
                 >
                   <select
@@ -878,7 +952,7 @@ export default function OrdersPage() {
                   </select>
                 </Field>
               </div>
-              {draftDirty && <p className="mt-2 text-xs text-slate-500">Unsaved changes — click “Save changes” to apply.</p>}
+              {draftDirty && <p className="mt-2 text-xs text-muted">Unsaved changes — click “Save changes” to apply.</p>}
             </div>
           </div>
         )}
