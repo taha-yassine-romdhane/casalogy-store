@@ -64,7 +64,7 @@ export function WelcomePopup() {
   if (!isVisible) return null
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center p-3 sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6">
       <button
         type="button"
         aria-label="Close"
@@ -77,31 +77,33 @@ export function WelcomePopup() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
-        className={`relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[440px] flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl transition-all duration-300 ease-out ${
-          isClosing ? 'translate-y-4 opacity-0' : 'translate-y-0 opacity-100'
+        className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl transition-all duration-300 ease-out sm:max-h-[calc(100dvh-3rem)] sm:max-w-[440px] sm:rounded-[28px] ${
+          isClosing ? 'translate-y-full sm:translate-y-4 sm:opacity-0' : 'welcome-sheet-in translate-y-0 opacity-100'
         }`}
       >
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close"
-          className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 sm:right-4 sm:top-4"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="bg-ink px-6 pb-7 pt-9 sm:px-8">
-          <p className="text-xs uppercase tracking-[0.2em] text-sage">What&apos;s new</p>
-          <h2 id="welcome-title" className="mt-3 text-[32px] font-normal leading-[1.05] tracking-[-0.04em] text-white">
+        <div className="flex-shrink-0 bg-ink px-5 pb-5 pt-3 sm:px-8 sm:pb-7 sm:pt-9">
+          {/* Grab handle: signals a sheet on phones */}
+          <span className="mx-auto mb-4 block h-1 w-10 rounded-full bg-white/30 sm:hidden" aria-hidden="true" />
+          <p className="text-[11px] uppercase tracking-[0.2em] text-sage sm:text-xs">What&apos;s new</p>
+          <h2 id="welcome-title" className="mt-2 pr-10 text-2xl font-normal leading-[1.1] tracking-[-0.04em] text-white sm:mt-3 sm:pr-0 sm:text-[32px] sm:leading-[1.05]">
             We&apos;ve updated your Casalogy experience.
           </h2>
-          <p className="mt-3 text-sm leading-6 text-white/75">
+          <p className="mt-2 text-[13px] leading-5 text-white/75 sm:mt-3 sm:text-sm sm:leading-6">
             New products to discover and a lot of small things that make shopping easier.
           </p>
         </div>
 
-        <div className="overflow-y-auto px-6 py-6 sm:px-8">
-          <ul className="space-y-4">
+        <div className="overflow-y-auto px-5 pt-5 sm:px-8 sm:py-6" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+          <ul className="space-y-3.5 sm:space-y-4">
             {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex items-start gap-3">
                 <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#e6f0ec]">
@@ -109,13 +111,13 @@ export function WelcomePopup() {
                 </span>
                 <span>
                   <span className="block text-sm text-ink">{title}</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-muted">{text}</span>
+                  <span className="mt-0.5 hidden text-xs leading-5 text-muted min-[380px]:block">{text}</span>
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="mt-6 space-y-2">
+          <div className="mt-5 grid grid-cols-1 gap-2 sm:mt-6">
             <Link
               href="/new-arrivals"
               onClick={handleClose}

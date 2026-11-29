@@ -83,3 +83,26 @@ select option {
 }
 .admin-fade-in { animation: admin-fade-in 180ms ease-out; }
 .admin-scale-in { animation: admin-scale-in 150ms ease-out; }
+
+/* Welcome popup: slides up from the bottom edge on phones, fades in on desktop */
+@keyframes welcome-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes welcome-fade-in {
+  from { opacity: 0; transform: translateY(1rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.welcome-sheet-in {
+  animation: welcome-sheet-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (min-width: 640px) {
+  .welcome-sheet-in {
+    animation: welcome-fade-in 250ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-sheet-in {
+    animation: none;
+  }
+}
