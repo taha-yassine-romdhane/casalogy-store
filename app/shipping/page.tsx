@@ -25,8 +25,8 @@ export default function ShippingPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="grid md:grid-cols-3 gap-8 mb-16">
             <div className="bg-white p-8 rounded-lg border border-line text-center">
-              <div className="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <Package className="w-8 h-8 text-green-600" />
+              <div className="w-16 h-16 bg-[#edf7f2] rounded-lg flex items-center justify-center mx-auto mb-4">
+                <Package className="w-8 h-8 text-pine" />
               </div>
               <h3 className="text-xl font-medium text-ink mb-2">Free Shipping</h3>
               <p className="text-muted">
@@ -127,10 +127,10 @@ export default function ShippingPage() {
               </div>
 
               {/* Same-Day Delivery */}
-              <div className="bg-green-50 border border-green-200 rounded-lg p-8">
+              <div className="bg-[#edf7f2] border border-[#cae1d6] rounded-lg p-8">
                 <div className="flex items-start justify-between">
                   <div className="flex items-start">
-                    <div className="w-12 h-12 bg-green-600 rounded-lg flex items-center justify-center mr-6 flex-shrink-0">
+                    <div className="w-12 h-12 bg-pine rounded-lg flex items-center justify-center mr-6 flex-shrink-0">
                       <Clock className="w-6 h-6 text-white" />
                     </div>
                     <div className="flex-1">
@@ -170,7 +170,7 @@ export default function ShippingPage() {
             <div className="grid md:grid-cols-2 gap-8">
               <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
-                  <div className="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
+                  <div className="w-3 h-3 bg-pine rounded-full mr-3"></div>
                   <h3 className="text-xl font-medium text-ink">Zone 1 - Major Cities</h3>
                 </div>
                 <div className="mb-6">
@@ -189,8 +189,8 @@ export default function ShippingPage() {
                     <div>• Ariana</div>
                   </div>
                 </div>
-                <div className="bg-green-50 p-4 rounded-lg">
-                  <p className="text-sm text-green-800">
+                <div className="bg-[#edf7f2] p-4 rounded-lg">
+                  <p className="text-sm text-ink">
                     <strong>Free shipping</strong> on orders over 200 TND
                   </p>
                 </div>
@@ -247,19 +247,19 @@ export default function ShippingPage() {
                 </p>
                 <ul className="space-y-2 text-sm text-muted">
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Bulk order discounts (10+ items)</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Scheduled delivery appointments</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Direct delivery to departments</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Invoice billing options</span>
                   </li>
                 </ul>
@@ -277,19 +277,19 @@ export default function ShippingPage() {
                 </p>
                 <ul className="space-y-2 text-sm text-muted">
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Student discount applies (15% off)</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Campus delivery available</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Group order coordination</span>
                   </li>
                   <li className="flex items-start">
-                    <CheckCircle className="w-4 h-4 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                    <CheckCircle className="w-4 h-4 text-pine mr-2 mt-0.5 flex-shrink-0" />
                     <span>Semester start rush delivery</span>
                   </li>
                 </ul>
@@ -344,8 +344,8 @@ export default function ShippingPage() {
                 </div>
 
                 <div className="text-center">
-                  <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <CheckCircle className="w-8 h-8 text-green-600" />
+                  <div className="w-16 h-16 bg-[#edf7f2] rounded-full flex items-center justify-center mx-auto mb-4">
+                    <CheckCircle className="w-8 h-8 text-pine" />
                   </div>
                   <h3 className="font-medium text-ink mb-2">Delivered</h3>
                   <p className="text-muted text-sm">

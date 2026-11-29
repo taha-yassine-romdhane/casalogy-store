@@ -35,8 +35,8 @@ export default function ReturnsPage() {
             </div>
 
             <div className="bg-white p-8 rounded-lg border border-line text-center">
-              <div className="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <Truck className="w-8 h-8 text-green-600" />
+              <div className="w-16 h-16 bg-[#edf7f2] rounded-lg flex items-center justify-center mx-auto mb-4">
+                <Truck className="w-8 h-8 text-pine" />
               </div>
               <h3 className="text-xl font-medium text-ink mb-2">Free Size Exchanges</h3>
               <p className="text-muted">
@@ -126,12 +126,12 @@ export default function ReturnsPage() {
               <div>
                 <h3 className="text-2xl font-medium text-ink mb-8">Return Conditions</h3>
                 
-                <div className="bg-green-50 border border-green-200 rounded-lg p-6 mb-6">
+                <div className="bg-[#edf7f2] border border-[#cae1d6] rounded-lg p-6 mb-6">
                   <div className="flex items-start mb-3">
-                    <CheckCircle className="w-5 h-5 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
-                    <h4 className="font-medium text-green-800">Returnable Items</h4>
+                    <CheckCircle className="w-5 h-5 text-pine mr-2 mt-0.5 flex-shrink-0" />
+                    <h4 className="font-medium text-ink">Returnable Items</h4>
                   </div>
-                  <ul className="space-y-2 text-sm text-green-700 ml-7">
+                  <ul className="space-y-2 text-sm text-ink ml-7">
                     <li>• Unworn, unwashed medical clothing</li>
                     <li>• Items with original tags attached</li>
                     <li>• Products in original packaging</li>
@@ -228,8 +228,8 @@ export default function ReturnsPage() {
             
             <div className="grid md:grid-cols-3 gap-8">
               <div className="text-center">
-                <div className="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <Clock className="w-8 h-8 text-green-600" />
+                <div className="w-16 h-16 bg-[#edf7f2] rounded-lg flex items-center justify-center mx-auto mb-4">
+                  <Clock className="w-8 h-8 text-pine" />
                 </div>
                 <h3 className="font-medium text-ink mb-2">Processing Time</h3>
                 <p className="text-muted text-sm">
@@ -295,19 +295,19 @@ export default function ReturnsPage() {
                   <h3 className="text-xl font-medium text-ink mb-4">Free Return Shipping</h3>
                   <ul className="space-y-2 text-muted">
                     <li className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                      <CheckCircle className="w-5 h-5 text-pine mr-2 mt-0.5 flex-shrink-0" />
                       <span>Defective or damaged items</span>
                     </li>
                     <li className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                      <CheckCircle className="w-5 h-5 text-pine mr-2 mt-0.5 flex-shrink-0" />
                       <span>Wrong item sent by us</span>
                     </li>
                     <li className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                      <CheckCircle className="w-5 h-5 text-pine mr-2 mt-0.5 flex-shrink-0" />
                       <span>Size exchanges within Tunisia</span>
                     </li>
                     <li className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-green-600 mr-2 mt-0.5 flex-shrink-0" />
+                      <CheckCircle className="w-5 h-5 text-pine mr-2 mt-0.5 flex-shrink-0" />
                       <span>Orders over 300 TND</span>
                     </li>
                   </ul>

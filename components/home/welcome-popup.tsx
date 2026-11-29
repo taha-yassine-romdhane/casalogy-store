@@ -1,133 +1,138 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { X, Star, UserPlus, Sparkles } from 'lucide-react'
+import { ArrowRight, Heart, Ruler, ShoppingBag, Sparkles, X } from 'lucide-react'
+
+/**
+ * Bump this when there is something new to announce: every visitor then sees
+ * the popup once more, including people who dismissed an earlier one.
+ */
+const POPUP_VERSION = 'casalogy_welcome_2026_11'
+
+const HIGHLIGHTS = [
+  { icon: Sparkles, title: 'A brand new look', text: 'A calmer, faster store that is easier to browse on your phone.' },
+  { icon: ShoppingBag, title: 'New products and colours', text: 'Fresh scrubs and lab coats, with drops and pre-orders on the way.' },
+  { icon: Ruler, title: 'Find your size faster', text: 'Clearer size choices on every product and an easier size guide.' },
+  { icon: Heart, title: 'Save what you love', text: 'Tap the heart on any product to keep it in your wishlist.' },
+]
 
 export function WelcomePopup() {
   const [isVisible, setIsVisible] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
 
   useEffect(() => {
-    const hasVisited = localStorage.getItem('casalogy_visited')
-    if (!hasVisited) {
-      const timer = setTimeout(() => {
-        setIsVisible(true)
-        localStorage.setItem('casalogy_visited', 'true')
-      }, 1500)
-      return () => clearTimeout(timer)
+    let seen = false
+    try {
+      seen = localStorage.getItem(POPUP_VERSION) === 'seen'
+    } catch {
+      // Storage unavailable (private mode): show it, it just will not be remembered
     }
+    if (seen) return
+    const timer = setTimeout(() => setIsVisible(true), 1200)
+    return () => clearTimeout(timer)
   }, [])
 
+  // Lock the page behind the popup and let Escape close it
+  useEffect(() => {
+    if (!isVisible) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleClose()
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKey)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVisible])
+
   const handleClose = () => {
+    try {
+      localStorage.setItem(POPUP_VERSION, 'seen')
+    } catch {
+      // Not remembered; nothing else to do
+    }
     setIsClosing(true)
     setTimeout(() => {
       setIsVisible(false)
       setIsClosing(false)
-    }, 300)
+    }, 250)
   }
 
   if (!isVisible) return null
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 bg-ink/60 backdrop-blur-sm z-[100] transition-opacity duration-300 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
+    <div className="fixed inset-0 z-[100] flex items-end justify-center p-3 sm:items-center sm:p-6">
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
         onClick={handleClose}
+        className={`absolute inset-0 bg-ink/60 backdrop-blur-sm transition-opacity duration-300 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
       />
 
-      {/* Popup — bottom sheet on mobile, centered dialog on desktop */}
       <div
-        className={`
-          fixed z-[101]
-          inset-x-3 bottom-3
-          sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2
-          bg-white rounded-2xl shadow-2xl overflow-hidden
-          w-auto sm:w-[420px]
-          transition-all duration-300 ease-out
-          ${isClosing
-            ? 'opacity-0 translate-y-6 sm:translate-y-0 sm:scale-95'
-            : 'opacity-100 translate-y-0 sm:scale-100'}
-        `}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="welcome-title"
+        className={`relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[440px] flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl transition-all duration-300 ease-out ${
+          isClosing ? 'translate-y-4 opacity-0' : 'translate-y-0 opacity-100'
+        }`}
       >
-        {/* Close */}
         <button
+          type="button"
           onClick={handleClose}
-          className="absolute top-3.5 right-3.5 z-10 p-1.5 rounded-full bg-ink/10 hover:bg-ink/20 transition-colors"
+          aria-label="Close"
+          className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
         >
-          <X className="w-4 h-4 text-white" />
+          <X className="h-4 w-4" />
         </button>
 
-        {/* Header banner */}
-        <div className="bg-ink px-6 pt-8 pb-7 text-center relative overflow-hidden">
-          <div className="relative z-10">
-            <div className="flex justify-center mb-3">
-              <div className="bg-white/15 rounded-full p-3">
-                <Sparkles className="w-7 h-7 text-white" />
-              </div>
-            </div>
-            <h2 className="text-2xl font-normal tracking-[-0.03em] text-white mb-2 leading-snug">
-              Welcome to Casalogy ✨
-            </h2>
-            <p className="text-white/75 text-sm leading-relaxed max-w-xs mx-auto">
-              We've upgraded our experience — discover the new collection crafted for Tunisia's healthcare professionals.
-            </p>
-          </div>
+        <div className="bg-ink px-6 pb-7 pt-9 sm:px-8">
+          <p className="text-xs uppercase tracking-[0.2em] text-sage">What&apos;s new</p>
+          <h2 id="welcome-title" className="mt-3 text-[32px] font-normal leading-[1.05] tracking-[-0.04em] text-white">
+            We&apos;ve updated your Casalogy experience.
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-white/75">
+            New products to discover and a lot of small things that make shopping easier.
+          </p>
         </div>
 
-        {/* Body */}
-        <div className="px-6 py-5">
-          <div className="space-y-4 mb-6">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 w-9 h-9 rounded-xl bg-mist flex items-center justify-center flex-shrink-0 text-lg">
-                🆕
-              </div>
-              <div>
-                <p className="font-medium text-ink text-sm">Fresh New Collection</p>
-                <p className="text-muted text-xs mt-0.5">New styles and personalisation options — designed to make you stand out.</p>
-              </div>
-            </div>
+        <div className="overflow-y-auto px-6 py-6 sm:px-8">
+          <ul className="space-y-4">
+            {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex items-start gap-3">
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#e6f0ec]">
+                  <Icon className="h-4 w-4 text-pine" />
+                </span>
+                <span>
+                  <span className="block text-sm text-ink">{title}</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-muted">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
 
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
-                <Star className="w-4 h-4 text-amber-500 fill-current" />
-              </div>
-              <div>
-                <p className="font-medium text-ink text-sm">Love the design? Leave a ⭐</p>
-                <p className="text-muted text-xs mt-0.5">Your ratings help other students find the best scrubs.</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0">
-                <UserPlus className="w-4 h-4 text-green-600" />
-              </div>
-              <div>
-                <p className="font-medium text-ink text-sm">Create a Free Account</p>
-                <p className="text-muted text-xs mt-0.5">Track orders, save favourites, and get 15% off as a medical student.</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
+          <div className="mt-6 space-y-2">
             <Link
-              href="/signup"
+              href="/new-arrivals"
               onClick={handleClose}
-              className="w-full bg-ink text-white py-3 rounded-xl font-medium text-sm flex items-center justify-center gap-2 hover:bg-char active:scale-[0.98] transition-all"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-sm text-white transition-colors hover:bg-char"
             >
-              <UserPlus className="w-4 h-4" />
-              Create Free Account
+              See what&apos;s new <ArrowRight className="h-4 w-4" />
             </Link>
             <button
+              type="button"
               onClick={handleClose}
-              className="w-full border border-line text-muted py-3 rounded-xl font-medium text-sm hover:bg-mist active:scale-[0.98] transition-all"
+              className="h-12 w-full rounded-full border border-field text-sm text-ink transition-colors hover:border-ink"
             >
-              Browse Collection
+              Keep browsing
             </button>
           </div>
         </div>
       </div>
-    </>
+    </div>
   )
 }

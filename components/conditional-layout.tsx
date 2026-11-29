@@ -5,6 +5,7 @@ import { SiteHeader } from '@/components/navbar/site-header'
 import { SiteFooter } from '@/components/layout/site-footer'
 import { CheckoutFooter, CheckoutHeader } from '@/components/layout/checkout-chrome'
 import { Toaster } from '@/components/ui/toaster'
+import { WelcomePopup } from '@/components/home/welcome-popup'
 
 interface ConditionalLayoutProps {
   children: React.ReactNode
@@ -36,6 +37,8 @@ export function ConditionalLayout({ children }: ConditionalLayoutProps) {
       <main className="min-h-screen">{children}</main>
       <SiteFooter />
       <Toaster />
+      {/* Announcement shown once per visitor, on whichever page they land */}
+      {!['/login', '/signup', '/cart'].includes(pathname) && <WelcomePopup />}
     </>
   )
 }

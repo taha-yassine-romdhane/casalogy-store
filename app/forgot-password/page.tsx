@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
       description: "You must provide proof of identity to verify account ownership"
     },
     {
-      icon: <Mail className="w-5 h-5 text-green-600" />,
+      icon: <Mail className="w-5 h-5 text-pine" />,
       title: "Valid Email Address",
       description: "Use the email address associated with your Casalogy account"
     },
@@ -99,12 +99,12 @@ export default function ForgotPasswordPage() {
           </div>
 
           {/* Privacy & Security Policy */}
-          <div className="mb-8 p-6 bg-green-50 rounded-lg border border-green-200">
-            <h3 className="font-medium text-green-900 mb-3 flex items-center gap-2">
+          <div className="mb-8 p-6 bg-[#edf7f2] rounded-lg border border-[#cae1d6]">
+            <h3 className="font-medium text-ink mb-3 flex items-center gap-2">
               <Shield className="w-5 h-5" />
               Our Password Security Policy
             </h3>
-            <div className="space-y-3 text-sm text-green-800">
+            <div className="space-y-3 text-sm text-ink">
               <p>
                 <strong>Privacy Protection:</strong> We do not store or know your actual password. 
                 All passwords are encrypted using advanced security measures, making them unreadable even to our team.

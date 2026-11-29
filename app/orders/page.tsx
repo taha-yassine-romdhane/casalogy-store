@@ -81,8 +81,8 @@ const statusColors = {
   PENDING: 'bg-yellow-100 text-yellow-800',
   CONFIRMED: 'bg-mint text-ink',
   PROCESSING: 'bg-mint text-ink',
-  SHIPPED: 'bg-green-100 text-green-800',
-  DELIVERED: 'bg-green-100 text-green-800',
+  SHIPPED: 'bg-[#edf7f2] text-ink',
+  DELIVERED: 'bg-[#edf7f2] text-ink',
   CANCELLED: 'bg-red-100 text-red-800',
   RETURNED: 'bg-mist text-ink'
 }

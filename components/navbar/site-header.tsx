@@ -11,6 +11,7 @@ import { useWishlist } from "@/contexts/wishlist-context"
 import CartDropdown from "@/components/cart/cart-dropdown"
 import { CategoryNavDesktop, CategoryNavMobile } from "./category-nav"
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping"
+import { WhatsAppButton } from "@/components/ui/whatsapp-button"
 
 const PRIMARY_LINKS = [
   { href: "/women", label: "WOMEN" },
@@ -109,7 +110,7 @@ export function SiteHeader() {
         <div className="max-w-[1920px] mx-auto">
           <div className="flex items-center h-[72px] px-4 lg:px-8">
             {/* Left: menu button (mobile) or audience links (desktop) */}
-            <div className="flex items-center flex-1">
+            <div className="flex min-w-0 items-center flex-1">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
                 className="lg:hidden p-2 -ml-2"
@@ -127,11 +128,11 @@ export function SiteHeader() {
             </div>
 
             <Link href="/" aria-label="Casalogy home" className="flex items-center">
-              <Logo className="text-2xl lg:text-3xl" />
+              <Logo className="text-xl min-[380px]:text-2xl lg:text-3xl" />
             </Link>
 
             {/* Right: search, account, bag */}
-            <div className="flex items-center justify-end flex-1 gap-1 lg:gap-4">
+            <div className="flex min-w-0 items-center justify-end flex-1 gap-0 min-[380px]:gap-1 lg:gap-4">
               <button onClick={toggleSearch} className="p-2 hover:opacity-70 transition-opacity" aria-label="Search">
                 <Search className="w-5 h-5 text-char" />
               </button>
@@ -247,96 +248,140 @@ export function SiteHeader() {
       </nav>
 
       {/* Mobile menu: outside <nav> so the header's blur does not trap the fixed panel */}
-      <div
-        className={cn(
-          "lg:hidden fixed inset-0 bg-paper z-[60] transform transition-transform duration-300 flex flex-col",
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-        aria-hidden={!isMobileMenuOpen}
-      >
-        <div className="flex items-center justify-between px-4 h-[72px] border-b border-line flex-shrink-0">
-          <Logo className="text-2xl" />
-          <button onClick={closeMobileMenu} className="p-2" aria-label="Close menu">
-            <X className="w-6 h-6 text-char" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto overscroll-contain">
-          <div className="border-b border-line">
-            {PRIMARY_LINKS.map((link, index) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={closeMobileMenu}
-                className={cn("block px-4 py-3.5 text-char font-medium tracking-wide", index > 0 && "border-t border-line/60")}
-              >
-                {link.label}
-              </Link>
-            ))}
+      <div className={cn("lg:hidden fixed inset-0 z-[60]", !isMobileMenuOpen && "pointer-events-none")} aria-hidden={!isMobileMenuOpen}>
+        <button
+          type="button"
+          aria-label="Close menu"
+          tabIndex={-1}
+          onClick={closeMobileMenu}
+          className={cn("absolute inset-0 bg-ink/50 transition-opacity duration-300", isMobileMenuOpen ? "opacity-100" : "opacity-0")}
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className={cn(
+            "absolute inset-y-0 left-0 flex w-[88%] max-w-[380px] flex-col bg-paper shadow-2xl transition-transform duration-300",
+            isMobileMenuOpen ? "translate-x-0" : "-translate-x-full",
+          )}
+        >
+          <div className="flex h-[72px] flex-shrink-0 items-center justify-between border-b border-line px-5">
+            <Logo className="text-[22px]" />
+            <button onClick={closeMobileMenu} className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full active:bg-mist" aria-label="Close menu">
+              <X className="h-5 w-5 text-char" />
+            </button>
           </div>
 
-          <CategoryNavMobile onLinkClick={closeMobileMenu} />
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+            {/* Search */}
+            <form onSubmit={(e) => { handleSearchSubmit(e); closeMobileMenu() }} className="relative mt-5">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+              <label htmlFor="mobile-menu-search" className="sr-only">Search products</label>
+              <input
+                id="mobile-menu-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search scrubs, lab coats…"
+                className="h-12 w-full rounded-full border border-field bg-white pl-11 pr-4 text-sm text-ink placeholder:text-[#a1a7a2] focus:border-ink focus:outline-none"
+              />
+            </form>
 
-          <div className="border-t border-line p-4 space-y-2">
+            {/* Shop by */}
+            <p className="mt-7 text-xs uppercase tracking-[0.16em] text-moss">Shop</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[...PRIMARY_LINKS, { href: "/shop", label: "ALL PRODUCTS" }, { href: "/lab-coats", label: "LAB COATS" }].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={closeMobileMenu}
+                  className="flex h-12 items-center justify-center rounded-xl bg-mist px-3 text-center text-[13px] tracking-[0.06em] text-ink active:bg-mint"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* Categories */}
+            <p className="mt-7 text-xs uppercase tracking-[0.16em] text-moss">Categories</p>
+            <div className="mt-1">
+              <CategoryNavMobile onLinkClick={closeMobileMenu} />
+            </div>
+
+            {/* Help */}
+            <p className="mt-7 text-xs uppercase tracking-[0.16em] text-moss">Help</p>
+            <ul className="mt-1 divide-y divide-line">
+              {[
+                { href: "/size-guide", label: "Size guide" },
+                { href: "/shipping", label: "Shipping & returns" },
+                { href: "/contact", label: "Contact us" },
+                { href: "/faq", label: "FAQ" },
+              ].map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} onClick={closeMobileMenu} className="flex min-h-12 items-center py-3 text-base text-ink">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            {/* Account */}
+            <p className="mt-7 text-xs uppercase tracking-[0.16em] text-moss">Account</p>
             {user ? (
-              <>
-                <div className="flex items-center gap-3 px-2 pb-2">
-                  <span className="w-10 h-10 bg-char text-white rounded-full flex items-center justify-center text-sm font-medium">
+              <div className="mt-3">
+                <div className="flex items-center gap-3 rounded-2xl border border-[#cae1d6] bg-[#edf7f2] p-3">
+                  <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-pine text-sm text-white">
                     {initials}
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-medium text-char">
+                    <span className="block text-sm text-ink">
                       {user.firstName} {user.lastName}
                     </span>
-                    <span className="block text-sm text-muted truncate">{user.email}</span>
+                    <span className="block truncate text-xs text-muted">{user.email}</span>
                   </span>
                 </div>
-                {accountLinks.map(({ href, label, icon: Icon }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={closeMobileMenu}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-char hover:bg-mist transition-colors"
-                  >
-                    <Icon className="w-5 h-5" />
-                    <span className="font-medium">{label}</span>
-                  </Link>
-                ))}
-                <button
-                  onClick={handleLogout}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  <LogOut className="w-5 h-5" />
-                  <span className="font-medium">Sign Out</span>
-                </button>
-              </>
+                <ul className="mt-1 divide-y divide-line">
+                  {accountLinks.map(({ href, label, icon: Icon }) => (
+                    <li key={href}>
+                      <Link href={href} onClick={closeMobileMenu} className="flex min-h-12 items-center gap-3 py-3 text-base text-ink">
+                        <Icon className="h-5 w-5 text-muted" /> {label}
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <button onClick={handleLogout} className="flex min-h-12 w-full items-center gap-3 py-3 text-base text-[#a52b35]">
+                      <LogOut className="h-5 w-5" /> Sign out
+                    </button>
+                  </li>
+                </ul>
+              </div>
             ) : (
-              <>
+              <div className="mt-3 space-y-2">
                 <Link
-                  href="/wishlist"
+                  href="/signup"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-char hover:bg-mist transition-colors"
+                  className="flex h-12 w-full items-center justify-center rounded-full bg-ink text-sm text-white active:bg-char"
                 >
-                  <Heart className="w-5 h-5" />
-                  <span className="font-medium">Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ""}</span>
+                  Create free account
                 </Link>
                 <Link
                   href="/login"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-char hover:bg-mist transition-colors"
+                  className="flex h-12 w-full items-center justify-center rounded-full border border-field bg-white text-sm text-ink"
                 >
-                  <User className="w-5 h-5" />
-                  <span className="font-medium">Login</span>
+                  Login
                 </Link>
-                <Link
-                  href="/signup"
-                  onClick={closeMobileMenu}
-                  className="flex items-center justify-center w-full px-4 py-3 bg-ink text-white rounded-full font-medium text-sm hover:bg-char transition-colors"
-                >
-                  Create free account
+                <Link href="/wishlist" onClick={closeMobileMenu} className="flex min-h-12 items-center gap-3 py-3 text-base text-ink">
+                  <Heart className="h-5 w-5 text-muted" /> Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ""}
                 </Link>
-              </>
+              </div>
             )}
+          </div>
+
+          <div className="flex-shrink-0 border-t border-line p-4">
+            <WhatsAppButton message="Hello Casalogy! I have a question." className="w-full">
+              Need help? Chat on WhatsApp
+            </WhatsAppButton>
           </div>
         </div>
       </div>

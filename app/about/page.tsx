@@ -67,8 +67,8 @@ export default function AboutPage() {
                 </div>
 
                 <div className="bg-white p-8 rounded-lg border border-line text-center">
-                  <div className="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Globe className="w-8 h-8 text-green-600" />
+                  <div className="w-16 h-16 bg-[#edf7f2] rounded-lg flex items-center justify-center mx-auto mb-4">
+                    <Globe className="w-8 h-8 text-pine" />
                   </div>
                   <h3 className="font-medium text-ink mb-2">Global Vision</h3>
                   <p className="text-muted text-sm">
@@ -211,8 +211,8 @@ export default function AboutPage() {
 
               <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
-                    <Target className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-[#edf7f2] rounded-lg flex items-center justify-center mr-4">
+                    <Target className="w-6 h-6 text-pine" />
                   </div>
                   <h3 className="text-xl font-medium text-ink">Balanced</h3>
                 </div>
@@ -308,8 +308,8 @@ export default function AboutPage() {
                   </div>
 
                   <div className="text-center">
-                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <MapPin className="w-8 h-8 text-green-600" />
+                    <div className="w-16 h-16 bg-[#edf7f2] rounded-full flex items-center justify-center mx-auto mb-4">
+                      <MapPin className="w-8 h-8 text-pine" />
                     </div>
                     <h3 className="font-medium text-ink mb-2">For Tunisia</h3>
                     <p className="text-muted text-sm">

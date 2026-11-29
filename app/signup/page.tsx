@@ -124,9 +124,9 @@ export default function SignupPage() {
             </div>
           )}
           {success && (
-            <div className="mb-5 px-4 py-3 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3">
-              <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-              <p className="text-green-700 text-sm">{success}</p>
+            <div className="mb-5 px-4 py-3 bg-[#edf7f2] border border-[#cae1d6] rounded-xl flex items-start gap-3">
+              <CheckCircle className="w-4 h-4 text-pine flex-shrink-0 mt-0.5" />
+              <p className="text-ink text-sm">{success}</p>
             </div>
           )}
 

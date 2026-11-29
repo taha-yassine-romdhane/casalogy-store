@@ -2,11 +2,11 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Check } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
+import { cn } from '@/lib/utils'
 import { categoryScope, getProductCards, ProductCardData } from '@/lib/product-cards'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
 import { ProductCard } from '@/components/product/product-card'
 import { NewsletterForm } from '@/components/layout/newsletter-form'
-import { WelcomePopup } from '@/components/home/welcome-popup'
 
 // Content comes from the database and changes without a redeploy
 export const dynamic = 'force-dynamic'
@@ -95,12 +95,10 @@ export default async function Home() {
   ])
 
   return (
-    <div className="bg-paper">
-      <WelcomePopup />
-
+    <div className="overflow-x-clip bg-paper">
       {/* Hero */}
       <section className="p-3 lg:p-7">
-        <div className="relative flex min-h-[620px] items-center overflow-hidden rounded-[28px] bg-[#293b38] lg:min-h-[680px]">
+        <div className="relative flex min-h-[620px] items-end overflow-hidden rounded-[28px] bg-[#293b38] lg:min-h-[680px] lg:items-center">
           {hero.mediaType === 'video' ? (
             <video src={hero.mediaUrl} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
           ) : (
@@ -111,7 +109,7 @@ export default async function Home() {
           <div className="relative w-full px-6 py-12 lg:px-24">
             <div className="max-w-[640px]">
               <p className="text-xs uppercase tracking-[2.4px] text-sage">Designed and made in Tunisia</p>
-              <h1 className="mt-5 text-[40px] font-normal leading-[1.05] tracking-[-2px] text-white lg:text-[72px] lg:leading-[0.98] lg:tracking-[-3.96px]">
+              <h1 className="mt-5 break-words text-[40px] font-normal leading-[1.02] tracking-[-0.05em] text-white min-[400px]:text-[44px] lg:text-[72px] lg:leading-[0.98] lg:tracking-[-3.96px]">
                 {hero.title}
               </h1>
               <p className="mt-6 max-w-[576px] text-base leading-7 text-white/80 lg:text-lg">{hero.subtitle}</p>
@@ -228,17 +226,35 @@ export default async function Home() {
               )}
             </div>
 
-            {/* Side-scrolling row on phones, 4-column grid on desktop */}
-            <div className="scrollbar-hide -mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
-              {collection.products.slice(0, 4).map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  variant="shop"
-                  className="w-[245px] flex-shrink-0 snap-start lg:w-auto lg:max-w-none"
-                />
-              ))}
-            </div>
+            {/*
+              Phones: one product fills the row, two sit side by side, three or
+              more scroll sideways. Desktop: always a 4-column grid.
+            */}
+            {(() => {
+              const shown = collection.products.slice(0, 4)
+              const scrolls = shown.length > 2
+              return (
+                <div
+                  className={cn(
+                    'mt-6 lg:grid lg:grid-cols-4 lg:gap-4',
+                    scrolls
+                      ? 'scrollbar-hide -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 lg:mx-0 lg:overflow-visible lg:px-0'
+                      : shown.length === 2
+                        ? 'grid grid-cols-2 gap-3'
+                        : 'grid grid-cols-1',
+                  )}
+                >
+                  {shown.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      variant="shop"
+                      className={cn(scrolls && 'w-[245px] flex-shrink-0 snap-start lg:w-auto')}
+                    />
+                  ))}
+                </div>
+              )
+            })()}
           </section>
         ))}
       </div>

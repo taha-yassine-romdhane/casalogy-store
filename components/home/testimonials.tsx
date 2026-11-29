@@ -20,7 +20,7 @@ const SOCIAL_META: Record<string, { label: string; color: string; icon: React.Re
   facebook:  { label: 'Facebook',  color: 'text-pine',  icon: <Facebook  className="w-4 h-4" /> },
   instagram: { label: 'Instagram', color: 'text-pink-500',  icon: <Instagram className="w-4 h-4" /> },
   messenger: { label: 'Messenger', color: 'text-pine',  icon: <MessageSquare className="w-4 h-4" /> },
-  whatsapp:  { label: 'WhatsApp',  color: 'text-green-500', icon: <Phone      className="w-4 h-4" /> },
+  whatsapp:  { label: 'WhatsApp',  color: 'text-pine', icon: <Phone      className="w-4 h-4" /> },
   tiktok:    { label: 'TikTok',    color: 'text-ink',  icon: <Play       className="w-4 h-4" /> },
 }
 

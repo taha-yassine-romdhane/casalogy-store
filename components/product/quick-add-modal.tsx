@@ -8,6 +8,7 @@ import {
   Pencil, ChevronDown, ChevronUp, Package, MessageCircle
 } from 'lucide-react'
 import { useCart } from '@/contexts/cart-context'
+import { WhatsAppButton } from '@/components/ui/whatsapp-button'
 import { DropCountdownText, useDropCountdown } from '@/components/product/drop-countdown'
 import { isDropPending, LOW_STOCK_LIMIT, MAX_ORDER_QTY } from '@/lib/availability'
 
@@ -417,15 +418,9 @@ export function QuickAddModal({
                   </div>
 
                   {/* WhatsApp for custom logo */}
-                  <a
-                    href={`https://wa.me/21699126575?text=${encodeURIComponent(`Hello! I'm interested in customizing: ${product.name}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors text-sm font-medium"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    Chat on WhatsApp for Custom Logo
-                  </a>
+                  <WhatsAppButton message={`Hello! I'm interested in customizing: ${product.name}`} className="w-full">
+                    Chat on WhatsApp for a custom logo
+                  </WhatsAppButton>
 
                   <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded-lg">
                     Note: Personalised orders may have additional processing time. Our team will confirm details with you.
@@ -477,7 +472,7 @@ export function QuickAddModal({
               disabled={!selectedSize || adding || added || dropLocked}
               className={`flex-1 py-3 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${
                 added
-                  ? 'bg-green-600 text-white'
+                  ? 'bg-pine text-white'
                   : !selectedSize || dropLocked
                   ? 'bg-stone text-subtle cursor-not-allowed'
                   : 'bg-ink text-white hover:bg-char'

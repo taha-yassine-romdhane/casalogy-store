@@ -14,8 +14,8 @@ export default function CheckoutSuccessPage() {
       <div className="max-w-3xl mx-auto px-4 lg:px-8">
         <div className="bg-white rounded-lg shadow-sm border border-line p-8 text-center">
           {/* Success Icon */}
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle className="w-12 h-12 text-green-600" />
+          <div className="w-20 h-20 bg-[#edf7f2] rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="w-12 h-12 text-pine" />
           </div>
 
           {/* Success Message */}
@@ -70,8 +70,8 @@ export default function CheckoutSuccessPage() {
               </div>
 
               <div className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Truck className="w-5 h-5 text-green-600" />
+                <div className="w-10 h-10 bg-[#edf7f2] rounded-full flex items-center justify-center flex-shrink-0">
+                  <Truck className="w-5 h-5 text-pine" />
                 </div>
                 <div>
                   <h3 className="font-medium text-ink mb-1">Shipping & Delivery</h3>

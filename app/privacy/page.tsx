@@ -91,8 +91,8 @@ export default function PrivacyPage() {
             {/* How We Use Information */}
             <div className="mb-12">
               <div className="flex items-center mb-6">
-                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                  <FileText className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-[#edf7f2] rounded-lg flex items-center justify-center mr-3">
+                  <FileText className="w-5 h-5 text-pine" />
                 </div>
                 <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">How We Use Your Information</h2>
               </div>

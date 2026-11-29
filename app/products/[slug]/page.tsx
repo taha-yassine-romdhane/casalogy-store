@@ -31,6 +31,7 @@ import { trackViewContent } from '@/lib/facebook-pixel'
 import { SuggestedProducts } from '@/components/product/suggested-products'
 import { WishlistButton } from '@/components/product/product-card'
 import { cn } from '@/lib/utils'
+import { WhatsAppButton } from '@/components/ui/whatsapp-button'
 
 interface ProductImage {
   id: string
@@ -760,14 +761,9 @@ export default function ProductPage() {
                     </div>
                   </div>
 
-                  <a
-                    href={`https://wa.me/21699126575?text=${encodeURIComponent(`Hello! I'm interested in customizing: ${product.name}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 rounded-xl border border-[#cfd3cd] bg-white px-4 py-3 text-sm text-ink transition-colors hover:border-ink"
-                  >
-                    <MessageCircle className="h-4 w-4 text-pine" /> Have your own logo? Chat with us on WhatsApp
-                  </a>
+                  <WhatsAppButton message={`Hello! I'm interested in customizing: ${product.name}`} className="w-full">
+                    Have your own logo? Chat with us on WhatsApp
+                  </WhatsAppButton>
                 </div>
               )}
             </div>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 
 interface CategoryChild {
   id: string
@@ -135,71 +135,60 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
   }, [])
 
   const toggle = (id: string) => setExpanded(prev => (prev === id ? null : id))
+  const rowClass = 'flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left text-base text-ink'
+
+  if (tree.length === 0) return null
 
   return (
-    <div className="divide-y divide-line">
-      {tree.map(cat => (
-        <div key={cat.id}>
-          {cat.children.length > 0 ? (
-            <>
-              <button
-                className="w-full flex items-center justify-between px-4 py-3.5 text-ink font-medium"
-                onClick={() => toggle(cat.id)}
-              >
-                <span>{cat.name}</span>
-                {expanded === cat.id ? (
-                  <ChevronUp className="w-4 h-4 text-subtle" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-subtle" />
-                )}
-              </button>
-
-              {/* Accordion children */}
-              <div
-                className={`overflow-hidden transition-all duration-200 ${
-                  expanded === cat.id ? 'max-h-96' : 'max-h-0'
-                }`}
-              >
-                <div className="bg-mist px-4 pb-2">
+    <ul className="divide-y divide-line">
+      {tree.map(cat => {
+        const open = expanded === cat.id
+        return (
+          <li key={cat.id}>
+            {cat.children.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className={rowClass}
+                  onClick={() => toggle(cat.id)}
+                  aria-expanded={open}
+                  aria-controls={`mobile-cat-${cat.id}`}
+                >
+                  <span>{cat.name}</span>
+                  <ChevronDown className={`h-4 w-4 flex-shrink-0 text-subtle transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+                </button>
+                <div
+                  id={`mobile-cat-${cat.id}`}
+                  hidden={!open}
+                  className="mb-3 space-y-1 rounded-2xl bg-mist p-2"
+                >
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="block py-2.5 text-xs font-medium text-subtle uppercase tracking-wider"
+                    className="flex min-h-11 items-center rounded-xl px-3 text-sm text-pine"
                     onClick={onLinkClick}
                   >
-                    View All {cat.name}
+                    All {cat.name.toLowerCase()}
                   </Link>
                   {cat.children.map(child => (
                     <Link
                       key={child.id}
                       href={`/category/${child.slug}`}
-                      className="block py-2.5 pl-2 text-sm text-ink border-l-2 border-line hover:border-ink transition-colors"
+                      className="flex min-h-11 items-center rounded-xl px-3 text-sm text-ink active:bg-white"
                       onClick={onLinkClick}
                     >
                       {child.name}
                     </Link>
                   ))}
                 </div>
-              </div>
-            </>
-          ) : (
-            <Link
-              href={`/category/${cat.slug}`}
-              className="block px-4 py-3.5 text-ink font-medium"
-              onClick={onLinkClick}
-            >
-              {cat.name}
-            </Link>
-          )}
-        </div>
-      ))}
-
-      <Link
-        href="/size-guide"
-        className="block px-4 py-3.5 text-ink font-medium"
-        onClick={onLinkClick}
-      >
-        Size Guide
-      </Link>
-    </div>
+              </>
+            ) : (
+              <Link href={`/category/${cat.slug}`} className={rowClass} onClick={onLinkClick}>
+                {cat.name}
+              </Link>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

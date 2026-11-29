@@ -6,16 +6,16 @@ export default function AccessibilityPage() {
   return (
     <div className="min-h-screen bg-paper">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-green-50 to-mist py-16">
+      <section className="bg-gradient-to-br from-[#edf7f2] to-mist py-16">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
             <div className="flex justify-center mb-6">
-              <div className="bg-green-600 p-4 rounded-full">
+              <div className="bg-pine p-4 rounded-full">
                 <Accessibility className="w-12 h-12 text-white" />
               </div>
             </div>
             <h1 className="text-4xl lg:text-5xl font-normal tracking-[-0.03em] text-ink mb-6">
-              Accessibility <span className="text-green-600">Statement</span>
+              Accessibility <span className="text-pine">Statement</span>
             </h1>
             <p className="text-xl text-ink">
               Casalogy is committed to ensuring digital accessibility for people with disabilities in Tunisia and worldwide. 
@@ -69,8 +69,8 @@ export default function AccessibilityPage() {
                   <li><strong>ISO/IEC 40500:</strong> International accessibility standard</li>
                 </ul>
 
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4 mt-6">
-                  <p className="text-green-800 text-sm">
+                <div className="bg-[#edf7f2] border border-[#cae1d6] rounded-lg p-4 mt-6">
+                  <p className="text-ink text-sm">
                     <strong>Goal:</strong> We aim to achieve and maintain WCAG 2.1 Level AA compliance across 
                     all areas of our website to ensure equal access for all users.
                   </p>
@@ -100,7 +100,7 @@ export default function AccessibilityPage() {
 
                 <div>
                   <div className="flex items-center mb-4">
-                    <Keyboard className="w-6 h-6 text-green-600 mr-3" />
+                    <Keyboard className="w-6 h-6 text-pine mr-3" />
                     <h3 className="text-lg font-medium text-ink">Keyboard Navigation</h3>
                   </div>
                   <ul className="list-disc pl-6 space-y-2 text-ink text-sm">
@@ -211,7 +211,7 @@ export default function AccessibilityPage() {
               
               <div className="space-y-6">
                 <div className="flex items-start">
-                  <CheckCircle className="w-6 h-6 text-green-600 mr-3 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-pine mr-3 mt-1 flex-shrink-0" />
                   <div>
                     <h3 className="text-lg font-medium text-ink mb-2">Implemented Features</h3>
                     <ul className="list-disc pl-6 space-y-1 text-ink text-sm">
@@ -289,8 +289,8 @@ export default function AccessibilityPage() {
             {/* User Support */}
             <div className="mb-12">
               <div className="flex items-center mb-6">
-                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                  <Users className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-[#edf7f2] rounded-lg flex items-center justify-center mr-3">
+                  <Users className="w-5 h-5 text-pine" />
                 </div>
                 <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">User Support and Assistance</h2>
               </div>
@@ -394,8 +394,8 @@ export default function AccessibilityPage() {
                   <li>Transparent communication about our accessibility efforts</li>
                 </ul>
 
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4 mt-6">
-                  <p className="text-green-800 text-sm">
+                <div className="bg-[#edf7f2] border border-[#cae1d6] rounded-lg p-4 mt-6">
+                  <p className="text-ink text-sm">
                     <strong>Our Promise:</strong> We are dedicated to making Casalogy accessible to all members 
                     of Tunisia's healthcare community, regardless of their abilities or assistive technology needs.
                   </p>
@@ -413,7 +413,7 @@ export default function AccessibilityPage() {
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="flex items-start">
-                  <Mail className="w-5 h-5 text-green-600 mr-3 mt-1" />
+                  <Mail className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
                     <h3 className="font-medium text-ink mb-1">Email</h3>
                     <p className="text-ink">accessibility@casalogy.tn</p>
@@ -423,7 +423,7 @@ export default function AccessibilityPage() {
                 </div>
 
                 <div className="flex items-start">
-                  <Phone className="w-5 h-5 text-green-600 mr-3 mt-1" />
+                  <Phone className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
                     <h3 className="font-medium text-ink mb-1">Phone</h3>
                     <p className="text-ink">+216 71 123 456</p>
@@ -433,7 +433,7 @@ export default function AccessibilityPage() {
                 </div>
 
                 <div className="md:col-span-2 flex items-start">
-                  <Accessibility className="w-5 h-5 text-green-600 mr-3 mt-1" />
+                  <Accessibility className="w-5 h-5 text-pine mr-3 mt-1" />
                   <div>
                     <h3 className="font-medium text-ink mb-1">Accessibility Team</h3>
                     <p className="text-ink">

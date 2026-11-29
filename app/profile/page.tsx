@@ -264,7 +264,7 @@ export default function ProfilePage() {
                   <div>
                     <label className="block text-sm font-medium text-ink">Student Status</label>
                     {user.studentVerified ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#edf7f2] text-ink">
                         Verified Student
                       </span>
                     ) : (
