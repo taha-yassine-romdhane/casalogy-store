@@ -3,6 +3,8 @@ import { OrderItem } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { verifyTokenEdge } from '@/lib/auth'
 import { deductOrderStock, InsufficientStockError } from '@/lib/stock'
+import { shippingCostFor } from '@/lib/shipping'
+import { getShippingSettings } from '@/lib/store-config'
 
 
 // POST /api/orders - Create new order
@@ -20,9 +22,7 @@ export async function POST(request: NextRequest) {
       governorate,
       items,
       subtotal,
-      shippingCost,
       discountAmount,
-      total,
       promoCodeId,
       promoCodeUsed,
       notes,
@@ -118,6 +118,13 @@ export async function POST(request: NextRequest) {
       costPrice: productsById.get(item.productId)?.costPrice ?? null
     }))
 
+    // Delivery is priced here from the admin settings, never taken from the browser.
+    // The order total is what the customer pays on delivery: products - discount + delivery.
+    const productsTotal = Number(subtotal) || 0
+    const discount = Math.min(Math.max(Number(discountAmount) || 0, 0), productsTotal)
+    const deliveryCost = shippingCostFor(productsTotal, await getShippingSettings())
+    const orderTotal = Math.round((productsTotal - discount + deliveryCost) * 100) / 100
+
     // Create or find user
     let user;
     if (email) {
@@ -167,10 +174,10 @@ export async function POST(request: NextRequest) {
             orderNumber,
             userId,
             addressId: shippingAddress.id,
-            subtotal,
-            shippingCost: shippingCost || 0,
-            discountAmount: discountAmount || 0,
-            total,
+            subtotal: productsTotal,
+            shippingCost: deliveryCost,
+            discountAmount: discount,
+            total: orderTotal,
             status: 'PENDING',
             paymentStatus: 'PENDING',
             paymentMethod: 'CASH_ON_DELIVERY',

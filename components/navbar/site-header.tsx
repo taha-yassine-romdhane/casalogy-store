@@ -10,7 +10,8 @@ import { useCart } from "@/contexts/cart-context"
 import { useWishlist } from "@/contexts/wishlist-context"
 import CartDropdown from "@/components/cart/cart-dropdown"
 import { CategoryNavDesktop, CategoryNavMobile } from "./category-nav"
-import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping"
+import { shippingBannerText } from "@/lib/shipping"
+import { useShipping } from "@/contexts/store-config-context"
 import { WhatsAppButton } from "@/components/ui/whatsapp-button"
 
 const PRIMARY_LINKS = [
@@ -37,6 +38,7 @@ export function SiteHeader() {
   const { user, isLoading } = useAuth()
   const { itemCount, isOpen, openCart, closeCart } = useCart()
   const { count: wishlistCount } = useWishlist()
+  const shipping = useShipping()
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -104,7 +106,7 @@ export function SiteHeader() {
     <>
       {/* Announcement bar */}
       <div className="bg-ink text-white text-center py-2 px-4 text-[11px] leading-[16.5px] tracking-[0.025em]">
-        <p>Free shipping across Tunisia on orders over {FREE_SHIPPING_THRESHOLD} TND</p>
+        <p>{shippingBannerText(shipping)}</p>
       </div>
 
       <nav className="sticky top-0 z-50 bg-paper/95 backdrop-blur-lg border-b border-line">

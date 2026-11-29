@@ -54,7 +54,7 @@ const faqData: FAQItem[] = [
     id: "7",
     category: "Shipping & Delivery",
     question: "Do you offer free shipping in Tunisia?",
-    answer: "Yes, we offer free standard shipping within Tunisia for orders over 200 TND. For orders under 200 TND, shipping costs 15 TND for standard delivery and 25 TND for express delivery."
+    answer: "Delivery anywhere in Tunisia has one flat price, and orders above our free-shipping amount are delivered free. The exact price and free-shipping amount are shown at the top of the site, in your cart and at checkout."
   },
   {
     id: "8",
@@ -105,26 +105,6 @@ const faqData: FAQItem[] = [
     category: "Orders & Payment",
     question: "Do you offer bulk discounts for medical schools or hospitals?",
     answer: "Yes, we offer special pricing for bulk orders (10+ items) for medical institutions, schools, and healthcare facilities. Contact us at info@casalogy.tn for custom quotes and institutional accounts."
-  },
-
-  // Student Discounts & Policies
-  {
-    id: "16",
-    category: "Student Discounts",
-    question: "How do I get the 15% student discount?",
-    answer: "Medical students can get 15% off by verifying their student status. Upload a photo of your current student ID or enrollment certificate during checkout. Verification typically takes 24-48 hours."
-  },
-  {
-    id: "17",
-    category: "Student Discounts",
-    question: "Which students are eligible for discounts?",
-    answer: "The discount is available to medical students, nursing students, pharmacy students, and other healthcare-related program students from accredited institutions in Tunisia and internationally."
-  },
-  {
-    id: "18",
-    category: "Student Discounts",
-    question: "Can I use the student discount with other promotions?",
-    answer: "Student discounts cannot be combined with other promotional codes or sale prices. The best available discount will be automatically applied to your order."
   },
 
   // Returns & Exchanges
@@ -193,7 +173,6 @@ const categories = [
   { id: "Medical Clothing", name: "Medical Clothing", icon: Shirt },
   { id: "Shipping & Delivery", name: "Shipping & Delivery", icon: Truck },
   { id: "Orders & Payment", name: "Orders & Payment", icon: CreditCard },
-  { id: "Student Discounts", name: "Student Discounts", icon: Users },
   { id: "Returns & Exchanges", name: "Returns & Exchanges", icon: Package },
   { id: "Website & Account", name: "Website & Account", icon: Shield },
   { id: "Policies", name: "Policies", icon: HelpCircle }

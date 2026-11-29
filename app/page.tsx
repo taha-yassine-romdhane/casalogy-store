@@ -4,7 +4,8 @@ import { ArrowRight, Check } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { cn } from '@/lib/utils'
 import { categoryScope, getProductCards, ProductCardData } from '@/lib/product-cards'
-import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
+import { freeShippingCondition } from '@/lib/shipping'
+import { getShippingSettings } from '@/lib/store-config'
 import { ProductCard } from '@/components/product/product-card'
 import { NewsletterForm } from '@/components/layout/newsletter-form'
 
@@ -34,7 +35,6 @@ const COLLECTION_EYEBROWS: Record<string, string> = {
 }
 
 const TRUST_POINTS = [
-  { title: 'Free shipping', text: `On orders over ${FREE_SHIPPING_THRESHOLD} TND` },
   { title: 'Made in Tunisia', text: 'Supporting local craftsmanship' },
   { title: 'Easy exchanges', text: 'Simple, helpful support' },
 ]
@@ -86,7 +86,8 @@ async function getCollections(): Promise<Collection[]> {
 }
 
 export default async function Home() {
-  const [hero, collections] = await Promise.all([
+  const [shipping, hero, collections] = await Promise.all([
+    getShippingSettings(),
     getHero().catch(() => HERO_DEFAULTS),
     getCollections().catch((error) => {
       console.error('Error loading home collections:', error)
@@ -135,7 +136,13 @@ export default async function Home() {
       {/* Trust strip */}
       <section className="border-y border-[#e6e7e2] bg-white">
         <ul className="mx-auto grid max-w-[1200px] md:grid-cols-3 md:divide-x md:divide-[#e6e7e2] md:px-6">
-          {TRUST_POINTS.map((point) => (
+          {[
+            {
+              title: shipping.fee === 0 || shipping.freeThreshold > 0 ? 'Free shipping' : 'Delivery across Tunisia',
+              text: freeShippingCondition(shipping),
+            },
+            ...TRUST_POINTS,
+          ].map((point) => (
             <li key={point.title} className="mx-6 flex items-center gap-3 border-b border-line py-5 last:border-b-0 md:mx-0 md:justify-center md:border-b-0">
               <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#e6f0ec]">
                 <Check className="h-4 w-4 text-pine" />

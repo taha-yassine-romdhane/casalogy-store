@@ -160,10 +160,6 @@ export default function ContactPage() {
                     <RotateCcw className="w-4 h-4 mr-2" />
                     Returns & Exchanges
                   </a>
-                  <a href="/student-discount" className="flex items-center text-pine hover:opacity-70 transition-opacity">
-                    <GraduationCap className="w-4 h-4 mr-2" />
-                    Student Discount Program
-                  </a>
                 </div>
               </div>
             </div>
@@ -227,7 +223,6 @@ export default function ContactPage() {
                       <option value="product-inquiry">Product Inquiry</option>
                       <option value="sizing-help">Sizing Help</option>
                       <option value="order-support">Order Support</option>
-                      <option value="student-discount">Student Discount</option>
                       <option value="bulk-orders">Bulk Orders</option>
                       <option value="returns">Returns & Exchanges</option>
                       <option value="partnership">Partnership Opportunities</option>

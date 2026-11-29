@@ -82,7 +82,6 @@ export default function TermsPage() {
                 <ul className="list-disc pl-6 space-y-2 text-ink">
                   <li>Medical scrubs, lab coats, and professional attire</li>
                   <li>Medical footwear and accessories</li>
-                  <li>Student verification and discount services</li>
                   <li>Custom embroidery and personalization services</li>
                   <li>Order fulfillment and delivery within Tunisia</li>
                   <li>Customer support and return/exchange services</li>
@@ -115,8 +114,6 @@ export default function TermsPage() {
                 <div>
                   <h3 className="text-lg font-medium text-ink mb-2">Student and Professional Verification</h3>
                   <ul className="list-disc pl-6 space-y-1 text-ink">
-                    <li>Student discounts require valid educational institution enrollment</li>
-                    <li>Professional discounts may require medical license verification</li>
                     <li>False verification information may result in account suspension</li>
                     <li>Verification documents must be current and authentic</li>
                   </ul>
@@ -200,8 +197,7 @@ export default function TermsPage() {
                 <div>
                   <h3 className="text-lg font-medium text-ink mb-2">Delivery Times and Responsibilities</h3>
                   <ul className="list-disc pl-6 space-y-1 text-ink">
-                    <li>Standard delivery: 2-4 business days</li>
-                    <li>Express delivery: 1-2 business days (major cities)</li>
+                    <li>Orders usually ship within 48 hours</li>
                     <li>Delivery times are estimates and not guaranteed</li>
                     <li>You must provide accurate delivery information</li>
                     <li>Risk transfers to you upon delivery</li>
@@ -211,10 +207,7 @@ export default function TermsPage() {
                 <div>
                   <h3 className="text-lg font-medium text-ink mb-2">Shipping Costs</h3>
                   <ul className="list-disc pl-6 space-y-1 text-ink">
-                    <li>Free shipping on orders over 200 TND (Zone 1) / 250 TND (Zone 2)</li>
-                    <li>Standard shipping: 15 TND</li>
-                    <li>Express shipping: 25 TND</li>
-                    <li>Same-day delivery: 45 TND (Tunis area only)</li>
+                    <li>Delivery has one flat price across Tunisia; the current price and free-shipping amount are shown in your cart and at checkout</li>
                   </ul>
                 </div>
               </div>

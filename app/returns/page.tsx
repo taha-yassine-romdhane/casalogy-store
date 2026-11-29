@@ -318,15 +318,15 @@ export default function ReturnsPage() {
                   <ul className="space-y-2 text-muted">
                     <li className="flex items-start">
                       <AlertCircle className="w-5 h-5 text-orange-500 mr-2 mt-0.5 flex-shrink-0" />
-                      <span>Change of mind returns (15 TND)</span>
+                      <span>Change of mind returns (8 TND)</span>
                     </li>
                     <li className="flex items-start">
                       <AlertCircle className="w-5 h-5 text-orange-500 mr-2 mt-0.5 flex-shrink-0" />
-                      <span>Orders under 300 TND (15 TND)</span>
+                      <span>Orders under 300 TND (8 TND)</span>
                     </li>
                     <li className="flex items-start">
                       <AlertCircle className="w-5 h-5 text-orange-500 mr-2 mt-0.5 flex-shrink-0" />
-                      <span>Returns after 14 days (15 TND)</span>
+                      <span>Returns after 14 days (8 TND)</span>
                     </li>
                   </ul>
                   

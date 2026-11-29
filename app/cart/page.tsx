@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from 'react'
-import { FREE_SHIPPING_THRESHOLD, shippingEstimate } from '@/lib/shipping'
+import { amountToFreeShipping, shippingCostFor } from '@/lib/shipping'
+import { useShipping } from '@/contexts/store-config-context'
 import { useCart } from '@/contexts/cart-context'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -13,7 +14,9 @@ export default function CartPage() {
   const [customizationText, setCustomizationText] = useState('')
 
   const productsSubtotal = totalAmount - customizationTotal
-  const shippingCost = shippingEstimate(totalAmount)
+  const shipping = useShipping()
+  const shippingCost = shippingCostFor(totalAmount, shipping)
+  const toFreeShipping = amountToFreeShipping(totalAmount, shipping)
   const finalTotal = totalAmount + shippingCost
 
   if (items.length === 0) {
@@ -282,10 +285,10 @@ export default function CartPage() {
               </div>
 
               {/* Free Shipping Notice */}
-              {totalAmount < FREE_SHIPPING_THRESHOLD && (
+              {toFreeShipping !== null && (
                 <div className="mt-6 p-4 bg-mist rounded-lg">
                   <p className="text-sm text-ink">
-                    Add {(FREE_SHIPPING_THRESHOLD - totalAmount).toFixed(2)} TND more for free shipping!
+                    Add {toFreeShipping.toFixed(2)} TND more for free shipping!
                   </p>
                 </div>
               )}

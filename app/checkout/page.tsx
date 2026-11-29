@@ -7,7 +7,8 @@ import { useAuth } from '@/contexts/auth-context'
 import Image from 'next/image'
 import { Check, ChevronDown, Copy, CreditCard, Info, Loader2, Lock, Mail, MapPin, Pencil, Plus, ShieldCheck, Ticket, Truck, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { shippingEstimate } from '@/lib/shipping'
+import { shippingCostFor } from '@/lib/shipping'
+import { useShipping } from '@/contexts/store-config-context'
 import { useRouter } from 'next/navigation'
 import { trackInitiateCheckout, trackPurchase } from '@/lib/facebook-pixel'
 
@@ -47,7 +48,7 @@ export default function CheckoutPage() {
   })
   const [errors, setErrors] = useState<Partial<CheckoutForm>>({})
 
-  const shippingCost = shippingEstimate(totalAmount)
+  const shippingCost = shippingCostFor(totalAmount, useShipping())
   const [notes, setNotes] = useState('')
   const [showNotes, setShowNotes] = useState(false)
   const [saveAddress, setSaveAddress] = useState(true)
@@ -313,9 +314,8 @@ export default function CheckoutPage() {
         governorate: form.governorate,
         items: itemsWithVariantIds,
         subtotal: totalAmount,
-        shippingCost: 0, // Shipping is external service, not included in order
         discountAmount: discountAmount,
-        total: totalAmount - discountAmount, // Product total minus discount
+        // Delivery and the final total are calculated on the server from the store settings
         promoCodeId: appliedPromo?.id || null,
         promoCodeUsed: appliedPromo?.code || null,
         notes: notes.trim() || null,
@@ -533,7 +533,7 @@ export default function CheckoutPage() {
         )}
         <div className="flex justify-between">
           <dt className="flex items-center gap-2 text-[#66706a]">
-            <Truck className="h-4 w-4" /> Shipping estimate
+            <Truck className="h-4 w-4" /> Delivery
           </dt>
           <dd className="text-ink">{shippingCost === 0 ? 'Free' : money(shippingCost)}</dd>
         </div>
@@ -545,7 +545,7 @@ export default function CheckoutPage() {
 
       <p className="mt-4 flex gap-2 rounded-xl bg-[#fff8df] p-3 text-[11px] leading-5 text-[#75551b]">
         <Info className="mt-0.5 h-4 w-4 flex-shrink-0" />
-        Shipping is estimated and included in this total. Our delivery partner will confirm it before dispatch.
+        Delivery is included in this total. You pay the full amount in cash when your order arrives.
       </p>
     </>
   )

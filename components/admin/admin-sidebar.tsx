@@ -25,6 +25,8 @@ import {
   ExternalLink,
   Loader2,
   Megaphone,
+  Truck,
+  BellRing,
   Mail,
   Stamp,
   Minimize2,
@@ -76,6 +78,7 @@ export const sidebarSections: NavSection[] = [
     title: 'Website',
     items: [
       { name: 'Homepage', href: '/admin/welcome-page', icon: Home },
+      { name: 'Announcements', href: '/admin/announcements', icon: BellRing },
       { name: 'Community Page', href: '/admin/community', icon: Megaphone },
       { name: 'Content Pages', href: '/admin/content', icon: FileText },
       { name: 'Media Library', href: '/admin/images', icon: ImageIcon },
@@ -84,8 +87,8 @@ export const sidebarSections: NavSection[] = [
     ],
   },
   {
-    title: 'System',
-    items: [{ name: 'Settings', href: '/admin/settings', icon: Settings }],
+    title: 'Store',
+    items: [{ name: 'Shipping', href: '/admin/shipping', icon: Truck }],
   },
 ]
 

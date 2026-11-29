@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
           hint={
             sales.unitsWithoutCost > 0
               ? `Overstated: ${sales.unitsWithoutCost} pieces have no cost set`
-              : 'Delivered order totals (incl. shipping) minus cost'
+              : 'Delivered order totals, delivery fee excluded, minus cost'
           }
         />
       </div>

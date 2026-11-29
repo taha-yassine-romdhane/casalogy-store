@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
 
     // ---- Delivered / cancelled orders and profit -------------------------
     const [deliveredAgg, cancelledAgg, deliveredItems] = await Promise.all([
-      prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { status: 'DELIVERED', createdAt: inCurrent } }),
+      prisma.order.aggregate({ _sum: { total: true, shippingCost: true }, _count: true, where: { status: 'DELIVERED', createdAt: inCurrent } }),
       prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { status: 'CANCELLED', createdAt: inCurrent } }),
       prisma.orderItem.findMany({
         where: { order: { status: 'DELIVERED', createdAt: inCurrent } },
@@ -133,7 +133,8 @@ export async function GET(request: NextRequest) {
         unitsWithoutCost: p.unitsWithoutCost,
       }))
 
-    const deliveredRevenue = toNumber(deliveredAgg._sum.total)
+    // Order totals include the delivery fee, which is not product revenue
+    const deliveredRevenue = toNumber(deliveredAgg._sum.total) - toNumber(deliveredAgg._sum.shippingCost)
     const deliveredCost = productSales.reduce((sum, p) => sum + p.cost, 0)
     const sales = {
       delivered: {
