@@ -1,6 +1,7 @@
 "use client"
 
 import { useAuth } from "@/contexts/auth-context"
+import { notify } from '@/components/ui/toaster'
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Package, Calendar, Truck, CheckCircle, Clock, Eye, Hash, ShoppingBag, MapPin } from "lucide-react"
@@ -78,12 +79,12 @@ interface Order {
 
 const statusColors = {
   PENDING: 'bg-yellow-100 text-yellow-800',
-  CONFIRMED: 'bg-blue-100 text-blue-800',
-  PROCESSING: 'bg-purple-100 text-purple-800',
+  CONFIRMED: 'bg-mint text-ink',
+  PROCESSING: 'bg-mint text-ink',
   SHIPPED: 'bg-green-100 text-green-800',
   DELIVERED: 'bg-green-100 text-green-800',
   CANCELLED: 'bg-red-100 text-red-800',
-  RETURNED: 'bg-gray-100 text-gray-800'
+  RETURNED: 'bg-mist text-ink'
 }
 
 const statusIcons = {
@@ -122,10 +123,11 @@ export default function OrdersPage() {
         const data = await response.json()
         setOrders(data)
       } else {
-        console.error('Failed to fetch orders')
+        notify('We could not load your orders. Please refresh the page to try again.')
       }
     } catch (error) {
       console.error('Error fetching orders:', error)
+      notify('We could not load your orders. Please check your connection and try again.')
     } finally {
       setOrdersLoading(false)
     }
@@ -159,8 +161,8 @@ export default function OrdersPage() {
 
   if (isLoading || ordersLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#282828]"></div>
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-ink"></div>
       </div>
     )
   }
@@ -170,22 +172,22 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
+    <div className="min-h-screen bg-paper py-12">
       <div className="max-w-6xl mx-auto px-4 lg:px-8">
         <div className="bg-white rounded-lg shadow-md p-8">
-          <h1 className="text-3xl font-bold text-[#282828] mb-8">My Orders ({orders.length})</h1>
+          <h1 className="text-3xl font-normal tracking-[-0.03em] text-ink mb-8">My Orders ({orders.length})</h1>
 
           {/* No Orders State */}
           {orders.length === 0 ? (
             <div className="text-center py-16">
-              <Package className="mx-auto h-24 w-24 text-gray-400 mb-6" />
-              <h2 className="text-2xl font-semibold text-gray-900 mb-4">No orders yet</h2>
-              <p className="text-gray-600 mb-8 max-w-md mx-auto">
+              <Package className="mx-auto h-24 w-24 text-subtle mb-6" />
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-4">No orders yet</h2>
+              <p className="text-muted mb-8 max-w-md mx-auto">
                 You haven&apos;t placed any orders yet. Start shopping to see your order history here.
               </p>
               <button
                 onClick={() => router.push('/')}
-                className="bg-[#282828] text-white px-8 py-3 rounded-lg hover:opacity-90 transition-opacity"
+                className="bg-ink text-white px-8 py-3 rounded-lg hover:opacity-90 transition-opacity"
               >
                 Start Shopping
               </button>
@@ -197,27 +199,27 @@ export default function OrdersPage() {
                 const StatusIcon = statusIcons[order.status as keyof typeof statusIcons] || Package
 
                 return (
-                  <div key={order.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+                  <div key={order.id} className="border border-line rounded-lg p-6 hover:shadow-md transition-shadow">
                     <div className="flex items-center justify-between mb-4">
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <Hash className="w-4 h-4 text-gray-400" />
-                          <h3 className="text-lg font-semibold text-[#282828]">
+                          <Hash className="w-4 h-4 text-subtle" />
+                          <h3 className="text-lg font-medium text-ink">
                             {order.orderNumber}
                           </h3>
                         </div>
-                        <p className="text-sm text-gray-600 flex items-center gap-2">
+                        <p className="text-sm text-muted flex items-center gap-2">
                           <Calendar className="w-4 h-4" />
                           Placed on {formatDate(order.createdAt)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-lg font-semibold text-[#282828] mb-1">
+                        <p className="text-lg font-medium text-ink mb-1">
                           {formatPrice(order.total)}
                         </p>
                         <div className="flex items-center gap-2 justify-end">
                           <StatusIcon className="w-4 h-4" />
-                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${statusColors[order.status as keyof typeof statusColors] || 'bg-gray-100 text-gray-800'}`}>
+                          <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[order.status as keyof typeof statusColors] || 'bg-mist text-ink'}`}>
                             {order.status.toLowerCase()}
                           </span>
                         </div>
@@ -227,8 +229,8 @@ export default function OrdersPage() {
                     {/* Order Items Preview */}
                     <div className="space-y-2 mb-4">
                       {order.items.slice(0, 2).map((item) => (
-                        <div key={item.id} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
-                          <div className="w-12 h-12 bg-gray-200 rounded-lg overflow-hidden">
+                        <div key={item.id} className="flex items-center gap-4 p-3 bg-mist rounded-lg">
+                          <div className="w-12 h-12 bg-stone rounded-lg overflow-hidden">
                             <Image
                               src={getProductMainImage(item.product)}
                               alt={item.product.name}
@@ -238,15 +240,15 @@ export default function OrdersPage() {
                             />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-[#282828] truncate">
+                            <h4 className="font-medium text-ink truncate">
                               {item.product.name}
                             </h4>
-                            <div className="text-sm text-gray-600">
+                            <div className="text-sm text-muted">
                               {item.variant ? (
                                 <>
                                   <span className="inline-flex items-center gap-1">
                                     <div
-                                      className="w-3 h-3 rounded border border-gray-300"
+                                      className="w-3 h-3 rounded border border-field"
                                       style={{ backgroundColor: item.variant.color.colorCode }}
                                     />
                                     {item.variant.color.colorName}
@@ -266,7 +268,7 @@ export default function OrdersPage() {
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className="font-semibold text-[#282828]">
+                            <p className="font-medium text-ink">
                               {formatPrice(item.price * item.quantity)}
                             </p>
                           </div>
@@ -275,17 +277,17 @@ export default function OrdersPage() {
 
                       {/* Show more items indicator */}
                       {order.items.length > 2 && (
-                        <div className="text-sm text-gray-500 text-center py-2">
+                        <div className="text-sm text-muted text-center py-2">
                           +{order.items.length - 2} more item{order.items.length - 2 > 1 ? 's' : ''}
                         </div>
                       )}
                     </div>
 
                     {/* Order Actions */}
-                    <div className="flex gap-3 pt-4 border-t border-gray-200">
+                    <div className="flex gap-3 pt-4 border-t border-line">
                       <button
                         onClick={() => setSelectedOrder(order)}
-                        className="flex-1 border border-[#282828] text-[#282828] py-2 px-4 rounded-lg hover:bg-[#282828] hover:text-white transition-colors flex items-center justify-center gap-2"
+                        className="flex-1 border border-ink text-ink py-2 px-4 rounded-lg hover:bg-ink hover:text-white transition-colors flex items-center justify-center gap-2"
                       >
                         <Eye className="w-4 h-4" />
                         View Details
@@ -303,16 +305,16 @@ export default function OrdersPage() {
       {selectedOrder && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex min-h-screen items-center justify-center p-4">
-            <div className="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" onClick={() => setSelectedOrder(null)} />
+            <div className="fixed inset-0 bg-ink/75 backdrop-blur-sm transition-opacity" onClick={() => setSelectedOrder(null)} />
 
             <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-screen overflow-y-auto">
               <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="text-xl font-normal tracking-[-0.03em] text-ink">
                   Order {selectedOrder.orderNumber}
                 </h2>
                 <button
                   onClick={() => setSelectedOrder(null)}
-                  className="text-gray-400 hover:text-gray-600 text-2xl"
+                  className="text-subtle hover:text-muted text-2xl"
                 >
                   ×
                 </button>
@@ -321,12 +323,12 @@ export default function OrdersPage() {
               <div className="p-6 space-y-6">
                 {/* Order Info */}
                 <div className="grid md:grid-cols-2 gap-6">
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <div className="bg-mist rounded-lg p-4">
+                    <h3 className="font-medium text-ink mb-3 flex items-center gap-2">
                       <Package className="w-4 h-4" />
                       Order Information
                     </h3>
-                    <div className="space-y-2 text-sm text-gray-800">
+                    <div className="space-y-2 text-sm text-ink">
                       <p><strong>Status:</strong> {selectedOrder.status}</p>
                       <p><strong>Payment:</strong> {selectedOrder.paymentStatus}</p>
                       <p><strong>Method:</strong> {selectedOrder.paymentMethod}</p>
@@ -334,12 +336,12 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <div className="bg-mist rounded-lg p-4">
+                    <h3 className="font-medium text-ink mb-3 flex items-center gap-2">
                       <MapPin className="w-4 h-4" />
                       Delivery Address
                     </h3>
-                    <div className="space-y-1 text-sm text-gray-800">
+                    <div className="space-y-1 text-sm text-ink">
                       <p>{selectedOrder.address.firstName} {selectedOrder.address.lastName}</p>
                       <p>{selectedOrder.address.phone}</p>
                       <p>{selectedOrder.address.address}</p>
@@ -350,14 +352,14 @@ export default function OrdersPage() {
 
                 {/* Order Items */}
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <h3 className="font-medium text-ink mb-3 flex items-center gap-2">
                     <ShoppingBag className="w-4 h-4" />
                     Order Items ({selectedOrder.items.length})
                   </h3>
                   <div className="space-y-3">
                     {selectedOrder.items.map((item) => (
-                      <div key={item.id} className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg">
-                        <div className="w-16 h-16 bg-gray-200 rounded-lg overflow-hidden">
+                      <div key={item.id} className="flex items-center gap-4 p-4 border border-line rounded-lg">
+                        <div className="w-16 h-16 bg-stone rounded-lg overflow-hidden">
                           <Image
                             src={getProductMainImage(item.product)}
                             alt={item.product.name}
@@ -367,13 +369,13 @@ export default function OrdersPage() {
                           />
                         </div>
                         <div className="flex-1">
-                          <h4 className="font-medium text-gray-900">{item.product.name}</h4>
-                          <div className="text-sm text-gray-600 mt-1">
+                          <h4 className="font-medium text-ink">{item.product.name}</h4>
+                          <div className="text-sm text-muted mt-1">
                             {item.variant ? (
                               <>
                                 <div className="flex items-center gap-2 mb-1">
                                   <div
-                                    className="w-4 h-4 rounded border border-gray-300"
+                                    className="w-4 h-4 rounded border border-field"
                                     style={{ backgroundColor: item.variant.color.colorCode }}
                                   />
                                   <span>{item.variant.color.colorName}</span>
@@ -388,8 +390,8 @@ export default function OrdersPage() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
-                          <p className="font-semibold text-gray-900">{formatPrice(item.price * item.quantity)}</p>
+                          <p className="text-sm text-muted">Qty: {item.quantity}</p>
+                          <p className="font-medium text-ink">{formatPrice(item.price * item.quantity)}</p>
                         </div>
                       </div>
                     ))}
@@ -397,9 +399,9 @@ export default function OrdersPage() {
                 </div>
 
                 {/* Order Summary */}
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <h3 className="font-semibold text-gray-900 mb-3">Order Summary</h3>
-                  <div className="space-y-2 text-gray-800">
+                <div className="bg-mist rounded-lg p-4">
+                  <h3 className="font-medium text-ink mb-3">Order Summary</h3>
+                  <div className="space-y-2 text-ink">
                     <div className="flex justify-between">
                       <span>Subtotal:</span>
                       <span>{formatPrice(selectedOrder.subtotal)}</span>
@@ -409,7 +411,7 @@ export default function OrdersPage() {
                       <span>{formatPrice(selectedOrder.shippingCost)}</span>
                     </div>
                     <hr className="my-2" />
-                    <div className="flex justify-between font-bold text-lg text-gray-900">
+                    <div className="flex justify-between font-medium text-lg text-ink">
                       <span>Total:</span>
                       <span>{formatPrice(selectedOrder.total)}</span>
                     </div>

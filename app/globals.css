@@ -1,28 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbfbf8;
+  --foreground: #1f2927;
 }
 
+/*
+ * Storefront palette. Use these names (bg-ink, text-muted, border-line ...)
+ * instead of raw hex values so the whole site stays on one palette.
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: #fbfbf8;   /* page background */
+  --color-ink: #1f2927;     /* primary dark: text, buttons, banners */
+  --color-night: #19211f;   /* footer */
+  --color-char: #282828;    /* header links and logo */
+  --color-pine: #385f58;    /* brand green: selected rings, checks, avatar */
+  --color-moss: #52766f;    /* eyebrows and text links on light backgrounds */
+  --color-sage: #c7ded7;    /* eyebrows on dark backgrounds */
+  --color-muted: #6a706d;   /* secondary text */
+  --color-subtle: #858c87;  /* captions, old prices */
+  --color-line: #e0e3dd;    /* hairlines and card borders */
+  --color-field: #d5d9d3;   /* input and control borders */
+  --color-mint: #dceae5;    /* newsletter band, footer button */
+  --color-mist: #eef2ee;    /* soft panels and pills */
+  --color-stone: #f0f1ee;   /* image backgrounds, sold-out sizes */
+  --color-sale: #b83f48;    /* discount badge */
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
 
 /* Ensure form elements have proper text color */
@@ -39,7 +51,7 @@ select option {
 
 /* Fix placeholder color */
 ::placeholder {
-  color: #6B7280; /* text-gray-500 */
+  color: #a1a7a2;
   opacity: 1;
 }
 

@@ -24,7 +24,9 @@ export async function POST(request: NextRequest) {
       discountAmount,
       total,
       promoCodeId,
-      promoCodeUsed
+      promoCodeUsed,
+      notes,
+      saveAddress
     } = body
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -149,7 +151,8 @@ export async function POST(request: NextRequest) {
         phone,
         address: `${address}, ${city}, ${governorate}`,
         region: governorate,
-        isDefault: true
+        // Unticking "Save this address" keeps it on the order only
+        isDefault: saveAddress !== false
       }
     })
 
@@ -173,6 +176,7 @@ export async function POST(request: NextRequest) {
             paymentMethod: 'CASH_ON_DELIVERY',
             promoCodeId: promoCodeId || null,
             promoCodeUsed: promoCodeUsed || null,
+            notes: typeof notes === 'string' && notes.trim() ? notes.trim().slice(0, 500) : null,
             items: { create: orderLines }
           },
           include: {

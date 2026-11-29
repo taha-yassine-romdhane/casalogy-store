@@ -1,18 +1,19 @@
-import CategoryPage from '@/components/category-page'
+import type { Metadata } from 'next'
+import { ProductListing } from '@/components/shop/product-listing'
 
-export default function UnderScrubsPage() {
+export const metadata: Metadata = {
+  title: 'Underscrubs | Casalogy',
+  description: 'Breathable underscrubs to wear under your medical scrubs.',
+}
+
+export default function UnderscrubsPage() {
   return (
-    <CategoryPage
-      categorySlug="underscrubs"
-      categoryDisplayName="Underscrubs"
-      categoryDescription="Comfortable and breathable underscrubs designed to be worn under your medical scrubs for added comfort and protection."
-      iconName="shirt"
-      features={[
-        "Moisture-wicking fabric",
-        "Seamless comfort",
-        "Temperature regulation",
-        "Easy care"
-      ]}
+    <ProductListing
+      endpoint="/api/products/category/underscrubs"
+      eyebrow="Layer up"
+      title="Underscrubs"
+      description="Comfortable and breathable layers designed to be worn under your scrubs."
+      listTitle="All underscrubs"
     />
   )
 }

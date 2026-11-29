@@ -60,17 +60,17 @@ export function DropCountdown({ dropAt }: { dropAt: string | Date }) {
   ]
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <p className="text-sm font-semibold text-[#282828] mb-3">Drops in</p>
+    <div className="rounded-lg border border-line bg-mist p-4">
+      <p className="text-sm font-medium text-ink mb-3">Drops in</p>
       <div className="grid grid-cols-4 gap-2 text-center">
         {cells.map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-[#282828] py-2 text-white">
-            <div className="text-xl font-bold tabular-nums">{pad(value)}</div>
+          <div key={label} className="rounded-lg bg-ink py-2 text-white">
+            <div className="text-xl font-medium tabular-nums">{pad(value)}</div>
             <div className="text-[10px] uppercase tracking-wide text-gray-300">{label}</div>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-gray-600">
+      <p className="mt-3 text-xs text-muted">
         Available from {new Date(dropAt).toLocaleString()}. Ordering opens when the countdown ends.
       </p>
     </div>

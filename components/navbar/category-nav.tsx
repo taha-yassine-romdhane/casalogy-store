@@ -42,7 +42,7 @@ export function CategoryNavDesktop() {
   if (tree.length === 0) return null
 
   return (
-    <div className="hidden lg:block border-t border-gray-200">
+    <div className="hidden lg:block border-t border-line">
       <div className="flex items-center justify-center gap-10 py-3">
         {tree.map(cat => (
           <div
@@ -54,7 +54,7 @@ export function CategoryNavDesktop() {
             {cat.children.length > 0 ? (
               <>
                 <button
-                  className={`flex items-center gap-1 text-sm font-medium text-[#282828] transition-opacity ${
+                  className={`flex items-center gap-1 text-sm font-medium text-ink transition-opacity ${
                     open === cat.id ? 'opacity-100' : 'hover:opacity-70'
                   }`}
                 >
@@ -66,7 +66,7 @@ export function CategoryNavDesktop() {
 
                 {/* Dropdown panel */}
                 <div
-                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-3 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden z-50 transition-all duration-200 origin-top ${
+                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-3 bg-white border border-line rounded-xl shadow-xl overflow-hidden z-50 transition-all duration-200 origin-top ${
                     open === cat.id
                       ? 'opacity-100 scale-y-100 pointer-events-auto'
                       : 'opacity-0 scale-y-95 pointer-events-none'
@@ -76,17 +76,17 @@ export function CategoryNavDesktop() {
                   <div className="px-2 py-2">
                     <Link
                       href={`/category/${cat.slug}`}
-                      className="block px-3 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 hover:bg-gray-50 rounded-lg"
+                      className="block px-3 py-2 text-xs font-medium text-subtle uppercase tracking-wider hover:text-muted hover:bg-mist rounded-lg"
                       onClick={() => setOpen(null)}
                     >
                       View All {cat.name}
                     </Link>
-                    <div className="my-1 border-t border-gray-100" />
+                    <div className="my-1 border-t border-line" />
                     {cat.children.map(child => (
                       <Link
                         key={child.id}
                         href={`/category/${child.slug}`}
-                        className="flex items-center px-3 py-2 text-sm text-[#282828] hover:bg-gray-50 rounded-lg transition-colors"
+                        className="flex items-center px-3 py-2 text-sm text-ink hover:bg-mist rounded-lg transition-colors"
                         onClick={() => setOpen(null)}
                       >
                         {child.name}
@@ -98,7 +98,7 @@ export function CategoryNavDesktop() {
             ) : (
               <Link
                 href={`/category/${cat.slug}`}
-                className="text-sm font-medium text-[#282828] hover:opacity-70 transition-opacity"
+                className="text-sm font-medium text-ink hover:opacity-70 transition-opacity"
               >
                 {cat.name}
               </Link>
@@ -108,7 +108,7 @@ export function CategoryNavDesktop() {
 
         <Link
           href="/size-guide"
-          className="text-sm font-medium text-[#282828] hover:opacity-70 transition-opacity"
+          className="text-sm font-medium text-ink hover:opacity-70 transition-opacity"
         >
           Size Guide
         </Link>
@@ -137,20 +137,20 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
   const toggle = (id: string) => setExpanded(prev => (prev === id ? null : id))
 
   return (
-    <div className="divide-y divide-gray-100">
+    <div className="divide-y divide-line">
       {tree.map(cat => (
         <div key={cat.id}>
           {cat.children.length > 0 ? (
             <>
               <button
-                className="w-full flex items-center justify-between px-4 py-3.5 text-[#282828] font-medium"
+                className="w-full flex items-center justify-between px-4 py-3.5 text-ink font-medium"
                 onClick={() => toggle(cat.id)}
               >
                 <span>{cat.name}</span>
                 {expanded === cat.id ? (
-                  <ChevronUp className="w-4 h-4 text-gray-400" />
+                  <ChevronUp className="w-4 h-4 text-subtle" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-gray-400" />
+                  <ChevronDown className="w-4 h-4 text-subtle" />
                 )}
               </button>
 
@@ -160,10 +160,10 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
                   expanded === cat.id ? 'max-h-96' : 'max-h-0'
                 }`}
               >
-                <div className="bg-gray-50 px-4 pb-2">
+                <div className="bg-mist px-4 pb-2">
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="block py-2.5 text-xs font-semibold text-gray-400 uppercase tracking-wider"
+                    className="block py-2.5 text-xs font-medium text-subtle uppercase tracking-wider"
                     onClick={onLinkClick}
                   >
                     View All {cat.name}
@@ -172,7 +172,7 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
                     <Link
                       key={child.id}
                       href={`/category/${child.slug}`}
-                      className="block py-2.5 pl-2 text-sm text-[#282828] border-l-2 border-gray-200 hover:border-[#282828] transition-colors"
+                      className="block py-2.5 pl-2 text-sm text-ink border-l-2 border-line hover:border-ink transition-colors"
                       onClick={onLinkClick}
                     >
                       {child.name}
@@ -184,7 +184,7 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
           ) : (
             <Link
               href={`/category/${cat.slug}`}
-              className="block px-4 py-3.5 text-[#282828] font-medium"
+              className="block px-4 py-3.5 text-ink font-medium"
               onClick={onLinkClick}
             >
               {cat.name}
@@ -195,7 +195,7 @@ export function CategoryNavMobile({ onLinkClick }: CategoryNavMobileProps) {
 
       <Link
         href="/size-guide"
-        className="block px-4 py-3.5 text-[#282828] font-medium"
+        className="block px-4 py-3.5 text-ink font-medium"
         onClick={onLinkClick}
       >
         Size Guide

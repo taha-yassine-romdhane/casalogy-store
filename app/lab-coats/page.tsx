@@ -1,18 +1,20 @@
-import CategoryPage from '@/components/category-page'
+import type { Metadata } from 'next'
+import { ProductListing } from '@/components/shop/product-listing'
+
+export const metadata: Metadata = {
+  title: 'Lab coats | Casalogy',
+  description: 'Professional lab coats for medical students and healthcare professionals in Tunisia.',
+}
 
 export default function LabCoatsPage() {
   return (
-    <CategoryPage
-      categorySlug="lab-coats"
-      categoryDisplayName="Lab Coats"
-      categoryDescription="Professional lab coats designed for medical professionals, students, and healthcare workers. Perfect for Tunisia's medical community."
-      iconName="stethoscope"
-      features={[
-        "Antimicrobial fabric",
-        "Professional appearance", 
-        "Durable construction",
-        "Multiple pocket options"
-      ]}
+    <ProductListing
+      endpoint="/api/products/category/lab-coats"
+      eyebrow="Professional essentials"
+      title="Lab coats"
+      description="Clean lines, practical pockets, and comfortable fits for long clinical days."
+      listTitle="All lab coats"
+      activeTab="/lab-coats"
     />
   )
 }

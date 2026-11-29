@@ -5,9 +5,10 @@ import "./globals.css";
 import { ConditionalLayout } from "@/components/conditional-layout";
 import { CartProvider } from "@/contexts/cart-context";
 import { AuthProvider } from "@/contexts/auth-context";
+import { WishlistProvider } from "@/contexts/wishlist-context";
 import FacebookPixel from "@/components/facebook-pixel";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Casalogy - Professional Medical Clothing",
@@ -62,13 +63,15 @@ export default function RootLayout({
         </noscript>
         {/* End Meta Pixel Code */}
       </head>
-      <body className={`${inter.className} antialiased`}>
+      <body className={`${inter.className} ${inter.variable} antialiased`}>
         <FacebookPixel />
         <AuthProvider>
           <CartProvider>
-            <ConditionalLayout>
-              {children}
-            </ConditionalLayout>
+            <WishlistProvider>
+              <ConditionalLayout>
+                {children}
+              </ConditionalLayout>
+            </WishlistProvider>
           </CartProvider>
         </AuthProvider>
       </body>

@@ -83,38 +83,38 @@ export default function SignupPage() {
   ]
 
   // Input class helper
-  const inputCls = "w-full py-3.5 border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#282828]/20 focus:border-[#282828] text-gray-900 text-sm placeholder:text-gray-400 transition-all"
+  const inputCls = "w-full py-3.5 border border-line rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-ink/20 focus:border-ink text-ink text-sm placeholder:text-subtle transition-all"
 
   return (
-    <div className="min-h-[calc(100vh-72px)] bg-gray-50 flex flex-col items-center px-5 py-10 sm:py-14">
+    <div className="min-h-[calc(100vh-72px)] bg-mist flex flex-col items-center px-5 py-10 sm:py-14">
       <div className="w-full max-w-lg">
 
         {/* Header */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-block mb-4">
-            <span className="text-2xl font-black text-[#282828] tracking-wide">CASALOGY</span>
+            <span className="text-2xl font-medium text-ink tracking-wide">CASALOGY</span>
           </Link>
-          <h1 className="text-2xl font-bold text-[#282828] mb-1">Create your account</h1>
-          <p className="text-gray-500 text-sm">Join thousands of healthcare professionals</p>
+          <h1 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-1">Create your account</h1>
+          <p className="text-muted text-sm">Join thousands of healthcare professionals</p>
         </div>
 
         {/* Step indicator */}
         <div className="flex items-center gap-2 mb-8">
           {[1, 2].map((s) => (
             <div key={s} className={`flex items-center gap-2 flex-1 ${s < 2 ? 'flex-1' : ''}`}>
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 transition-colors ${step >= s ? 'bg-[#282828] text-white' : 'bg-gray-200 text-gray-500'}`}>
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 transition-colors ${step >= s ? 'bg-ink text-white' : 'bg-stone text-muted'}`}>
                 {s}
               </div>
-              <span className={`text-xs font-medium hidden sm:block ${step >= s ? 'text-[#282828]' : 'text-gray-400'}`}>
+              <span className={`text-xs font-medium hidden sm:block ${step >= s ? 'text-ink' : 'text-subtle'}`}>
                 {s === 1 ? 'Your details' : 'Contact & security'}
               </span>
-              {s < 2 && <div className={`flex-1 h-px transition-colors ${step > s ? 'bg-[#282828]' : 'bg-gray-200'}`} />}
+              {s < 2 && <div className={`flex-1 h-px transition-colors ${step > s ? 'bg-ink' : 'bg-stone'}`} />}
             </div>
           ))}
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+        <div className="bg-white rounded-2xl shadow-sm border border-line p-6 sm:p-8">
 
           {/* Errors / Success */}
           {error && (
@@ -138,15 +138,15 @@ export default function SignupPage() {
                 {/* Name */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">First name</label>
+                    <label className="block text-sm font-medium text-ink mb-2">First name</label>
                     <div className="relative">
-                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                       <input name="firstName" type="text" value={formData.firstName} onChange={handleInputChange}
                         className={`${inputCls} pl-10`} placeholder="Ahmed" required />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Last name</label>
+                    <label className="block text-sm font-medium text-ink mb-2">Last name</label>
                     <input name="lastName" type="text" value={formData.lastName} onChange={handleInputChange}
                       className={`${inputCls} px-4`} placeholder="Ben Ali" required />
                   </div>
@@ -154,16 +154,16 @@ export default function SignupPage() {
 
                 {/* Email */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Email address</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Email address</label>
                   <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                     <input name="email" type="email" value={formData.email} onChange={handleInputChange}
                       className={`${inputCls} pl-10`} placeholder="yourname@example.com" required autoComplete="email" />
                   </div>
                 </div>
 
                 <button type="button" onClick={() => setStep(2)}
-                  className="w-full py-3.5 bg-[#282828] text-white font-semibold text-sm rounded-xl hover:bg-gray-800 active:scale-[0.98] transition-all">
+                  className="w-full py-3.5 bg-ink text-white font-medium text-sm rounded-xl hover:bg-char active:scale-[0.98] transition-all">
                   Continue →
                 </button>
               </>
@@ -173,16 +173,16 @@ export default function SignupPage() {
             {step === 2 && (
               <>
                 <button type="button" onClick={() => setStep(1)}
-                  className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#282828] transition-colors mb-1 -mt-1">
+                  className="flex items-center gap-1.5 text-sm text-muted hover:text-ink transition-colors mb-1 -mt-1">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
                   Back
                 </button>
 
                 {/* Phone */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Phone number</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Phone number</label>
                   <div className="relative">
-                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                     <input name="phone" type="tel" value={formData.phone} onChange={handleInputChange}
                       className={`${inputCls} pl-10`} placeholder="+216 20 000 000" required />
                   </div>
@@ -190,9 +190,9 @@ export default function SignupPage() {
 
                 {/* Address */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Street address</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Street address</label>
                   <div className="relative">
-                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                     <input name="address" type="text" value={formData.address} onChange={handleInputChange}
                       className={`${inputCls} pl-10`} placeholder="123 Avenue Habib Bourguiba" required />
                   </div>
@@ -200,7 +200,7 @@ export default function SignupPage() {
 
                 {/* Region */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Governorate</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Governorate</label>
                   <select name="region" value={formData.region} onChange={handleInputChange}
                     className={`${inputCls} px-4`} required>
                     <option value="">Select your governorate…</option>
@@ -212,13 +212,13 @@ export default function SignupPage() {
 
                 {/* Password */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Password</label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                     <input name="password" type={showPassword ? "text" : "password"} value={formData.password} onChange={handleInputChange}
                       className={`${inputCls} pl-10 pr-12`} placeholder="At least 8 characters" required minLength={8} autoComplete="new-password" />
                     <button type="button" tabIndex={-1} onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-subtle hover:text-muted transition-colors">
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -226,13 +226,13 @@ export default function SignupPage() {
 
                 {/* Confirm password */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm password</label>
+                  <label className="block text-sm font-medium text-ink mb-2">Confirm password</label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                     <input name="confirmPassword" type={showConfirmPassword ? "text" : "password"} value={formData.confirmPassword} onChange={handleInputChange}
                       className={`${inputCls} pl-10 pr-12`} placeholder="Repeat your password" required autoComplete="new-password" />
                     <button type="button" tabIndex={-1} onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-subtle hover:text-muted transition-colors">
                       {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -245,20 +245,20 @@ export default function SignupPage() {
                 <label className="flex items-start gap-3 cursor-pointer select-none">
                   <div className="relative mt-0.5 flex-shrink-0">
                     <input type="checkbox" name="agreeToTerms" checked={formData.agreeToTerms} onChange={handleInputChange} className="sr-only peer" required />
-                    <div className="w-4.5 h-4.5 border-2 border-gray-300 rounded peer-checked:bg-[#282828] peer-checked:border-[#282828] transition-colors flex items-center justify-center">
+                    <div className="w-4.5 h-4.5 border-2 border-field rounded peer-checked:bg-ink peer-checked:border-ink transition-colors flex items-center justify-center">
                       {formData.agreeToTerms && <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
                     </div>
                   </div>
-                  <span className="text-sm text-gray-600 leading-snug">
+                  <span className="text-sm text-muted leading-snug">
                     I agree to the{" "}
-                    <Link href="/terms" className="text-[#282828] font-medium hover:underline">Terms of Service</Link>
+                    <Link href="/terms" className="text-ink font-medium hover:underline">Terms of Service</Link>
                     {" "}and{" "}
-                    <Link href="/privacy" className="text-[#282828] font-medium hover:underline">Privacy Policy</Link>
+                    <Link href="/privacy" className="text-ink font-medium hover:underline">Privacy Policy</Link>
                   </span>
                 </label>
 
                 <button type="submit" disabled={isLoading}
-                  className="w-full py-3.5 bg-[#282828] text-white font-semibold text-sm rounded-xl hover:bg-gray-800 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                  className="w-full py-3.5 bg-ink text-white font-medium text-sm rounded-xl hover:bg-char active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                   {isLoading ? (
                     <span className="flex items-center justify-center gap-2">
                       <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
@@ -272,9 +272,9 @@ export default function SignupPage() {
         </div>
 
         {/* Sign in link */}
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="text-center text-sm text-muted mt-6">
           Already have an account?{" "}
-          <Link href="/login" className="text-[#282828] font-semibold hover:underline">Sign in</Link>
+          <Link href="/login" className="text-ink font-medium hover:underline">Sign in</Link>
         </p>
       </div>
     </div>

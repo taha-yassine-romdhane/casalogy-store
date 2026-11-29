@@ -494,6 +494,17 @@ model NewsletterSection {
   @@map("newsletter_sections")
 }
 
+// People who joined the newsletter from the storefront
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  source    String?  // Page the sign-up came from: "home", "footer", "shop"
+
+  createdAt DateTime @default(now())
+
+  @@map("newsletter_subscribers")
+}
+
 model ContactMessage {
   id          String    @id @default(cuid())
   name        String

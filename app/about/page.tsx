@@ -4,15 +4,15 @@ import { Heart, Star, Target, Users, Stethoscope, Lightbulb, Globe, Award, BookO
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-paper">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-blue-50 to-gray-50 py-20">
+      <section className="bg-gradient-to-br from-mist to-gray-50 py-20">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
-            <h1 className="text-4xl lg:text-6xl font-bold text-[#282828] mb-6">
-              Our <span className="text-blue-600">Story</span>
+            <h1 className="text-4xl lg:text-6xl font-normal tracking-[-0.03em] text-ink mb-6">
+              Our <span className="text-pine">Story</span>
             </h1>
-            <p className="text-xl text-gray-700 max-w-3xl mx-auto">
+            <p className="text-xl text-ink max-w-3xl mx-auto">
               Born from a simple yet powerful idea: that medical wear can be more than just practical — 
               it can be elegant, empowering, and inspiring.
             </p>
@@ -25,10 +25,10 @@ export default function AboutPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#282828] mb-6">The Casalogy Story</h2>
+              <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink mb-6">The Casalogy Story</h2>
             </div>
 
-            <div className="prose prose-lg max-w-none text-gray-700 leading-relaxed">
+            <div className="prose prose-lg max-w-none text-ink leading-relaxed">
               <p className="text-xl mb-8">
                 Casalogy was born from a simple yet powerful idea: that medical wear can be more than just practical — 
                 it can be elegant, empowering, and inspiring.
@@ -46,32 +46,32 @@ export default function AboutPage() {
               </p>
 
               <div className="grid md:grid-cols-3 gap-8 my-12">
-                <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
-                  <div className="w-16 h-16 bg-blue-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Sparkles className="w-8 h-8 text-blue-600" />
+                <div className="bg-white p-8 rounded-lg border border-line text-center">
+                  <div className="w-16 h-16 bg-mint rounded-lg flex items-center justify-center mx-auto mb-4">
+                    <Sparkles className="w-8 h-8 text-pine" />
                   </div>
-                  <h3 className="font-bold text-[#282828] mb-2">Elegant Design</h3>
-                  <p className="text-gray-600 text-sm">
+                  <h3 className="font-medium text-ink mb-2">Elegant Design</h3>
+                  <p className="text-muted text-sm">
                     To design scrubs that reflect confidence and elegance, not only function.
                   </p>
                 </div>
 
-                <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Users className="w-8 h-8 text-purple-600" />
+                <div className="bg-white p-8 rounded-lg border border-line text-center">
+                  <div className="w-16 h-16 bg-mint rounded-lg flex items-center justify-center mx-auto mb-4">
+                    <Users className="w-8 h-8 text-pine" />
                   </div>
-                  <h3 className="font-bold text-[#282828] mb-2">Community Building</h3>
-                  <p className="text-gray-600 text-sm">
+                  <h3 className="font-medium text-ink mb-2">Community Building</h3>
+                  <p className="text-muted text-sm">
                     To build a community of medical professionals who feel proud of what they wear.
                   </p>
                 </div>
 
-                <div className="bg-white p-8 rounded-lg border border-gray-200 text-center">
+                <div className="bg-white p-8 rounded-lg border border-line text-center">
                   <div className="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4">
                     <Globe className="w-8 h-8 text-green-600" />
                   </div>
-                  <h3 className="font-bold text-[#282828] mb-2">Global Vision</h3>
-                  <p className="text-gray-600 text-sm">
+                  <h3 className="font-medium text-ink mb-2">Global Vision</h3>
+                  <p className="text-muted text-sm">
                     To prove that Tunisia can create medical wear that competes on an international scale.
                   </p>
                 </div>
@@ -96,12 +96,12 @@ export default function AboutPage() {
                 from national recognition to global aspiration.
               </p>
 
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-8 text-center my-12">
-                <Sparkles className="w-12 h-12 text-blue-600 mx-auto mb-4" />
-                <p className="text-lg font-medium text-blue-800 mb-2">
+              <div className="bg-mist border border-line rounded-lg p-8 text-center my-12">
+                <Sparkles className="w-12 h-12 text-pine mx-auto mb-4" />
+                <p className="text-lg font-medium text-ink mb-2">
                   Because Casalogy isn't only about scrubs.
                 </p>
-                <p className="text-blue-700">
+                <p className="text-ink">
                   It's about proving that dreams can be stitched into reality — one idea, one design, one bold step at a time.
                 </p>
               </div>
@@ -115,16 +115,16 @@ export default function AboutPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#282828] mb-6">Meet Our Founder</h2>
-              <p className="text-xl text-gray-600">
+              <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink mb-6">Meet Our Founder</h2>
+              <p className="text-xl text-muted">
                 The woman who refused to choose between her dreams
               </p>
             </div>
 
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div>
-                <div className="bg-gray-200 rounded-lg h-96 flex items-center justify-center">
-                  <div className="text-center text-gray-500">
+                <div className="bg-stone rounded-lg h-96 flex items-center justify-center">
+                  <div className="text-center text-muted">
                     <Users className="w-20 h-20 mx-auto mb-4" />
                     <p className="text-lg font-medium">Aya Romdhane</p>
                     <p className="text-sm">Founder & Medical Student</p>
@@ -132,8 +132,8 @@ export default function AboutPage() {
                 </div>
               </div>
 
-              <div className="prose prose-lg text-gray-700">
-                <h3 className="text-2xl font-bold text-[#282828] mb-4">Aya's Journey</h3>
+              <div className="prose prose-lg text-ink">
+                <h3 className="text-2xl font-medium text-ink mb-4">Aya's Journey</h3>
                 
                 <p className="mb-6">
                   When I think of Aya, I see a 23-year-old medical student who refuses to choose between her dreams. 
@@ -163,60 +163,60 @@ export default function AboutPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#282828] mb-6">What Drives Us</h2>
-              <p className="text-xl text-gray-600">
+              <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink mb-6">What Drives Us</h2>
+              <p className="text-xl text-muted">
                 The values that shape every decision we make
               </p>
             </div>
 
             <div className="grid md:grid-cols-2 gap-8">
-              <div className="bg-white p-8 rounded-lg border border-gray-200">
+              <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-                    <TrendingUp className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-mint rounded-lg flex items-center justify-center mr-4">
+                    <TrendingUp className="w-6 h-6 text-pine" />
                   </div>
-                  <h3 className="text-xl font-bold text-[#282828]">Ambitious</h3>
+                  <h3 className="text-xl font-medium text-ink">Ambitious</h3>
                 </div>
-                <p className="text-gray-600">
+                <p className="text-muted">
                   She doesn't settle for small wins, she thinks in cycles, in millions, in international reach. 
                   Every goal is a stepping stone to something bigger.
                 </p>
               </div>
 
-              <div className="bg-white p-8 rounded-lg border border-gray-200">
+              <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
-                    <Lightbulb className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-mint rounded-lg flex items-center justify-center mr-4">
+                    <Lightbulb className="w-6 h-6 text-pine" />
                   </div>
-                  <h3 className="text-xl font-bold text-[#282828]">Curious & Strategic</h3>
+                  <h3 className="text-xl font-medium text-ink">Curious & Strategic</h3>
                 </div>
-                <p className="text-gray-600">
+                <p className="text-muted">
                   Every question digs deeper, showing she's not afraid of complexity. 
                   Strategy isn't just planning — it's understanding the why behind every move.
                 </p>
               </div>
 
-              <div className="bg-white p-8 rounded-lg border border-gray-200">
+              <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
                   <div className="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center mr-4">
                     <Heart className="w-6 h-6 text-pink-600" />
                   </div>
-                  <h3 className="text-xl font-bold text-[#282828]">Emotional & Inspiring</h3>
+                  <h3 className="text-xl font-medium text-ink">Emotional & Inspiring</h3>
                 </div>
-                <p className="text-gray-600">
+                <p className="text-muted">
                   She wants people to feel, not just buy. That's why she invests so much in storytelling 
                   and building genuine connections with her community.
                 </p>
               </div>
 
-              <div className="bg-white p-8 rounded-lg border border-gray-200">
+              <div className="bg-white p-8 rounded-lg border border-line">
                 <div className="flex items-center mb-6">
                   <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
                     <Target className="w-6 h-6 text-green-600" />
                   </div>
-                  <h3 className="text-xl font-bold text-[#282828]">Balanced</h3>
+                  <h3 className="text-xl font-medium text-ink">Balanced</h3>
                 </div>
-                <p className="text-gray-600">
+                <p className="text-muted">
                   She shows the world you can be both a future doctor and a successful entrepreneur. 
                   Balance isn't about choosing sides — it's about excelling in both.
                 </p>
@@ -231,32 +231,32 @@ export default function AboutPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#282828] mb-6">Our Mission & Vision</h2>
+              <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink mb-6">Our Mission & Vision</h2>
             </div>
 
             <div className="grid lg:grid-cols-2 gap-12">
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-8">
+              <div className="bg-mist border border-line rounded-lg p-8">
                 <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mr-4">
+                  <div className="w-12 h-12 bg-ink rounded-lg flex items-center justify-center mr-4">
                     <Target className="w-6 h-6 text-white" />
                   </div>
-                  <h3 className="text-2xl font-bold text-[#282828]">Our Mission</h3>
+                  <h3 className="text-2xl font-medium text-ink">Our Mission</h3>
                 </div>
-                <p className="text-gray-700 leading-relaxed">
+                <p className="text-ink leading-relaxed">
                   To empower healthcare professionals in Tunisia and beyond with medical wear that combines 
                   functionality, elegance, and comfort. We believe every doctor, nurse, and medical student 
                   deserves to feel confident and proud in what they wear while serving others.
                 </p>
               </div>
 
-              <div className="bg-purple-50 border border-purple-200 rounded-lg p-8">
+              <div className="bg-mist border border-line rounded-lg p-8">
                 <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mr-4">
+                  <div className="w-12 h-12 bg-ink rounded-lg flex items-center justify-center mr-4">
                     <Globe className="w-6 h-6 text-white" />
                   </div>
-                  <h3 className="text-2xl font-bold text-[#282828]">Our Vision</h3>
+                  <h3 className="text-2xl font-medium text-ink">Our Vision</h3>
                 </div>
-                <p className="text-gray-700 leading-relaxed">
+                <p className="text-ink leading-relaxed">
                   To become the leading medical fashion brand that redefines how healthcare professionals 
                   see themselves and their work. Starting from Tunisia, we aim to inspire and dress 
                   medical professionals across Africa, Europe, and beyond.
@@ -272,14 +272,14 @@ export default function AboutPage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-16">
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#282828] mb-6">Our Impact</h2>
-              <p className="text-xl text-gray-600">
+              <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] text-ink mb-6">Our Impact</h2>
+              <p className="text-xl text-muted">
                 Building more than a brand — creating a movement
               </p>
             </div>
 
-            <div className="bg-gradient-to-r from-blue-50 to-purple-50 border border-gray-200 rounded-lg p-12">
-              <div className="prose prose-lg max-w-none text-gray-700 text-center">
+            <div className="bg-gradient-to-r from-mist to-mist border border-line rounded-lg p-12">
+              <div className="prose prose-lg max-w-none text-ink text-center">
                 <p className="text-xl mb-8">
                   Aya's story with Casalogy is the story of a young woman who chose not to wait for the "right time" 
                   but decided to create her own time, her own brand, and her own destiny — while still holding her 
@@ -288,21 +288,21 @@ export default function AboutPage() {
 
                 <div className="grid md:grid-cols-3 gap-8 mt-12">
                   <div className="text-center">
-                    <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Stethoscope className="w-8 h-8 text-blue-600" />
+                    <div className="w-16 h-16 bg-mint rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Stethoscope className="w-8 h-8 text-pine" />
                     </div>
-                    <h3 className="font-bold text-[#282828] mb-2">For Medical Students</h3>
-                    <p className="text-gray-600 text-sm">
+                    <h3 className="font-medium text-ink mb-2">For Medical Students</h3>
+                    <p className="text-muted text-sm">
                       Empowering the next generation of healthcare professionals to feel confident from day one
                     </p>
                   </div>
 
                   <div className="text-center">
-                    <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Award className="w-8 h-8 text-purple-600" />
+                    <div className="w-16 h-16 bg-mint rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Award className="w-8 h-8 text-pine" />
                     </div>
-                    <h3 className="font-bold text-[#282828] mb-2">For Professionals</h3>
-                    <p className="text-gray-600 text-sm">
+                    <h3 className="font-medium text-ink mb-2">For Professionals</h3>
+                    <p className="text-muted text-sm">
                       Elevating the daily experience of healthcare workers with elegant, functional design
                     </p>
                   </div>
@@ -311,8 +311,8 @@ export default function AboutPage() {
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                       <MapPin className="w-8 h-8 text-green-600" />
                     </div>
-                    <h3 className="font-bold text-[#282828] mb-2">For Tunisia</h3>
-                    <p className="text-gray-600 text-sm">
+                    <h3 className="font-medium text-ink mb-2">For Tunisia</h3>
+                    <p className="text-muted text-sm">
                       Showcasing Tunisian creativity and craftsmanship on the global stage
                     </p>
                   </div>
@@ -324,10 +324,10 @@ export default function AboutPage() {
       </section>
 
       {/* Looking Forward */}
-      <section className="py-20 bg-[#282828] text-white">
+      <section className="py-20 bg-ink text-white">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
-            <h2 className="text-3xl lg:text-4xl font-bold mb-6">Looking Forward</h2>
+            <h2 className="text-3xl lg:text-4xl font-normal tracking-[-0.03em] mb-6">Looking Forward</h2>
             <p className="text-xl text-gray-300 mb-8 max-w-3xl mx-auto">
               From my eyes, Aya's story is only beginning. Casalogy is more than scrubs — it's her canvas. 
               A brand that mirrors her journey: elegant yet practical, ambitious yet grounded, youthful yet professional.
@@ -343,13 +343,13 @@ export default function AboutPage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a
                 href="/contact"
-                className="inline-block px-8 py-4 bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors rounded-lg"
+                className="inline-block px-8 py-4 bg-ink text-white font-medium hover:bg-ink transition-colors rounded-lg"
               >
                 Join Our Story
               </a>
               <a
                 href="/"
-                className="inline-block px-8 py-4 bg-white text-[#282828] font-medium hover:bg-gray-100 transition-colors rounded-lg"
+                className="inline-block px-8 py-4 bg-white text-ink font-medium hover:bg-mist transition-colors rounded-lg"
               >
                 Shop Our Collection
               </a>

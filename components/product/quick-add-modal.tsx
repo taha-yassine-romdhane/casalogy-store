@@ -188,7 +188,7 @@ export function QuickAddModal({
       onClick={(e) => { if (e.target === overlayRef.current) onClose() }}
     >
       {/* Dark overlay */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-ink/50 backdrop-blur-sm" />
 
       {/* Sheet / Modal */}
       <div className="
@@ -199,31 +199,31 @@ export function QuickAddModal({
         animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:fade-in duration-300
       ">
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between z-10 rounded-t-3xl sm:rounded-t-2xl">
-          <h2 className="font-bold text-[#282828] text-base line-clamp-1 pr-4">{productName}</h2>
+        <div className="sticky top-0 bg-white border-b border-line px-5 py-4 flex items-center justify-between z-10 rounded-t-3xl sm:rounded-t-2xl">
+          <h2 className="font-normal tracking-[-0.03em] text-ink text-base line-clamp-1 pr-4">{productName}</h2>
           <button
             onClick={onClose}
-            className="flex-shrink-0 p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="flex-shrink-0 p-2 rounded-full hover:bg-mist transition-colors"
           >
-            <X className="w-5 h-5 text-gray-600" />
+            <X className="w-5 h-5 text-muted" />
           </button>
         </div>
 
         {loading ? (
           /* Loading state */
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#282828]" />
-            <p className="text-sm text-gray-500">Loading product…</p>
+            <Loader2 className="w-8 h-8 animate-spin text-ink" />
+            <p className="text-sm text-muted">Loading product…</p>
           </div>
         ) : !product ? (
-          <div className="py-16 text-center text-gray-500">Product not found.</div>
+          <div className="py-16 text-center text-muted">Product not found.</div>
         ) : (
           <div className="p-5 space-y-5">
             {/* Top section: image + core info */}
             <div className="flex gap-4">
               {/* Image */}
               <Link href={`/products/${product.slug}`} onClick={onClose} className="flex-shrink-0">
-                <div className="w-24 h-32 sm:w-32 sm:h-44 rounded-xl overflow-hidden bg-gray-100 relative">
+                <div className="w-24 h-32 sm:w-32 sm:h-44 rounded-xl overflow-hidden bg-mist relative">
                   {mainImage ? (
                     <Image src={mainImage} alt={product.name} fill className="object-cover" sizes="128px" />
                   ) : (
@@ -237,21 +237,21 @@ export function QuickAddModal({
               {/* Info */}
               <div className="flex-1 min-w-0">
                 <Link href={`/products/${product.slug}`} onClick={onClose}>
-                  <h3 className="font-semibold text-[#282828] text-sm sm:text-base line-clamp-2 hover:underline">
+                  <h3 className="font-medium text-ink text-sm sm:text-base line-clamp-2 hover:underline">
                     {product.name}
                   </h3>
                 </Link>
                 <div className="flex items-baseline gap-2 mt-1.5">
-                  <span className="font-bold text-lg text-[#282828]">{basePrice.toFixed(2)} TND</span>
+                  <span className="font-medium text-lg text-ink">{basePrice.toFixed(2)} TND</span>
                   {product.comparePrice && product.comparePrice > product.price && (
-                    <span className="text-sm text-gray-400 line-through">{product.comparePrice.toFixed(2)} TND</span>
+                    <span className="text-sm text-subtle line-through">{product.comparePrice.toFixed(2)} TND</span>
                   )}
                 </div>
 
                 {/* Color selector */}
                 <div className="mt-3">
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
-                    Colour — <span className="text-[#282828] normal-case font-medium">{colorVariant?.colorName}</span>
+                  <p className="text-xs font-medium text-muted uppercase tracking-wide mb-2">
+                    Colour — <span className="text-ink normal-case font-medium">{colorVariant?.colorName}</span>
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {product.colorVariants.map((cv, idx) => (
@@ -261,8 +261,8 @@ export function QuickAddModal({
                         title={cv.colorName}
                         className={`w-7 h-7 rounded-full border-2 transition-all ${
                           idx === selectedColorIdx
-                            ? 'border-[#282828] scale-110 shadow-md'
-                            : 'border-gray-300 hover:border-gray-500'
+                            ? 'border-ink scale-110 shadow-md'
+                            : 'border-field hover:border-gray-500'
                         } ${cv.totalStock === 0 ? 'opacity-40 cursor-not-allowed' : ''}`}
                         style={{ backgroundColor: cv.colorCode }}
                         disabled={cv.totalStock === 0}
@@ -275,8 +275,8 @@ export function QuickAddModal({
 
             {/* Size selector */}
             <div>
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
-                Size {selectedSize && <span className="text-[#282828] normal-case font-medium">— {selectedSize}</span>}
+              <p className="text-xs font-medium text-muted uppercase tracking-wide mb-2">
+                Size {selectedSize && <span className="text-ink normal-case font-medium">— {selectedSize}</span>}
               </p>
               <div className="flex flex-wrap gap-2">
                 {(colorVariant?.sizes ?? []).map((sv) => {
@@ -290,10 +290,10 @@ export function QuickAddModal({
                       className={`
                         relative px-3 py-1.5 rounded-lg text-sm font-medium border transition-all
                         ${isSelected
-                          ? 'bg-[#282828] text-white border-[#282828]'
+                          ? 'bg-ink text-white border-ink'
                           : outOfStock
-                          ? 'border-gray-200 text-gray-300 cursor-not-allowed line-through'
-                          : 'border-gray-300 text-gray-700 hover:border-[#282828] hover:bg-gray-50'}
+                          ? 'border-line text-gray-300 cursor-not-allowed line-through'
+                          : 'border-field text-ink hover:border-ink hover:bg-mist'}
                       `}
                     >
                       {sv.sizeName}
@@ -307,63 +307,63 @@ export function QuickAddModal({
                 })}
               </div>
               {(colorVariant?.sizes ?? []).length === 0 && (
-                <p className="text-sm text-gray-400">No sizes available for this colour.</p>
+                <p className="text-sm text-subtle">No sizes available for this colour.</p>
               )}
             </div>
 
             {/* Quantity */}
             {selectedSize && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Quantity</p>
+                <p className="text-xs font-medium text-muted uppercase tracking-wide mb-2">Quantity</p>
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => setQuantity(q => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
-                    className="w-9 h-9 rounded-lg border border-gray-300 flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-40"
+                    className="w-9 h-9 rounded-lg border border-field flex items-center justify-center hover:bg-mist transition-colors disabled:opacity-40"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="w-10 text-center font-semibold text-[#282828]">{quantity}</span>
+                  <span className="w-10 text-center font-medium text-ink">{quantity}</span>
                   <button
                     onClick={() => setQuantity(q => Math.min(maxQty, q + 1))}
                     disabled={quantity >= maxQty}
-                    className="w-9 h-9 rounded-lg border border-gray-300 flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-40"
+                    className="w-9 h-9 rounded-lg border border-field flex items-center justify-center hover:bg-mist transition-colors disabled:opacity-40"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
-                  <span className="text-xs text-gray-400">{maxQty} in stock</span>
+                  <span className="text-xs text-subtle">{maxQty} in stock</span>
                 </div>
               </div>
             )}
 
             {/* Personalisation accordion */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <div className="border border-line rounded-xl overflow-hidden">
               <button
                 onClick={() => setShowPersonalisation(v => !v)}
-                className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+                className="w-full flex items-center justify-between px-4 py-3 bg-mist hover:bg-mist transition-colors text-left"
               >
                 <div className="flex items-center gap-2">
-                  <Pencil className="w-4 h-4 text-blue-600" />
-                  <span className="font-medium text-[#282828] text-sm">Add Personalisation</span>
+                  <Pencil className="w-4 h-4 text-pine" />
+                  <span className="font-medium text-ink text-sm">Add Personalisation</span>
                   {(selectedLogoId || personalisationText.trim()) && (
-                    <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-600 rounded-full">
+                    <span className="px-2 py-0.5 text-xs bg-mint text-pine rounded-full">
                       +{(logoPrice + textPrice).toFixed(2)} TND
                     </span>
                   )}
                 </div>
                 {showPersonalisation
-                  ? <ChevronUp className="w-4 h-4 text-gray-500" />
-                  : <ChevronDown className="w-4 h-4 text-gray-500" />}
+                  ? <ChevronUp className="w-4 h-4 text-muted" />
+                  : <ChevronDown className="w-4 h-4 text-muted" />}
               </button>
 
               {showPersonalisation && (
-                <div className="p-4 space-y-4 border-t border-gray-100 bg-white">
+                <div className="p-4 space-y-4 border-t border-line bg-white">
                   {/* Logo picker */}
                   {logos.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-medium text-gray-700">Choose a logo:</p>
-                        <span className="text-xs font-semibold text-blue-600">+5.00 TND</span>
+                        <p className="text-sm font-medium text-ink">Choose a logo:</p>
+                        <span className="text-xs font-medium text-pine">+5.00 TND</span>
                       </div>
                       <div className="grid grid-cols-5 sm:grid-cols-6 gap-2">
                         {logos.map(logo => (
@@ -374,15 +374,15 @@ export function QuickAddModal({
                             title={logo.name}
                             className={`relative aspect-square rounded-lg border-2 p-1.5 transition-all ${
                               selectedLogoId === logo.id
-                                ? 'border-blue-600 bg-blue-50'
-                                : 'border-gray-200 bg-gray-50 hover:border-gray-400'
+                                ? 'border-pine bg-mist'
+                                : 'border-line bg-mist hover:border-field'
                             }`}
                           >
                             <div className="relative w-full h-full">
                               <Image src={logo.url} alt={logo.name} fill className="object-contain" />
                             </div>
                             {selectedLogoId === logo.id && (
-                              <div className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-blue-600 rounded-full flex items-center justify-center">
+                              <div className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-ink rounded-full flex items-center justify-center">
                                 <Check className="w-2 h-2 text-white" />
                               </div>
                             )}
@@ -395,8 +395,8 @@ export function QuickAddModal({
                   {/* Text personalisation */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <p className="text-sm font-medium text-gray-700">Personalisation text:</p>
-                      <span className="text-xs font-semibold text-blue-600">+7.00 TND</span>
+                      <p className="text-sm font-medium text-ink">Personalisation text:</p>
+                      <span className="text-xs font-medium text-pine">+7.00 TND</span>
                     </div>
                     <textarea
                       value={personalisationText}
@@ -404,10 +404,10 @@ export function QuickAddModal({
                       placeholder="e.g. 'Embroider my name: Dr. Ahmed', 'Place logo on left chest'"
                       rows={2}
                       maxLength={500}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                      className="w-full px-3 py-2 border border-field rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pine resize-none"
                     />
                     <div className="flex justify-between mt-0.5">
-                      <p className="text-xs text-gray-400">{personalisationText.length}/500</p>
+                      <p className="text-xs text-subtle">{personalisationText.length}/500</p>
                       {personalisationText && (
                         <button onClick={() => setPersonalisationText('')} className="text-xs text-red-500 hover:text-red-700">
                           Clear
@@ -436,24 +436,24 @@ export function QuickAddModal({
 
             {/* Price breakdown */}
             {selectedSize && (customizationPrice ?? 0) > 0 && (
-              <div className="bg-gray-50 rounded-xl p-3 text-sm space-y-1">
-                <div className="flex justify-between text-gray-600">
+              <div className="bg-mist rounded-xl p-3 text-sm space-y-1">
+                <div className="flex justify-between text-muted">
                   <span>Product × {quantity}</span>
                   <span>{(basePrice * quantity).toFixed(2)} TND</span>
                 </div>
                 {logoPrice > 0 && (
-                  <div className="flex justify-between text-blue-600">
+                  <div className="flex justify-between text-pine">
                     <span>Logo × {quantity}</span>
                     <span>+{(logoPrice * quantity).toFixed(2)} TND</span>
                   </div>
                 )}
                 {textPrice > 0 && (
-                  <div className="flex justify-between text-blue-600">
+                  <div className="flex justify-between text-pine">
                     <span>Personalisation × {quantity}</span>
                     <span>+{(textPrice * quantity).toFixed(2)} TND</span>
                   </div>
                 )}
-                <div className="flex justify-between font-bold text-[#282828] pt-1 border-t border-gray-200">
+                <div className="flex justify-between font-medium text-ink pt-1 border-t border-line">
                   <span>Total</span>
                   <span>{grandTotal.toFixed(2)} TND</span>
                 </div>
@@ -464,23 +464,23 @@ export function QuickAddModal({
 
         {/* Sticky footer CTA */}
         {!loading && product && (
-          <div className="sticky bottom-0 bg-white border-t border-gray-100 px-5 py-4 flex gap-3">
+          <div className="sticky bottom-0 bg-white border-t border-line px-5 py-4 flex gap-3">
             <Link
               href={`/products/${product.slug}`}
               onClick={onClose}
-              className="px-4 py-3 border border-gray-300 rounded-xl text-sm font-medium text-[#282828] hover:bg-gray-50 transition-colors flex items-center gap-1.5 flex-shrink-0"
+              className="px-4 py-3 border border-field rounded-xl text-sm font-medium text-ink hover:bg-mist transition-colors flex items-center gap-1.5 flex-shrink-0"
             >
               View full page
             </Link>
             <button
               onClick={handleAddToCart}
               disabled={!selectedSize || adding || added || dropLocked}
-              className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 py-3 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${
                 added
                   ? 'bg-green-600 text-white'
                   : !selectedSize || dropLocked
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  : 'bg-[#282828] text-white hover:bg-gray-800'
+                  ? 'bg-stone text-subtle cursor-not-allowed'
+                  : 'bg-ink text-white hover:bg-char'
               }`}
             >
               {adding ? (

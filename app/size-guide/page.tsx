@@ -127,40 +127,40 @@ export default function SizeGuidePage() {
     
     return (
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse border border-gray-300">
+        <table className="w-full border-collapse border border-field">
           <thead>
-            <tr className="bg-gray-100">
-              <th className="border text-[#282828] border-gray-300 px-4 py-3 text-left font-semibold">Size</th>
+            <tr className="bg-mist">
+              <th className="border text-ink border-field px-4 py-3 text-left font-medium">Size</th>
               {isTop ? (
                 <>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Chest (cm)</th>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Shoulders (cm)</th>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Length (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Chest (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Shoulders (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Length (cm)</th>
                 </>
               ) : (
                 <>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Waist (cm)</th>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Hips (cm)</th>
-                  <th className="border text-[#282828] border-gray-300 px-4 py-3 text-center font-semibold">Inseam (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Waist (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Hips (cm)</th>
+                  <th className="border text-ink border-field px-4 py-3 text-center font-medium">Inseam (cm)</th>
                 </>
               )}
             </tr>
           </thead>
           <tbody>
             {Object.entries(chart).map(([size, measurements]) => (
-              <tr key={size} className="hover:bg-gray-50">
-                <td className="border text-[#282828] border-gray-300 px-4 py-3 font-medium">{size}</td>
+              <tr key={size} className="hover:bg-mist">
+                <td className="border text-ink border-field px-4 py-3 font-medium">{size}</td>
                 {isTop ? (
                   <>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.chest}</td>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.shoulders}</td>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.length}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.chest}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.shoulders}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.length}</td>
                   </>
                 ) : (
                   <>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.waist}</td>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.hips}</td>
-                    <td className="border text-[#282828] border-gray-300 px-4 py-3 text-center">{measurements.inseam}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.waist}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.hips}</td>
+                    <td className="border text-ink border-field px-4 py-3 text-center">{measurements.inseam}</td>
                   </>
                 )}
               </tr>
@@ -172,15 +172,15 @@ export default function SizeGuidePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-paper">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-blue-50 to-gray-50 py-20">
+      <section className="bg-gradient-to-br from-mist to-gray-50 py-20">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
-            <h1 className="text-4xl lg:text-6xl font-bold text-[#282828] mb-6">
-              Professional <span className="text-blue-600">Size Guide</span>
+            <h1 className="text-4xl lg:text-6xl font-normal tracking-[-0.03em] text-ink mb-6">
+              Professional <span className="text-pine">Size Guide</span>
             </h1>
-            <p className="text-xl text-gray-700 mb-8">
+            <p className="text-xl text-ink mb-8">
               Find your perfect fit with our comprehensive sizing guide for medical professionals. 
               Accurate measurements ensure comfort during long shifts.
             </p>
@@ -188,14 +188,14 @@ export default function SizeGuidePage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button
                 onClick={() => setShowMeasurementGuide(true)}
-                className="inline-flex items-center px-8 py-4 bg-[#282828] text-white font-medium rounded-lg hover:bg-gray-800 transition-colors"
+                className="inline-flex items-center px-8 py-4 bg-ink text-white font-medium rounded-lg hover:bg-char transition-colors"
               >
                 <Ruler className="w-5 h-5 mr-2" />
                 How to Measure
               </button>
               <a
                 href="#size-finder"
-                className="inline-flex items-center px-8 py-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                className="inline-flex items-center px-8 py-4 bg-ink text-white font-medium rounded-lg hover:bg-ink transition-colors"
               >
                 <Calculator className="w-5 h-5 mr-2" />
                 Find My Size
@@ -209,8 +209,8 @@ export default function SizeGuidePage() {
       <section className="py-16">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-[#282828] mb-4">Size Charts</h2>
-            <p className="text-gray-600 max-w-2xl mx-auto">
+            <h2 className="text-3xl font-normal tracking-[-0.03em] text-ink mb-4">Size Charts</h2>
+            <p className="text-muted max-w-2xl mx-auto">
               All measurements are in centimeters. For the best fit, compare your measurements to our size charts below.
             </p>
           </div>
@@ -227,8 +227,8 @@ export default function SizeGuidePage() {
                 onClick={() => setActiveChart(id)}
                 className={`flex items-center px-6 py-3 rounded-lg font-medium transition-all duration-200 ${
                   activeChart === id
-                    ? 'bg-[#282828] text-white'
-                    : 'bg-white text-[#282828] border border-gray-300 hover:bg-gray-50'
+                    ? 'bg-ink text-white'
+                    : 'bg-white text-ink border border-field hover:bg-mist'
                 }`}
               >
                 <Icon className="w-5 h-5 mr-2" />
@@ -238,9 +238,9 @@ export default function SizeGuidePage() {
           </div>
 
           {/* Size Chart */}
-          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-            <div className="p-6 bg-gray-50 border-b">
-              <h3 className="text-xl font-bold text-[#282828]">
+          <div className="bg-white rounded-lg border border-line overflow-hidden">
+            <div className="p-6 bg-mist border-b">
+              <h3 className="text-xl font-medium text-ink">
                 {activeChart === 'scrub-tops' && 'Scrub Tops Size Chart'}
                 {activeChart === 'scrub-pants' && 'Scrub Pants Size Chart'}
                 {activeChart === 'lab-coats' && 'Lab Coats Size Chart'}
@@ -258,56 +258,56 @@ export default function SizeGuidePage() {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold text-[#282828] mb-4">Find Your Perfect Size</h2>
-              <p className="text-gray-600">
+              <h2 className="text-3xl font-normal tracking-[-0.03em] text-ink mb-4">Find Your Perfect Size</h2>
+              <p className="text-muted">
                 Enter your measurements to get personalized size recommendations.
               </p>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-8">
+            <div className="bg-mist rounded-lg p-8">
               <div className="grid md:grid-cols-2 gap-8">
                 <div>
-                  <h3 className="text-xl font-bold text-[#282828] mb-6">Enter Your Measurements</h3>
+                  <h3 className="text-xl font-medium text-ink mb-6">Enter Your Measurements</h3>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-medium text-[#282828] mb-2">
+                      <label className="block text-sm font-medium text-ink mb-2">
                         Chest/Bust (cm)
                       </label>
                       <input
                         type="number"
                         value={measurements.chest}
                         onChange={(e) => setMeasurements({...measurements, chest: e.target.value})}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600"
+                        className="w-full px-4 py-3 border border-field rounded-lg focus:outline-none focus:border-pine"
                         placeholder="e.g. 92"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-[#282828] mb-2">
+                      <label className="block text-sm font-medium text-ink mb-2">
                         Waist (cm)
                       </label>
                       <input
                         type="number"
                         value={measurements.waist}
                         onChange={(e) => setMeasurements({...measurements, waist: e.target.value})}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600"
+                        className="w-full px-4 py-3 border border-field rounded-lg focus:outline-none focus:border-pine"
                         placeholder="e.g. 78"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-[#282828] mb-2">
+                      <label className="block text-sm font-medium text-ink mb-2">
                         Hips (cm)
                       </label>
                       <input
                         type="number"
                         value={measurements.hips}
                         onChange={(e) => setMeasurements({...measurements, hips: e.target.value})}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-600"
+                        className="w-full px-4 py-3 border border-field rounded-lg focus:outline-none focus:border-pine"
                         placeholder="e.g. 97"
                       />
                     </div>
                     <button
                       onClick={findRecommendedSize}
-                      className="w-full px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                      className="w-full px-6 py-3 bg-ink text-white font-medium rounded-lg hover:bg-ink transition-colors"
                     >
                       Find My Size
                     </button>
@@ -315,33 +315,33 @@ export default function SizeGuidePage() {
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-[#282828] mb-6">Size Recommendation</h3>
+                  <h3 className="text-xl font-medium text-ink mb-6">Size Recommendation</h3>
                   {recommendedSize ? (
                     <div className="bg-white rounded-lg p-6 border-2 border-green-200">
                       <div className="flex items-center mb-4">
                         <CheckCircle className="w-6 h-6 text-green-600 mr-2" />
-                        <span className="text-lg font-semibold text-green-800">Recommended Size</span>
+                        <span className="text-lg font-medium text-green-800">Recommended Size</span>
                       </div>
-                      <div className="text-3xl font-bold text-green-600 mb-4">{recommendedSize}</div>
-                      <p className="text-gray-600">
+                      <div className="text-3xl font-medium text-green-600 mb-4">{recommendedSize}</div>
+                      <p className="text-muted">
                         Based on your measurements for {activeChart.replace('-', ' ')}.
                       </p>
                     </div>
                   ) : (
-                    <div className="bg-white rounded-lg p-6 border-2 border-gray-200">
+                    <div className="bg-white rounded-lg p-6 border-2 border-line">
                       <div className="flex items-center mb-4">
-                        <AlertCircle className="w-6 h-6 text-gray-400 mr-2" />
-                        <span className="text-lg font-semibold text-gray-600">Enter Measurements</span>
+                        <AlertCircle className="w-6 h-6 text-subtle mr-2" />
+                        <span className="text-lg font-medium text-muted">Enter Measurements</span>
                       </div>
-                      <p className="text-gray-500">
+                      <p className="text-muted">
                         Enter your measurements above to get a personalized size recommendation.
                       </p>
                     </div>
                   )}
 
-                  <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                    <h4 className="font-semibold text-blue-800 mb-2">Sizing Tips:</h4>
-                    <ul className="text-sm text-blue-700 space-y-1">
+                  <div className="mt-6 p-4 bg-mist rounded-lg border border-line">
+                    <h4 className="font-medium text-ink mb-2">Sizing Tips:</h4>
+                    <ul className="text-sm text-ink space-y-1">
                       <li>• If between sizes, size up for comfort</li>
                       <li>• Consider shrinkage after washing</li>
                       <li>• Account for undergarments and layering</li>
@@ -358,14 +358,14 @@ export default function SizeGuidePage() {
 
       {/* Measurement Guide Modal */}
       {showMeasurementGuide && (
-        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-ink/20 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b">
               <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-bold text-[#282828]">How to Measure Yourself</h2>
+                <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink">How to Measure Yourself</h2>
                 <button
                   onClick={() => setShowMeasurementGuide(false)}
-                  className="text-gray-800 hover:text-gray-700"
+                  className="text-ink hover:text-ink"
                 >
                   ✕
                 </button>
@@ -378,13 +378,13 @@ export default function SizeGuidePage() {
                   const Icon = point.icon
                   return (
                     <div key={index} className="flex items-start">
-                      <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
-                        <Icon className="w-6 h-6 text-blue-600" />
+                      <div className="w-12 h-12 bg-mint rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
+                        <Icon className="w-6 h-6 text-pine" />
                       </div>
                       <div>
-                        <h3 className="font-bold text-[#282828] mb-2">{point.name}</h3>
-                        <p className="text-gray-600 mb-2">{point.description}</p>
-                        <p className="text-sm text-blue-600 italic">{point.instruction}</p>
+                        <h3 className="font-medium text-ink mb-2">{point.name}</h3>
+                        <p className="text-muted mb-2">{point.description}</p>
+                        <p className="text-sm text-pine italic">{point.instruction}</p>
                       </div>
                     </div>
                   )
@@ -395,7 +395,7 @@ export default function SizeGuidePage() {
                 <div className="flex items-start">
                   <AlertCircle className="w-6 h-6 text-yellow-600 mr-3 flex-shrink-0 mt-0.5" />
                   <div>
-                    <h3 className="font-semibold text-yellow-800 mb-2">Important Measuring Tips:</h3>
+                    <h3 className="font-medium text-yellow-800 mb-2">Important Measuring Tips:</h3>
                     <ul className="text-sm text-yellow-700 space-y-1">
                       <li>• Use a flexible measuring tape, not a ruler</li>
                       <li>• Measure over the undergarments you'll typically wear</li>
@@ -412,16 +412,16 @@ export default function SizeGuidePage() {
       )}
 
       {/* Contact Support */}
-      <section className="py-16 bg-[#282828] text-white">
+      <section className="py-16 bg-ink text-white">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">Need Personal Fitting Advice?</h2>
+          <h2 className="text-3xl font-normal tracking-[-0.03em] mb-4">Need Personal Fitting Advice?</h2>
           <p className="text-white mb-8 max-w-2xl mx-auto">
             Visit our showroom in Tunis for personalized fitting sessions, or contact our sizing experts for help choosing the right size.
           </p>
           <div className="flex justify-center">
             <a
               href="/contact"
-              className="inline-block px-8 py-4 bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors rounded-lg"
+              className="inline-block px-8 py-4 bg-ink text-white font-medium hover:bg-ink transition-colors rounded-lg"
             >
               Book Fitting Appointment
             </a>

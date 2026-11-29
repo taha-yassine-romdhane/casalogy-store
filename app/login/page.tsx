@@ -59,16 +59,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-72px)] bg-gray-50 flex flex-col lg:flex-row">
+    <div className="min-h-[calc(100vh-72px)] bg-mist flex flex-col lg:flex-row">
 
       {/* ── Left panel — branding (desktop only) ─────────────────────────── */}
-      <div className="hidden lg:flex flex-col justify-center items-center bg-[#282828] w-[420px] xl:w-[480px] flex-shrink-0 p-12">
+      <div className="hidden lg:flex flex-col justify-center items-center bg-ink w-[420px] xl:w-[480px] flex-shrink-0 p-12">
         <div className="max-w-xs w-full">
           <Link href="/" className="block mb-10">
-            <span className="text-3xl font-black text-white tracking-wide">CASALOGY</span>
+            <span className="text-3xl font-medium text-white tracking-wide">CASALOGY</span>
           </Link>
 
-          <h2 className="text-2xl font-bold text-white mb-3 leading-snug">
+          <h2 className="text-2xl font-normal tracking-[-0.03em] text-white mb-3 leading-snug">
             Your medical wear, your way.
           </h2>
           <p className="text-white/60 text-sm leading-relaxed mb-10">
@@ -98,16 +98,16 @@ export default function LoginPage() {
           {/* Mobile brand header */}
           <div className="lg:hidden text-center mb-8">
             <Link href="/" className="inline-block mb-4">
-              <span className="text-2xl font-black text-[#282828] tracking-wide">CASALOGY</span>
+              <span className="text-2xl font-medium text-ink tracking-wide">CASALOGY</span>
             </Link>
-            <h1 className="text-2xl font-bold text-[#282828] mb-1">Welcome back</h1>
-            <p className="text-gray-500 text-sm">Sign in to your account to continue</p>
+            <h1 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-1">Welcome back</h1>
+            <p className="text-muted text-sm">Sign in to your account to continue</p>
           </div>
 
           {/* Desktop heading */}
           <div className="hidden lg:block mb-8">
-            <h1 className="text-2xl font-bold text-[#282828] mb-1">Sign in</h1>
-            <p className="text-gray-500 text-sm">Enter your details below</p>
+            <h1 className="text-2xl font-normal tracking-[-0.03em] text-ink mb-1">Sign in</h1>
+            <p className="text-muted text-sm">Enter your details below</p>
           </div>
 
           {/* Error */}
@@ -121,17 +121,17 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label htmlFor="email" className="block text-sm font-medium text-ink mb-2">
                 Email address
               </label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400 pointer-events-none" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-subtle pointer-events-none" />
                 <input
                   id="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3.5 border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#282828]/20 focus:border-[#282828] text-gray-900 text-sm placeholder:text-gray-400 transition-all"
+                  className="w-full pl-11 pr-4 py-3.5 border border-line rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-ink/20 focus:border-ink text-ink text-sm placeholder:text-subtle transition-all"
                   placeholder="yourname@example.com"
                   required
                   disabled={isLoading}
@@ -143,21 +143,21 @@ export default function LoginPage() {
             {/* Password */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="text-sm font-semibold text-gray-700">
+                <label htmlFor="password" className="text-sm font-medium text-ink">
                   Password
                 </label>
-                <Link href="/forgot-password" className="text-xs text-gray-500 hover:text-[#282828] transition-colors">
+                <Link href="/forgot-password" className="text-xs text-muted hover:text-ink transition-colors">
                   Forgot password?
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400 pointer-events-none" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-subtle pointer-events-none" />
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-12 py-3.5 border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#282828]/20 focus:border-[#282828] text-gray-900 text-sm placeholder:text-gray-400 transition-all"
+                  className="w-full pl-11 pr-12 py-3.5 border border-line rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-ink/20 focus:border-ink text-ink text-sm placeholder:text-subtle transition-all"
                   placeholder="Your password"
                   required
                   disabled={isLoading}
@@ -166,7 +166,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-subtle hover:text-muted transition-colors"
                   disabled={isLoading}
                   tabIndex={-1}
                 >
@@ -185,18 +185,18 @@ export default function LoginPage() {
                   className="sr-only peer"
                   disabled={isLoading}
                 />
-                <div className="w-4.5 h-4.5 border-2 border-gray-300 rounded peer-checked:bg-[#282828] peer-checked:border-[#282828] transition-colors flex items-center justify-center">
+                <div className="w-4.5 h-4.5 border-2 border-field rounded peer-checked:bg-ink peer-checked:border-ink transition-colors flex items-center justify-center">
                   {rememberMe && <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
                 </div>
               </div>
-              <span className="text-sm text-gray-600">Keep me signed in</span>
+              <span className="text-sm text-muted">Keep me signed in</span>
             </label>
 
             {/* Submit */}
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 bg-[#282828] text-white font-semibold text-sm rounded-xl hover:bg-gray-800 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+              className="w-full py-3.5 bg-ink text-white font-medium text-sm rounded-xl hover:bg-char active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2"
             >
               {isLoading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -209,15 +209,15 @@ export default function LoginPage() {
 
           {/* Divider */}
           <div className="my-6 flex items-center gap-3">
-            <div className="flex-1 h-px bg-gray-200" />
-            <span className="text-xs text-gray-400">New to Casalogy?</span>
-            <div className="flex-1 h-px bg-gray-200" />
+            <div className="flex-1 h-px bg-stone" />
+            <span className="text-xs text-subtle">New to Casalogy?</span>
+            <div className="flex-1 h-px bg-stone" />
           </div>
 
           {/* Sign up CTA */}
           <Link
             href="/signup"
-            className="w-full py-3.5 border-2 border-gray-200 text-[#282828] font-semibold text-sm rounded-xl hover:border-[#282828] hover:bg-gray-50 active:scale-[0.98] transition-all flex items-center justify-center"
+            className="w-full py-3.5 border-2 border-line text-ink font-medium text-sm rounded-xl hover:border-ink hover:bg-mist active:scale-[0.98] transition-all flex items-center justify-center"
           >
             Create a free account
           </Link>

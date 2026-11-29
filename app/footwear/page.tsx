@@ -1,18 +1,19 @@
-import CategoryPage from '@/components/category-page'
+import type { Metadata } from 'next'
+import { ProductListing } from '@/components/shop/product-listing'
+
+export const metadata: Metadata = {
+  title: 'Medical footwear | Casalogy',
+  description: 'Supportive footwear for healthcare professionals.',
+}
 
 export default function FootwearPage() {
   return (
-    <CategoryPage
-      categorySlug="footwear"
-      categoryDisplayName="Medical Footwear"
-      categoryDescription="Comfortable and supportive footwear designed for healthcare professionals who spend long hours on their feet. Non-slip soles and easy-clean materials."
-      iconName="footprints"
-      features={[
-        "Non-slip soles",
-        "All-day comfort",
-        "Easy to clean",
-        "Arch support"
-      ]}
+    <ProductListing
+      endpoint="/api/products/category/footwear"
+      eyebrow="On your feet all day"
+      title="Medical footwear"
+      description="Comfortable and supportive footwear with non-slip soles and easy-clean materials."
+      listTitle="All footwear"
     />
   )
 }

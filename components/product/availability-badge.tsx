@@ -16,17 +16,17 @@ export function AvailabilityBadge({ product, className = '' }: { product: Availa
 
   if (availability === 'drop' && product.dropAt) {
     return (
-      <span className={`${base} bg-[#282828] text-white`}>
+      <span className={`${base} bg-ink text-white`}>
         <Clock className="w-3 h-3" />
         <DropCountdownText dropAt={product.dropAt} />
       </span>
     )
   }
   if (availability === 'preorder') {
-    return <span className={`${base} bg-blue-100 text-blue-800`}>Pre-order</span>
+    return <span className={`${base} bg-mint text-ink`}>Pre-order</span>
   }
   if (availability === 'soldout') {
-    return <span className={`${base} bg-gray-200 text-gray-700`}>Sold out</span>
+    return <span className={`${base} bg-stone text-ink`}>Sold out</span>
   }
   return null
 }
