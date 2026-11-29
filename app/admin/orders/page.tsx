@@ -55,6 +55,7 @@ interface OrderItem {
   colorName?: string | null
   sizeName?: string | null
   customization?: string | null
+  isPreOrder?: boolean
   product: {
     id: string
     name: string
@@ -325,11 +326,12 @@ export default function OrdersPage() {
       const parts: string[] = []
       if (statusChanged) parts.push(`order status to "${statusMeta(draftStatus).label}"`)
       if (paymentChanged) parts.push(`payment status to "${paymentMeta(draftPayment).label}"`)
-      const restoresStock = statusChanged && draftStatus === 'CANCELLED' && order.status === 'CONFIRMED'
+      const releasing = ['CANCELLED', 'RETURNED']
+      const restoresStock = statusChanged && releasing.includes(draftStatus) && !releasing.includes(order.status)
       const ok = await confirm({
         title: `Update order ${order.orderNumber}?`,
         description: `This will set the ${parts.join(' and ')}.${
-          restoresStock ? ' Stock reserved for this order will be returned to inventory.' : ''
+          restoresStock ? ' The stock taken by this order will be returned to inventory.' : ''
         } The customer will see this change.`,
         confirmLabel: 'Yes, update',
         tone: 'danger',
@@ -355,7 +357,7 @@ export default function OrdersPage() {
   const handleDelete = async (order: Order) => {
     const ok = await confirm({
       title: `Delete order ${order.orderNumber}?`,
-      description: `This permanently removes the order and its ${itemCount(order)} item(s). Stock is not adjusted. This cannot be undone.`,
+      description: `This permanently removes the order and its ${itemCount(order)} item(s). Unless the order was delivered, its stock is returned to inventory. This cannot be undone.`,
       confirmLabel: 'Delete order',
       tone: 'danger',
       onConfirm: async () => {
@@ -763,6 +765,7 @@ export default function OrdersPage() {
                               )}
                               {size && <span>Size {size}</span>}
                               {!color && !size && <span className="text-amber-700">No variant recorded</span>}
+                              {item.isPreOrder && <Badge tone="blue">Pre-order</Badge>}
                             </p>
                           </div>
                           <div className="whitespace-nowrap text-right text-sm">
@@ -772,7 +775,7 @@ export default function OrdersPage() {
                             </p>
                           </div>
                         </div>
-                        {item.variant && (
+                        {item.variant && !item.isPreOrder && (
                           <p className="mt-1 text-xs text-slate-500">
                             Current stock:{' '}
                             <span className={item.variant.quantity < 10 ? 'font-medium text-red-600' : item.variant.quantity < 20 ? 'font-medium text-amber-700' : 'text-slate-700'}>
@@ -841,11 +844,11 @@ export default function OrdersPage() {
                   label="Order status"
                   htmlFor="order-status"
                   hint={
-                    selectedOrder.status === 'PENDING' && draftStatus === 'CONFIRMED'
-                      ? 'Confirming reserves stock for each item.'
-                      : selectedOrder.status === 'CONFIRMED' && draftStatus === 'CANCELLED'
-                        ? 'Cancelling returns reserved stock.'
-                        : undefined
+                    ['CANCELLED', 'RETURNED'].includes(draftStatus) && !['CANCELLED', 'RETURNED'].includes(selectedOrder.status)
+                      ? 'This returns the order\'s stock to inventory.'
+                      : ['CANCELLED', 'RETURNED'].includes(selectedOrder.status) && !['CANCELLED', 'RETURNED'].includes(draftStatus)
+                        ? 'Re-opening takes the items out of stock again.'
+                        : 'Stock was taken when the customer placed the order.'
                   }
                 >
                   <select

@@ -35,8 +35,11 @@ export async function GET(request: NextRequest) {
       include: {
         address: true,
         items: {
+          // The shop's cost is for admin reports only
+          omit: { costPrice: true },
           include: {
             product: {
+              omit: { costPrice: true },
               include: {
                 colors: {
                   include: {

@@ -153,6 +153,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                         <span>{item.color}</span>
                         {item.color && item.size && <span className="mx-1">•</span>}
                         <span>{item.size}</span>
+                      {item.isPreOrder && <span className="ml-2 bg-blue-100 text-blue-800 font-medium px-2 py-0.5 rounded-full">Pre-order</span>}
                       </div>
                       {item.customization && (
                         <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">
@@ -324,6 +325,7 @@ export default function CartDropdown({ isOpen, onClose }: CartDropdownProps) {
                       <span>{item.color}</span>
                       {item.color && item.size && <span className="mx-1">•</span>}
                       <span>{item.size}</span>
+                      {item.isPreOrder && <span className="ml-2 bg-blue-100 text-blue-800 font-medium px-2 py-0.5 rounded-full">Pre-order</span>}
                     </div>
                     {item.customization && (
                       <div className="flex items-center gap-1 mt-1 text-xs text-blue-600">

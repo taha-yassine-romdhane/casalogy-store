@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react'
+import { AvailabilityBadge } from '@/components/product/availability-badge'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -27,6 +28,9 @@ interface Product {
   mainImage?: string | null
   isNew?: boolean
   isOnSale?: boolean
+  totalStock?: number
+  dropAt?: string | null
+  isPreOrder?: boolean
   isFeatured?: boolean
   fabricType?: string
   pocketCount?: number
@@ -280,6 +284,7 @@ export default function CategoryPage() {
                           New
                         </span>
                       )}
+                      <AvailabilityBadge product={product} />
                       {product.isOnSale && (
                         <span className="bg-red-100 text-red-800 font-medium px-2 py-1 rounded-full text-xs">
                           Sale

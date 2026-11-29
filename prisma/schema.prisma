@@ -135,6 +135,11 @@ model Product {
   trackQuantity Boolean       @default(true)
   isActive      Boolean       @default(true)
   isFeatured    Boolean       @default(false)
+
+  // Drop: the product is visible but cannot be ordered before this date
+  dropAt        DateTime?
+  // Pre-order: can be ordered without stock; the button reads "Pre-order"
+  isPreOrder    Boolean       @default(false)
   
   // Product-specific attributes
   fabricType    String?       // "100% Cotton", "65/35 Poly-Cotton", "Performance Stretch"
@@ -344,6 +349,12 @@ model OrderItem {
   // Customization request from customer (logo, personalization, etc.)
   customization String?
 
+  // What one piece cost the shop when it was ordered (for profit reports)
+  costPrice Decimal?        @db.Decimal(10, 2)
+
+  // Ordered as a pre-order: sold without stock, so it never touches inventory
+  isPreOrder Boolean        @default(false)
+
   // Relations
   order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -364,7 +375,7 @@ model StockMovement {
   createdAt   DateTime        @default(now())
   
   // Relations
-  variant     ProductVariant  @relation(fields: [variantId], references: [id])
+  variant     ProductVariant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
   
   @@map("stock_movements")
 }

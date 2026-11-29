@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { AvailabilityBadge } from '@/components/product/availability-badge'
 import Image from "next/image"
 import { useState, useEffect } from "react"
 import { Heart, Eye } from "lucide-react"
@@ -19,6 +20,9 @@ interface FeaturedProduct {
     slug: string
     price: number
     comparePrice?: number
+    dropAt?: string | null
+    isPreOrder?: boolean
+    variants?: Array<{ quantity: number; isActive: boolean }>
     category: {
       name: string
     }
@@ -135,6 +139,14 @@ export function FeaturedProducts() {
             return (
               <div key={featured.id} className="group">
                 <div className="relative">
+                  <AvailabilityBadge
+                    className="absolute top-2 right-2 z-10"
+                    product={{
+                      dropAt: product.dropAt,
+                      isPreOrder: product.isPreOrder,
+                      totalStock: product.variants?.reduce((sum, v) => sum + (v.isActive ? v.quantity : 0), 0),
+                    }}
+                  />
                   {featured.badge && (
                     <span className="absolute top-2 left-2 z-10 px-3 py-1 bg-red-500 text-white text-xs font-medium rounded-full">
                       {featured.badge}

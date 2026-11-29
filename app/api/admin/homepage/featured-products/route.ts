@@ -12,6 +12,8 @@ export async function GET(request: NextRequest) {
       orderBy: { sortOrder: 'asc' },
       include: {
         product: {
+          // This route is read by the public homepage: never send the shop's cost
+          omit: { costPrice: true },
           include: {
             category: true,
             colors: {
@@ -50,6 +52,8 @@ export async function POST(request: NextRequest) {
       },
       include: {
         product: {
+          // This route is read by the public homepage: never send the shop's cost
+          omit: { costPrice: true },
           include: {
             category: true,
             colors: {
@@ -95,6 +99,8 @@ export async function PUT(request: NextRequest) {
       },
       include: {
         product: {
+          // This route is read by the public homepage: never send the shop's cost
+          omit: { costPrice: true },
           include: {
             category: true,
             colors: {

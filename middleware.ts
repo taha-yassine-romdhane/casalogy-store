@@ -6,6 +6,22 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const token = request.cookies.get('auth-token')?.value
 
+  // Admin API: every /api/admin route needs an admin session. The only
+  // exception is reading homepage content, which the public storefront uses.
+  if (pathname.startsWith('/api/admin')) {
+    const isPublicRead = request.method === 'GET' && pathname.startsWith('/api/admin/homepage/')
+    if (isPublicRead) return NextResponse.next()
+
+    const payload = token ? await verifyTokenEdge(token).catch(() => null) : null
+    if (!payload) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (payload.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    return NextResponse.next()
+  }
+
   // Protected admin routes
   if (pathname.startsWith('/admin')) {
     if (!token) {
@@ -75,5 +91,7 @@ export const config = {
      * - favicon.ico (favicon file)
      */
     '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    // ...plus the admin API, which must never be reachable without an admin session
+    '/api/admin/:path*',
   ],
 }

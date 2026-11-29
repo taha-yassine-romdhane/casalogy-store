@@ -110,6 +110,9 @@ export async function GET(
         isNew: false, // You can add logic to determine if product is new
         isOnSale: product.comparePrice && Number(product.comparePrice) > Number(product.price),
         isFeatured: product.isFeatured,
+        totalStock: product.variants.reduce((sum, v) => sum + v.quantity, 0),
+        dropAt: product.dropAt,
+        isPreOrder: product.isPreOrder,
         fabricType: product.fabricType,
         pocketCount: product.pocketCount,
         gender: product.gender,

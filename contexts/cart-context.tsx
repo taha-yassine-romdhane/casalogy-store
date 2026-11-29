@@ -14,6 +14,7 @@ export interface CartItem {
   quantity: number
   image?: string
   maxQuantity: number
+  isPreOrder?: boolean // Sold without stock; shipped once the product arrives
   customization?: string // Customer's personalization request (logo, modifications, etc.)
   customizationPrice?: number // Extra fee: logo 5 TND + text personalisation 7 TND
 }

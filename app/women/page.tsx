@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react'
+import { AvailabilityBadge } from '@/components/product/availability-badge'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Heart, Star, ShoppingCart, Shirt, Stethoscope, Thermometer, Cloud, Footprints, Package, Loader2, Play, Users } from 'lucide-react'
@@ -26,6 +27,9 @@ interface Product {
   mainImage?: string | null
   isNew?: boolean
   isOnSale?: boolean
+  totalStock?: number
+  dropAt?: string | null
+  isPreOrder?: boolean
   isFeatured?: boolean
   fabricType?: string
   pocketCount?: number
@@ -387,6 +391,7 @@ export default function WomenPage() {
                         New
                       </span>
                     )}
+                    <AvailabilityBadge product={product} />
                     {product.isOnSale && (
                       <span className={`bg-red-100 text-red-800 font-medium px-2 py-1 rounded-full ${viewMode === 'list' ? 'text-xs' : 'text-xs'}`}>
                         Sale

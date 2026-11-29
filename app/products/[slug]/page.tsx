@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from 'react'
+import { DropCountdown, useDropCountdown } from '@/components/product/drop-countdown'
+import { isDropPending, LOW_STOCK_LIMIT, MAX_ORDER_QTY } from '@/lib/availability'
 import { useParams } from 'next/navigation'
 import {
   Star,
@@ -75,7 +77,8 @@ interface Product {
   sku: string
   price: number
   comparePrice?: number
-  costPrice?: number
+  dropAt?: string | null
+  isPreOrder?: boolean
   trackQuantity: boolean
   isFeatured: boolean
   fabricType?: string
@@ -132,6 +135,11 @@ export default function ProductPage() {
   const [visibleReviews, setVisibleReviews] = useState(5)
 
   const { addItem } = useCart()
+
+  // Ticks every second while a drop is pending, so the page unlocks on time
+  useDropCountdown(product?.dropAt)
+  const dropLocked = isDropPending(product?.dropAt)
+  const isPreOrder = !!product?.isPreOrder
 
   useEffect(() => {
     fetch('/api/logos')
@@ -200,7 +208,8 @@ export default function ProductPage() {
   }
 
   const handleAddToCart = async () => {
-    if (!product || !selectedSize) {
+    if (!product || dropLocked) return
+    if (!selectedSize) {
       alert('Please select a size')
       return
     }
@@ -213,7 +222,7 @@ export default function ProductPage() {
       return
     }
 
-    if (selectedSizeVariant.quantity < quantity) {
+    if (!isPreOrder && selectedSizeVariant.quantity < quantity) {
       alert('Not enough stock available')
       return
     }
@@ -238,7 +247,8 @@ export default function ProductPage() {
         size: selectedSize,
         quantity: quantity,
         image: mainImage,
-        maxQuantity: selectedSizeVariant.quantity,
+        maxQuantity: isPreOrder ? MAX_ORDER_QTY : selectedSizeVariant.quantity,
+        isPreOrder: isPreOrder || undefined,
         customization: [
           selectedLogoId ? `Logo: ${availableLogos.find(l => l.id === selectedLogoId)?.name}` : '',
           customization.trim()
@@ -266,7 +276,16 @@ export default function ProductPage() {
     const selectedColorVariant = product.colorVariants[selectedColorIndex]
     const selectedSizeVariant = selectedColorVariant.sizes.find(s => s.sizeName === selectedSize)
     
-    return selectedSizeVariant ? Math.min(selectedSizeVariant.quantity, 10) : 1
+    if (!selectedSizeVariant) return 1
+    return isPreOrder ? MAX_ORDER_QTY : Math.min(selectedSizeVariant.quantity, MAX_ORDER_QTY)
+  }
+
+  // Remaining pieces of the selected size, only when few are left
+  const getLowStockCount = () => {
+    if (!product || !selectedSize || isPreOrder) return null
+    const sizeVariant = product.colorVariants[selectedColorIndex]?.sizes.find(s => s.sizeName === selectedSize)
+    if (!sizeVariant || sizeVariant.quantity <= 0 || sizeVariant.quantity > LOW_STOCK_LIMIT) return null
+    return sizeVariant.quantity
   }
 
   const getSelectedVariantPrice = () => {
@@ -284,7 +303,7 @@ export default function ProductPage() {
     const selectedColorVariant = product.colorVariants[selectedColorIndex]
     const sizeVariant = selectedColorVariant.sizes.find(s => s.sizeName === sizeName)
     
-    return sizeVariant && sizeVariant.quantity > 0 && sizeVariant.isActive
+    return !!sizeVariant && sizeVariant.isActive && (isPreOrder || sizeVariant.quantity > 0)
   }
 
   const handleSubmitReview = async (e: React.FormEvent) => {
@@ -354,6 +373,8 @@ export default function ProductPage() {
   }
 
   const currentColorVariant = product.colorVariants[selectedColorIndex]
+  // Sold out: no size of any colour can be bought (pre-orders never sell out)
+  const soldOut = !isPreOrder && !product.colorVariants.some(cv => cv.sizes.some(sz => sz.isActive && sz.quantity > 0))
   const currentImages = currentColorVariant?.images || []
   const currentImage = currentImages[selectedImageIndex]
 
@@ -415,7 +436,7 @@ export default function ProductPage() {
                   <button
                     key={image.id}
                     onClick={() => handleImageChange(index)}
-                    className={`flex-shrink-0 w-20 h-20 bg-gray-100 rounded-lg overflow-hidden border-2 transition-colors ${
+                    className={`relative flex-shrink-0 w-20 h-20 bg-gray-100 rounded-lg overflow-hidden border-2 transition-colors ${
                       selectedImageIndex === index ? 'border-blue-600' : 'border-transparent hover:border-gray-300'
                     }`}
                   >
@@ -516,6 +537,9 @@ export default function ProductPage() {
                       {!inStock && (
                         <div className="text-xs mt-1">Out of Stock</div>
                       )}
+                      {inStock && !isPreOrder && size.quantity <= LOW_STOCK_LIMIT && (
+                        <div className="text-xs mt-1 text-orange-600">Only {size.quantity} left</div>
+                      )}
                     </button>
                   )
                 })}
@@ -541,9 +565,11 @@ export default function ProductPage() {
                     <Plus className="w-4 h-4 text-gray-700" />
                   </button>
                 </div>
-                <span className="text-sm text-gray-600">
-                  {getMaxQuantity()} available
-                </span>
+                {getLowStockCount() !== null && (
+                  <span className="text-sm font-medium text-orange-600">
+                    Only {getLowStockCount()} left in stock
+                  </span>
+                )}
               </div>
             </div>
 
@@ -657,11 +683,20 @@ export default function ProductPage() {
               )}
             </div>
 
+            {/* Drop countdown: visible, but not orderable until it ends */}
+            {dropLocked && product.dropAt && <DropCountdown dropAt={product.dropAt} />}
+
+            {isPreOrder && !dropLocked && (
+              <p className="rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                This product is available for pre-order. We will ship it as soon as it arrives.
+              </p>
+            )}
+
             {/* Add to Cart */}
             <div className="flex gap-4">
               <button
                 onClick={handleAddToCart}
-                disabled={!selectedSize || isAddingToCart}
+                disabled={!selectedSize || isAddingToCart || dropLocked || soldOut}
                 className="flex-1 bg-[#282828] text-white px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isAddingToCart ? (
@@ -669,7 +704,7 @@ export default function ProductPage() {
                 ) : (
                   <ShoppingCart className="w-5 h-5" />
                 )}
-                Add to Cart
+                {dropLocked ? 'Available soon' : soldOut ? 'Sold out' : isPreOrder ? 'Pre-order' : 'Add to Cart'}
               </button>
               <button className="p-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
                 <Heart className="w-5 h-5 text-gray-600" />

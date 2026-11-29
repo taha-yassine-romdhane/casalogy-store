@@ -89,6 +89,7 @@ export default function CartPage() {
                       <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-sm text-gray-600">
                         <span>Color: <span className="font-medium text-gray-800">{item.color}</span></span>
                         <span>Size: <span className="font-medium text-gray-800">{item.size}</span></span>
+                        {item.isPreOrder && <span className="inline-block bg-blue-100 text-blue-800 text-xs font-medium px-2 py-0.5 rounded-full">Pre-order</span>}
                       </div>
 
                       {/* Customization Display/Edit */}

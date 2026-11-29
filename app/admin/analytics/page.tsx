@@ -96,6 +96,25 @@ interface AnalyticsResponse {
     paidOrderRate: number
     unitsSold: number
   }
+  sales: {
+    delivered: { orders: number; revenue: number; units: number }
+    cancelled: { orders: number; value: number }
+    cost: number
+    profit: number
+    unitsWithoutCost: number
+  }
+  productSales: ProductSale[]
+}
+
+interface ProductSale {
+  id: string
+  name: string
+  sku: string
+  units: number
+  revenue: number
+  cost: number
+  profit: number | null
+  unitsWithoutCost: number
 }
 
 const RANGES: { key: RangeKey; label: string }[] = [
@@ -213,7 +232,7 @@ export default function AnalyticsPage() {
     )
   }
 
-  const { range, revenueSeries, topProducts, categories, customerSegments, insights } = analytics
+  const { range, revenueSeries, topProducts, categories, customerSegments, insights, sales, productSales } = analytics
   const maxSeriesRevenue = Math.max(0, ...revenueSeries.map((p) => p.revenue))
   const hasSeriesData = maxSeriesRevenue > 0
   const periodLabel = `${formatDate(range.start)} – ${formatDate(range.end)}`
@@ -256,6 +275,97 @@ export default function AnalyticsPage() {
           color="amber"
           hint={<ChangeHint value={analytics.avgOrderValue.change} />}
         />
+      </div>
+
+      {/* Delivered / cancelled orders and profit */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Delivered orders"
+          value={sales.delivered.orders}
+          icon={Package}
+          color="emerald"
+          hint={`${formatMoney(sales.delivered.revenue)} · ${sales.delivered.units} pieces`}
+        />
+        <StatCard
+          label="Cancelled orders"
+          value={sales.cancelled.orders}
+          icon={Minus}
+          color="slate"
+          hint={`${formatMoney(sales.cancelled.value)} not collected`}
+        />
+        <StatCard
+          label="Cost of delivered pieces"
+          value={formatMoney(sales.cost)}
+          icon={Boxes}
+          color="amber"
+          hint="Cost per piece × pieces delivered"
+        />
+        <StatCard
+          label="Profit on delivered orders"
+          value={formatMoney(sales.profit)}
+          icon={CreditCard}
+          color="violet"
+          hint={
+            sales.unitsWithoutCost > 0
+              ? `Overstated: ${sales.unitsWithoutCost} pieces have no cost set`
+              : 'Delivered totals minus cost'
+          }
+        />
+      </div>
+
+      {/* Pieces sold per product (delivered orders only) */}
+      <div className="mb-6 rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 px-5 py-4">
+          <h3 className="text-base font-semibold text-slate-900">Sales by product</h3>
+          <p className="text-sm text-slate-500">Pieces from delivered orders in the selected period</p>
+        </div>
+        <TableWrapper>
+          <table className={tableClassName}>
+            <thead>
+              <tr>
+                <th className={thClassName}>Product</th>
+                <th className={cn(thClassName, 'text-right')}>Pieces delivered</th>
+                <th className={cn(thClassName, 'text-right')}>Revenue</th>
+                <th className={cn(thClassName, 'text-right')}>Cost</th>
+                <th className={cn(thClassName, 'text-right')}>Profit</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {productSales.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-0">
+                    <EmptyState
+                      icon={Package}
+                      title="No delivered orders in this period"
+                      description="Products appear here once their orders are marked as delivered."
+                    />
+                  </td>
+                </tr>
+              ) : (
+                productSales.map((product) => (
+                  <tr key={product.id} className="hover:bg-slate-50">
+                    <td className={tdClassName}>
+                      <p className="truncate font-medium text-slate-900">{product.name}</p>
+                      <p className="truncate text-xs text-slate-500">{product.sku}</p>
+                    </td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>{product.units}</td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>{formatMoney(product.revenue)}</td>
+                    <td className={cn(tdClassName, 'text-right tabular-nums')}>
+                      {product.unitsWithoutCost > 0 ? '—' : formatMoney(product.cost)}
+                    </td>
+                    <td className={cn(tdClassName, 'text-right font-medium tabular-nums text-slate-900')}>
+                      {product.profit === null ? (
+                        <span className="text-xs font-normal text-slate-500">Set a cost on the product</span>
+                      ) : (
+                        formatMoney(product.profit)
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </TableWrapper>
       </div>
 
       {/* Revenue chart + segments */}

@@ -36,6 +36,9 @@ interface ProductListItem {
   sku: string
   price: string | number
   comparePrice?: string | number | null
+  costPrice?: string | number | null
+  dropAt?: string | null
+  isPreOrder?: boolean
   category: { name: string }
   colors?: {
     images?: { url: string; isMain: boolean }[]
@@ -56,6 +59,9 @@ interface ProductDetail {
   shortDescription: string | null
   price: string | number
   comparePrice: string | number | null
+  costPrice?: string | number | null
+  dropAt?: string | null
+  isPreOrder?: boolean
   categoryId: string
   fabricType: string | null
   gender: string | null
@@ -152,7 +158,7 @@ async function readJsonOrThrow(response: Response, fallback: string) {
   return data
 }
 
-/** Builds the full PUT payload from a product detail (the API replaces colours/variants/images wholesale). */
+/** Builds the full PUT payload from a product detail (the API syncs colours, variants and images to match it). */
 function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, number>) {
   return {
     name: product.name,
@@ -161,6 +167,9 @@ function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, 
     shortDescription: product.shortDescription ?? '',
     price: toNumber(product.price),
     comparePrice: product.comparePrice !== null && product.comparePrice !== undefined ? toNumber(product.comparePrice) : null,
+    costPrice: product.costPrice !== null && product.costPrice !== undefined ? toNumber(product.costPrice) : null,
+    dropAt: product.dropAt ?? null,
+    isPreOrder: Boolean(product.isPreOrder),
     categoryId: product.categoryId,
     fabricType: product.fabricType,
     gender: product.gender ?? 'unisex',
@@ -187,6 +196,7 @@ function buildUpdatePayload(product: ProductDetail, quantities?: Record<string, 
         sizeId: variant.sizeId,
         sizeName: variant.size?.name,
         quantity: quantities?.[variant.id] ?? variant.quantity,
+        loadedQuantity: variant.quantity,
         price: variant.price !== null && variant.price !== undefined ? toNumber(variant.price) : null,
         barcode: variant.barcode,
         sku: variant.sku,
@@ -745,6 +755,16 @@ export default function ProductsPage() {
                                   Featured
                                 </Badge>
                               )}
+                              {product.isPreOrder && (
+                                <Badge tone="blue" className="ml-2">
+                                  Pre-order
+                                </Badge>
+                              )}
+                              {product.dropAt && new Date(product.dropAt).getTime() > Date.now() && (
+                                <Badge tone="amber" className="ml-2">
+                                  Drops {new Date(product.dropAt).toLocaleString()}
+                                </Badge>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -755,6 +775,13 @@ export default function ProductsPage() {
                         <div className="font-medium text-slate-900">{formatPrice(product.price)}</div>
                         {product.comparePrice !== null && product.comparePrice !== undefined && toNumber(product.comparePrice) > 0 && (
                           <div className="text-xs text-slate-400 line-through">{formatPrice(product.comparePrice)}</div>
+                        )}
+                        {product.costPrice !== null && product.costPrice !== undefined ? (
+                          <div className="text-xs text-slate-500">
+                            Margin {formatPrice(toNumber(product.price) - toNumber(product.costPrice))}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-amber-700">No cost set</div>
                         )}
                       </td>
                       <td className={tdClassName}>{stockBadge(product.totalStock)}</td>

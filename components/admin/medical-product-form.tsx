@@ -74,6 +74,11 @@ export interface ProductFormPayload {
   shortDescription: string
   price: number
   comparePrice: number | null
+  /** What one piece costs the shop; used for profit reports. Never shown to customers. */
+  costPrice: number | null
+  /** ISO date. Before it, the product is visible but cannot be ordered. */
+  dropAt: string | null
+  isPreOrder: boolean
   categoryId: string
   fabricType: string | null
   gender: string
@@ -95,6 +100,8 @@ export interface ProductFormPayload {
     sizeId: string
     sizeName: string
     quantity: number
+    /** Quantity when the form was opened, so the API can keep orders placed meanwhile. */
+    loadedQuantity?: number
     sku: string
   }>
 }
@@ -128,6 +135,7 @@ interface SizeInventory {
   sizeId: string
   sizeName: string
   quantity: number
+  loadedQuantity?: number
   sku: string
 }
 
@@ -150,6 +158,15 @@ const GENDER_TO_SIZE_CATEGORY: Record<string, string> = {
 }
 
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL']
+
+/** ISO date -> value for <input type="datetime-local"> in the admin's own timezone. */
+function toDateTimeLocal(value?: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
 
 function sizesForCategory(availableSizes: Size[], category: string): Size[] {
   if (category === 'UNISEX') {
@@ -192,6 +209,11 @@ export function MedicalProductForm({
     initialData?.gender ? String(initialData.gender).toLowerCase() : 'unisex',
   )
   const [sizeInventory, setSizeInventory] = useState<Record<string, SizeInventory[]>>({})
+  /** The sizes THIS product is sold in. Only these become variants. */
+  const [selectedSizeIds, setSelectedSizeIds] = useState<string[]>([])
+  // Tracked only to show the margin while typing
+  const [priceInput, setPriceInput] = useState<string>(initialData?.price != null ? String(initialData.price) : '')
+  const [costInput, setCostInput] = useState<string>(initialData?.costPrice != null ? String(initialData.costPrice) : '')
   const [dragOverColorId, setDragOverColorId] = useState<string | null>(null)
   const [description, setDescription] = useState<string>(initialData?.description || '')
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
@@ -247,30 +269,35 @@ export function MedicalProductForm({
 
       setSelectedColors(colors)
 
-      // Initialize size inventory from variants
+      // Initialize size inventory from variants. The product's sizes are the
+      // ones it already has variants for.
       const inventory: Record<string, SizeInventory[]> = {}
-      const category = GENDER_TO_SIZE_CATEGORY[String(initialData.gender || 'unisex').toLowerCase()] || 'UNISEX'
+      const productSizeIds = new Set<string>()
       colors.forEach((color, index) => {
         const dbColor = initialData.colors[index]
-        if (dbColor && dbColor.variants && dbColor.variants.length > 0) {
-          inventory[color.id] = dbColor.variants
-            .filter((variant: any) => variant.size)
-            .map((variant: any) => ({
+        inventory[color.id] = (dbColor?.variants ?? [])
+          .filter((variant: any) => variant.size)
+          .map((variant: any) => {
+            productSizeIds.add(variant.size.id)
+            return {
               sizeId: variant.size.id,
               sizeName: variant.size.name,
               quantity: variant.quantity ?? 0,
+              loadedQuantity: variant.quantity ?? 0,
               sku: variant.sku || '',
-            }))
-        } else {
-          inventory[color.id] = sizesForCategory(availableSizes, category).map((size) => ({
-            sizeId: size.id,
-            sizeName: size.name,
-            quantity: 0,
-            sku: '',
-          }))
+            }
+          })
+      })
+
+      // A colour saved without variants gets the product's sizes at zero stock
+      const productSizes = availableSizes.filter((size) => productSizeIds.has(size.id))
+      colors.forEach((color) => {
+        if (inventory[color.id].length === 0) {
+          inventory[color.id] = productSizes.map((size) => ({ sizeId: size.id, sizeName: size.name, quantity: 0, sku: '' }))
         }
       })
 
+      setSelectedSizeIds(Array.from(productSizeIds))
       setSizeInventory(inventory)
     }
 
@@ -306,18 +333,26 @@ export function MedicalProductForm({
     }
     if (previousGender === selectedGender) return
 
-    // Gender actually changed by user
+    // Gender actually changed by user: keep the chosen sizes that also exist
+    // for the new fit (matched by name, e.g. "M"), with their quantities.
+    const newSizes = getSizesForGender()
+    const chosenNames = new Set(availableSizes.filter((size) => selectedSizeIds.includes(size.id)).map((size) => size.name))
+    const keptSizes = newSizes.filter((size) => chosenNames.has(size.name))
+    setSelectedSizeIds(keptSizes.map((size) => size.id))
+
     if (selectedColors.length > 0) {
-      const newSizes = getSizesForGender()
       const newInventory: Record<string, SizeInventory[]> = {}
       selectedColors.forEach((color) => {
-        newInventory[color.id] = newSizes.map((size) => {
-          const existingSize = sizeInventory[color.id]?.find((s) => s.sizeId === size.id)
+        newInventory[color.id] = keptSizes.map((size) => {
+          const rows = sizeInventory[color.id] || []
+          const sameSize = rows.find((s) => s.sizeId === size.id)
+          const sameName = sameSize ?? rows.find((s) => s.sizeName === size.name)
           return {
             sizeId: size.id,
             sizeName: size.name,
-            quantity: existingSize?.quantity ?? 0,
-            sku: existingSize?.sku || '',
+            quantity: sameName?.quantity ?? 0,
+            loadedQuantity: sameSize?.loadedQuantity,
+            sku: sameSize?.sku || '',
           }
         })
       })
@@ -350,13 +385,40 @@ export function MedicalProductForm({
       images: [],
     }
     setSelectedColors((prev) => [...prev, newColor])
-    const sizes = getSizesForGender()
+    const sizes = getSizesForGender().filter((size) => selectedSizeIds.includes(size.id))
     setSizeInventory((prev) => ({
       ...prev,
       [color.id]: sizes.map((size) => ({ sizeId: size.id, sizeName: size.name, quantity: 0, sku: '' })),
     }))
     clearFieldError('colors')
   }
+
+  /** Set which sizes this product is sold in; every colour gets exactly these sizes. */
+  const applyProductSizes = (sizeIds: string[]) => {
+    const sizes = getSizesForGender().filter((size) => sizeIds.includes(size.id))
+    setSelectedSizeIds(sizes.map((size) => size.id))
+    setSizeInventory((prev) => {
+      const next: Record<string, SizeInventory[]> = {}
+      selectedColors.forEach((color) => {
+        next[color.id] = sizes.map(
+          (size) =>
+            prev[color.id]?.find((row) => row.sizeId === size.id) ?? {
+              sizeId: size.id,
+              sizeName: size.name,
+              quantity: 0,
+              sku: '',
+            },
+        )
+      })
+      return next
+    })
+    clearFieldError('sizes')
+  }
+
+  const toggleSize = (sizeId: string) =>
+    applyProductSizes(
+      selectedSizeIds.includes(sizeId) ? selectedSizeIds.filter((id) => id !== sizeId) : [...selectedSizeIds, sizeId],
+    )
 
   // Toggle color selection from the palette
   const toggleColor = (color: Color) => {
@@ -697,6 +759,15 @@ export function MedicalProductForm({
       }
     }
 
+    if (selectedSizeIds.length === 0) {
+      errors.push({ field: 'sizes', message: 'Choose at least one size for this product' })
+    }
+
+    const costPrice = (formData.get('costPrice') as string) || ''
+    if (costPrice.trim() !== '' && (isNaN(parseFloat(costPrice)) || parseFloat(costPrice) < 0)) {
+      errors.push({ field: 'costPrice', message: 'Cost must be a valid number, 0 or more' })
+    }
+
     const negative = Object.values(sizeInventory).some((sizes) => sizes.some((s) => s.quantity < 0))
     if (negative) errors.push({ field: 'inventory', message: 'Stock quantities cannot be negative' })
 
@@ -720,6 +791,15 @@ export function MedicalProductForm({
       errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
+
+  // Margin shown under the cost field while typing
+  const marginHint = (() => {
+    const price = parseFloat(priceInput)
+    const cost = parseFloat(costInput)
+    if (!(price > 0) || !(cost >= 0)) return null
+    const margin = price - cost
+    return `Margin: ${margin.toFixed(2)} TND per piece (${((margin / price) * 100).toFixed(0)}% of the price)`
+  })()
 
   // Handle form submission
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -762,6 +842,7 @@ export function MedicalProductForm({
           sizeId: sizeData.sizeId,
           sizeName: sizeData.sizeName,
           quantity: sizeData.quantity || 0,
+          loadedQuantity: sizeData.loadedQuantity,
           sku: sizeData.sku || '',
         })
       })
@@ -769,6 +850,8 @@ export function MedicalProductForm({
 
     const str = (key: string) => ((formData.get(key) as string) || '').trim()
     const comparePriceRaw = str('comparePrice')
+    const costPriceRaw = str('costPrice')
+    const dropAtRaw = str('dropAt')
     const pocketCountRaw = str('pocketCount')
 
     const data: ProductFormPayload = {
@@ -778,6 +861,9 @@ export function MedicalProductForm({
       shortDescription: str('shortDescription'),
       price: parseFloat(str('price')),
       comparePrice: comparePriceRaw ? parseFloat(comparePriceRaw) : null,
+      costPrice: costPriceRaw ? parseFloat(costPriceRaw) : null,
+      dropAt: dropAtRaw ? new Date(dropAtRaw).toISOString() : null,
+      isPreOrder: formData.get('isPreOrder') === 'on',
       categoryId: str('categoryId'),
       fabricType: str('fabricType') || null,
       gender: selectedGender,
@@ -1118,7 +1204,10 @@ export function MedicalProductForm({
                 min="0"
                 inputMode="decimal"
                 defaultValue={initialData?.price ?? ''}
-                onChange={() => clearFieldError('price')}
+                onChange={(e) => {
+                  setPriceInput(e.target.value)
+                  clearFieldError('price')
+                }}
                 className={fieldInputClass('price')}
                 placeholder="0.00"
               />
@@ -1144,6 +1233,43 @@ export function MedicalProductForm({
               />
             </Field>
 
+            <Field
+              label="Cost per piece (TND)"
+              htmlFor="product-cost"
+              hint={marginHint ?? 'What one piece costs you. Used for profit reports; customers never see it.'}
+              error={getFieldError('costPrice')}
+            >
+              <input
+                id="product-cost"
+                type="number"
+                name="costPrice"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                defaultValue={initialData?.costPrice ?? ''}
+                onChange={(e) => {
+                  setCostInput(e.target.value)
+                  clearFieldError('costPrice')
+                }}
+                className={fieldInputClass('costPrice')}
+                placeholder="0.00"
+              />
+            </Field>
+
+            <Field
+              label="Drop date"
+              htmlFor="product-drop"
+              hint="Optional. Until then the product shows a countdown and cannot be ordered."
+            >
+              <input
+                id="product-drop"
+                type="datetime-local"
+                name="dropAt"
+                defaultValue={toDateTimeLocal(initialData?.dropAt)}
+                className={inputClassName}
+              />
+            </Field>
+
             <Field label="Category" htmlFor="product-category" required error={getFieldError('categoryId')}>
               <select
                 id="product-category"
@@ -1166,7 +1292,7 @@ export function MedicalProductForm({
               label="Gender / fit"
               htmlFor="product-gender"
               required
-              hint="Determines which sizes are offered for each colour."
+              hint="Determines which sizes you can choose from below."
             >
               <select
                 id="product-gender"
@@ -1183,6 +1309,59 @@ export function MedicalProductForm({
               </select>
             </Field>
           </div>
+        </section>
+
+        {/* Sizes this product is sold in */}
+        <section className={sectionClassName}>
+          <h4 className={sectionTitleClassName}>
+            <Ruler className="h-5 w-5 text-slate-500" />
+            Sizes for this product
+          </h4>
+          <p className="mt-1 text-sm text-slate-500">
+            Tick only the sizes this product exists in. Stock is then entered per colour for these sizes.
+          </p>
+          {getSizesForGender().length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">
+              No sizes are defined for this gender/fit. Add sizes from the Sizes page first.
+            </p>
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {getSizesForGender().map((size) => {
+                  const checked = selectedSizeIds.includes(size.id)
+                  return (
+                    <button
+                      key={size.id}
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() => toggleSize(size.id)}
+                      className={cn(
+                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+                        checked
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+                      )}
+                    >
+                      {size.name}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3 flex gap-4 text-xs">
+                <button
+                  type="button"
+                  className="font-medium text-slate-700 underline"
+                  onClick={() => applyProductSizes(getSizesForGender().map((size) => size.id))}
+                >
+                  Select all
+                </button>
+                <button type="button" className="font-medium text-slate-700 underline" onClick={() => applyProductSizes([])}>
+                  Clear
+                </button>
+              </div>
+            </>
+          )}
+          {getFieldError('sizes') && <p className="mt-2 text-xs text-red-600">{getFieldError('sizes')}</p>}
         </section>
 
         {/* Product details */}
@@ -1448,7 +1627,7 @@ export function MedicalProductForm({
                 </div>
                 {inventory.length === 0 ? (
                   <p className="mt-2 text-sm text-slate-500">
-                    No sizes are defined for this gender/fit. Add sizes from the Sizes page first.
+                    No sizes chosen yet. Tick this product&apos;s sizes in &quot;Sizes for this product&quot; above.
                   </p>
                 ) : (
                   <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
@@ -1523,6 +1702,15 @@ export function MedicalProductForm({
                 className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
               />
               Featured product
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                name="isPreOrder"
+                defaultChecked={Boolean(initialData?.isPreOrder)}
+                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+              />
+              Pre-order (can be ordered without stock)
             </label>
           </div>
         </section>

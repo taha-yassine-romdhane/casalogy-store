@@ -340,7 +340,10 @@ const shippingCost = totalAmount >= 200 ? 0 : 8
       } else {
         const errorData = await response.json()
         console.error('Failed to create order:', errorData)
-        alert(`Failed to create order: ${errorData.error || 'Unknown error'}`)
+        const stockDetail = errorData.variant
+          ? ` (${errorData.variant}: ${errorData.available} available, ${errorData.requested} requested)`
+          : ''
+        alert(`Failed to create order: ${errorData.error || 'Unknown error'}${stockDetail}`)
       }
     } catch (error) {
       console.error('Checkout error:', error)
@@ -649,6 +652,11 @@ const shippingCost = totalAmount >= 200 ? 0 : 8
                       <p className="text-xs text-gray-700 mt-1">
                         {item.color} • {item.size} • Qty: {item.quantity}
                       </p>
+                      {item.isPreOrder && (
+                        <span className="inline-block mt-1 bg-blue-100 text-blue-800 text-xs font-medium px-2 py-0.5 rounded-full">
+                          Pre-order
+                        </span>
+                      )}
                       {item.customization && (
                         <div className="flex items-start gap-1 mt-1 bg-blue-50 rounded p-1.5">
                           <Pencil className="w-3 h-3 text-blue-600 flex-shrink-0 mt-0.5" />
